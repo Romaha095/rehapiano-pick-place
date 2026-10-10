@@ -49,6 +49,7 @@
                             <div class="force-marker"></div>
                         </div>
                         <div class="force-scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+                        <p class="force-reading-status"></p>
                     </div>
                 </section>
 
@@ -91,8 +92,10 @@
         import { t } from './js/translations.js';
 
         import { MovementController } from './assets/movement.js';
+        import { ForceController } from './assets/force.js';
 
         const movement = new MovementController();
+        const force = new ForceController();
         const game = new GameApp();
         let activeHand = 'left';
         let activeCalibrationMode = 'movement';
@@ -106,7 +109,7 @@
         }
 
         function setActiveHand(hand) {
-            if (movement.capture) return;
+            if (movement.capture || force.capture) return;
             movement.resetPosition();
             movement.error = null;
             activeHand = hand;
@@ -120,11 +123,13 @@
                 `${t('movement.selected_hand')}: ${t(`hand.${hand}`)}`;
             fieldCursor.style.left = '50%';
             fieldCursor.style.top = '50%';
+            force.error = null;
+            renderForce();
             refreshCalibrationUi();
         }
 
         function setCalibrationMode(mode) {
-            if (movement.capture) return;
+            if (movement.capture || force.capture) return;
             activeCalibrationMode = mode;
             game.calibrationMode = mode;
             document.querySelectorAll('.calibration-mode').forEach((button) => {
@@ -142,11 +147,12 @@
         let lastStatus = '';
         let cursorAnimationFrame = null;
 
-        /** Render the latest filtered position independently of sensor frequency. */
+        /** Render the cursor and force marker at the browser's frame rate. */
         function renderCursor() {
             const position = movement.position;
             fieldCursor.style.left = `${50 + position.x * 45}%`;
             fieldCursor.style.top = `${50 + position.y * 45}%`;
+            renderForce(false);
             cursorAnimationFrame = game.state === GameState.RUNNING
                 ? requestAnimationFrame(renderCursor) : null;
         }
@@ -156,7 +162,7 @@
             const now = performance.now();
             const running = game.state === GameState.RUNNING;
             const available = running && now - movement.lastSeen[activeHand] < 500;
-            const busy = Boolean(movement.capture);
+            const busy = Boolean(movement.capture || force.capture);
             const profile = movement.profiles[activeHand];
             document.querySelectorAll('.hand-choice, .calibration-mode').forEach((button) => {
                 button.disabled = busy;
@@ -166,11 +172,28 @@
                     (button.dataset.step !== 'rest' && !profile.poses.rest);
                 button.classList.toggle('completed', Boolean(profile.poses[button.dataset.step]));
             });
-            document.querySelector('.calibration-button.reset').disabled = busy || activeCalibrationMode !== 'movement';
-            document.querySelector('.calibration-button.apply').disabled = !available || busy || activeCalibrationMode !== 'movement' ||
-                !['rest', 'up', 'down', 'left', 'right'].every((step) => profile.poses[step]);
+            const forceAvailable = running && now - force.lastSeen[activeHand] < 500;
+            const forceProfile = force.profiles[activeHand];
+            document.querySelectorAll('.force-calibration-step').forEach((button) => {
+                const step = button.dataset.step;
+                button.disabled = !forceAvailable || busy ||
+                    (step !== 'rest' && !forceProfile.steps.rest) || (step === 'hold' && !forceProfile.steps.squeeze);
+                button.classList.toggle('completed', Boolean(forceProfile.steps[step]));
+            });
+            document.querySelector('.calibration-button.reset').disabled = busy;
+            document.querySelector('.calibration-button.apply').disabled = busy || (activeCalibrationMode === 'force'
+                ? !forceAvailable || !['rest', 'squeeze', 'hold'].every((step) => forceProfile.steps[step])
+                : !available || !['rest', 'up', 'down', 'left', 'right'].every((step) => profile.poses[step]));
             let message;
-            if (activeCalibrationMode === 'force') message = t('movement.calibration_ui_only');
+            if (activeCalibrationMode === 'force') {
+                if (force.error) message = t(`force.error.${force.error}`, { finger: force.errorFinger ? t(`finger.${force.errorFinger}`) : '' });
+                else if (force.capture) message = t(`force.instruction.${force.capture.step}`, {
+                    seconds: Math.max(1, Math.ceil((force.capture.duration - now + force.capture.started) / 1000))
+                });
+                else if (!forceAvailable) message = t('force.error.no_data');
+                else if (forceProfile.mapping) message = t('force.applied');
+                else message = t('force.ready', { steps: Object.keys(forceProfile.steps).map((step) => t(`movement.step.${step}`)).join(', ') || '—' });
+            }
             else if (movement.error) message = t(`movement.error.${movement.error}`);
             else if (busy) message = t(`movement.instruction.${movement.capture.step}`, {
                 seconds: Math.max(1, Math.ceil((3000 - now + movement.capture.started) / 1000))
@@ -186,15 +209,23 @@
 
         /** Log supported calibration events with the selected hand's latest sensor frame. */
         function logCalibration(type, data = {}) {
+            const mode = data.mode || (activeCalibrationMode === 'force' ? 'force' : 'quaternion_position');
+            const hand = data.hand || activeHand;
+            const controller = mode === 'force' ? force : movement;
+            const frameId = controller.lastFrame[hand];
             const event = game.events.logGameState(type, {
-                mode: 'quaternion_position', hand: activeHand,
-                sensor_frame_id: movement.lastFrame[activeHand] ?? null, ...data
+                mode, hand,
+                sensor_frame_id: frameId ?? null, ...data
             });
-            if (event && Number.isFinite(movement.lastFrame[activeHand])) event.frame_id = movement.lastFrame[activeHand];
+            if (event && Number.isFinite(frameId)) event.frame_id = frameId;
         }
 
         function calibrationAction(action) {
-            if (movement.capture) return;
+            if (movement.capture || force.capture) return;
+            if (activeCalibrationMode === 'force') {
+                forceCalibrationAction(action);
+                return;
+            }
             game.events.logUserInput('button_click', { button: action, hand: activeHand });
             try {
                 movement.error = null;
@@ -216,8 +247,72 @@
             refreshCalibrationUi();
         }
 
+        /** Use the existing controls to capture or apply a force profile. */
+        function forceCalibrationAction(action) {
+            const input = game.events.logUserInput('button_click', { button: action, hand: activeHand, mode: 'force' });
+            if (input && Number.isFinite(force.lastFrame[activeHand])) input.frame_id = force.lastFrame[activeHand];
+            try {
+                force.error = null;
+                force.errorFinger = null;
+                if (action === 'reset') {
+                    force.reset(activeHand);
+                    logCalibration('calibration_start', { reason: 'reset' });
+                } else if (action === 'apply') {
+                    const mapping = force.apply(activeHand);
+                    logCalibration('calibration_complete', { mapping, fingers: mapping.map((channel) => channel.finger) });
+                } else {
+                    force.start(activeHand, action, performance.now());
+                    logCalibration('calibration_start', { step: action });
+                    const cue = game.events.logVisual('cue_instruction', {
+                        hand: activeHand, mode: 'force', step: action, duration_ms: force.capture.duration
+                    });
+                    if (cue && Number.isFinite(force.lastFrame[activeHand])) cue.frame_id = force.lastFrame[activeHand];
+                }
+            } catch (error) {
+                force.error = error.message;
+                logCalibration('calibration_failed', { reason: error.message, finger: force.errorFinger });
+            }
+            renderForce();
+            refreshCalibrationUi();
+        }
+
+        let lastLoggedForce = null;
+
+        /** Render live force; record changes on game ticks rather than animation frames. */
+        function renderForce(logChanges = true) {
+            const reading = force.reading(activeHand, performance.now());
+            const area = document.querySelector('.force-bar-area');
+            const isPercent = reading.kind === 'preview' || reading.kind === 'calibrated';
+            document.querySelector('.force-value').textContent = isPercent
+                ? `${reading.value}%` : reading.kind === 'raw' ? t('force.raw', { value: reading.value }) : '—';
+            area.setAttribute('aria-label', isPercent
+                ? t(reading.kind === 'preview' ? 'force.preview' : 'movement.force_value', { value: reading.value })
+                : t(reading.kind === 'raw' ? 'force.raw' : 'force.error.no_data', { value: reading.value }));
+            document.querySelector('.force-marker').hidden = !isPercent;
+            document.querySelector('.force-marker').style.left = `calc(${isPercent ? reading.value : 0}% - 6px)`;
+            document.querySelector('.force-band').style.width = `${isPercent ? reading.value : 0}%`;
+            document.querySelectorAll('.force-limit').forEach((limit) => { limit.hidden = true; });
+            document.querySelector('.force-reading-status').textContent = t(`force.display.${reading.kind}`);
+            if (!logChanges) return;
+            if (reading.kind === 'calibrated' && (lastLoggedForce?.hand !== activeHand ||
+                lastLoggedForce?.kind !== reading.kind || Math.abs(reading.value - lastLoggedForce.value) >= 2)) {
+                const frameId = force.lastFrame[activeHand];
+                const data = { hand: activeHand, mode: 'aggregate_grip', force_percent: reading.value,
+                    fingers: force.profiles[activeHand].mapping.map((channel) => channel.finger), sensor_frame_id: frameId };
+                const response = game.events.logUserInput('finger_force_change', data);
+                const visual = game.events.logVisual('target_moved', { ...data, target: 'force_marker' });
+                if (Number.isFinite(frameId)) {
+                    if (response) response.frame_id = frameId;
+                    if (visual) visual.frame_id = frameId;
+                }
+                lastLoggedForce = { ...reading, hand: activeHand };
+            } else if (reading.kind !== 'calibrated') lastLoggedForce = null;
+        }
+
         game.callbacks.onSample = (sample) => {
-            movement.sample(sample, activeHand, performance.now());
+            const now = performance.now();
+            movement.sample(sample, activeHand, now);
+            force.sample(sample, now);
         };
 
         game.callbacks.onGameTick = () => {
@@ -230,6 +325,24 @@
                 movement.error = error.message;
                 logCalibration('calibration_failed', { reason: error.message });
             }
+            try {
+                const result = force.finish(now);
+                if (result) logCalibration('calibration_step', result);
+            } catch (error) {
+                force.error = error.message;
+                logCalibration('calibration_failed', { reason: error.message, finger: force.errorFinger });
+            }
+            for (const hand of force.lostHands) {
+                logCalibration('calibration_failed', { mode: 'force', hand, reason: 'signal_lost' });
+            }
+            force.lostHands.clear();
+            for (const hand of ['left', 'right']) {
+                if (!force.capture && now - force.lastSeen[hand] > 500 && Object.keys(force.profiles[hand].steps).length) {
+                    force.reset(hand, 'reconnect');
+                    logCalibration('calibration_failed', { mode: 'force', hand, reason: 'signal_lost' });
+                }
+            }
+            renderForce();
             if (now - movement.lastSeen[activeHand] > 500) movement.lastUpdate = null;
             const position = movement.position;
             if (Math.hypot(position.x - lastRenderedPosition.x, position.y - lastRenderedPosition.y) > 0.01) {
@@ -253,6 +366,12 @@
                 movement.error = 'no_data';
                 logCalibration('calibration_failed', { reason: 'state_changed' });
             }
+            if (state !== GameState.RUNNING && force.capture) {
+                force.capture = null;
+                force.error = 'no_data';
+                logCalibration('calibration_failed', { mode: 'force', reason: 'state_changed' });
+            }
+            renderForce();
             refreshCalibrationUi();
             if (state === GameState.RUNNING) {
                 game.config.durationSeconds = 3600;
@@ -267,7 +386,7 @@
         async function init() {
             movementField = document.getElementById('movement-field');
             fieldCursor = document.getElementById('field-cursor');
-            document.querySelectorAll('.movement-calibration-step').forEach((button) => {
+            document.querySelectorAll('.movement-calibration-step, .force-calibration-step').forEach((button) => {
                 button.addEventListener('click', () => calibrationAction(button.dataset.step));
             });
             document.querySelector('.calibration-button.reset').addEventListener('click', () => calibrationAction('reset'));
