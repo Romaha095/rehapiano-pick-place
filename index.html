@@ -3,65 +3,96 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pick &amp; Place | RehaPiano</title>
+    <title>Movement test | RehaPiano</title>
     <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="css/pick-place.css">
 </head>
-<body class="pick-place-page">
-    <div id="app" class="app-container pick-place-shell">
-        <header class="app-header pick-place-topbar">
-            <div id="status" class="status-text">Načítavam…</div>
-            <div id="connection-status" class="connection-status pick-place-status">
+<body class="movement-page">
+    <div id="app" class="app-container movement-shell">
+        <header class="app-header movement-header">
+            <div>
+                <h1 id="page-title">Test pohybu</h1>
+                <div id="status" class="movement-status">Načítavam…</div>
+            </div>
+            <div id="connection-status" class="connection-status movement-connections" aria-label="Stav pripojenia">
                 <div class="status-item" id="status-streamer"><span class="status-dot"></span><span class="status-label">Streamer</span></div>
                 <div class="status-item" id="status-left-hand"><span class="status-dot"></span><span class="status-label">Ľavá ruka</span></div>
                 <div class="status-item" id="status-right-hand"><span class="status-dot"></span><span class="status-label">Pravá ruka</span></div>
             </div>
-            <button id="exit-btn" class="exit-button" type="button" title="Ukončiť hru">×</button>
         </header>
+
         <div id="countdown" class="countdown-overlay" style="display: none;">3</div>
-        <main id="game" class="pick-place-app" style="display: none;" aria-label="Pick and Place">
-            <section id="game-field" class="game-field" aria-label="Herné pole">
-                <div class="game-field-label">PICK &amp; PLACE</div>
-                <div class="game-field-hud">
-                    <div class="metric-pill"><span class="metric-label">Čas</span><span id="timer-display">0</span>s</div>
-                    <div class="metric-pill"><span class="metric-label">Skóre</span><span id="score-display">0</span>/2</div>
-                </div>
-                <div id="field-cursor" class="field-cursor" aria-hidden="true">☝</div>
-                <div class="drop-zone" data-target="brick" style="left: 76%; top: 34%;" aria-label="Cieľ pre tehlu"><img src="assets/images/container.svg" alt=""></div>
-                <div class="drop-zone" data-target="glass" style="left: 72%; top: 69%;" aria-label="Cieľ pre sklenenú guľu"><img src="assets/images/container.svg" alt=""></div>
-                <button class="game-piece" type="button" data-piece="brick" style="left: 28%; top: 44%;" aria-label="Tehlová guľa"><img src="assets/images/object_brick.svg" alt="Tehlová guľa"></button>
-                <button class="game-piece" type="button" data-piece="glass" style="left: 32%; top: 74%;" aria-label="Sklenená guľa"><img src="assets/images/object_glass.svg" alt="Sklenená guľa"></button>
-                <div id="instruction" class="game-instruction">Myšou chyť objekt a polož ho do modrého kontajnera.</div>
+
+        <main id="game" class="movement-layout" style="display: none;" aria-label="Test pohybu">
+            <section id="movement-field" class="movement-field" aria-label="Oblasť pohybu">
+                <div id="field-cursor" class="movement-cursor" role="img" aria-label="Kurzor ruky"></div>
             </section>
-            <aside class="hud" aria-label="Stav hry">
-                <section class="hud-card"><div class="card-inner"><div class="card-heading"><span class="step-number">1</span><span>Ruka</span></div><div class="hand-selector" role="group" aria-label="Aktívna ruka"><button class="hand-choice active" type="button" data-hand="left" aria-pressed="true">Ľavá</button><button class="hand-choice" type="button" data-hand="right" aria-pressed="false">Pravá</button></div><div class="control-help">Vybraná ruka: <strong id="selected-hand-label">ľavá</strong></div></div></section>
-                <section class="hud-card"><div class="card-inner"><div class="card-heading"><span class="step-number">2</span><span>Ovládanie</span></div><div class="control-help"><span><span class="control-key">Ťahanie myšou</span> je dočasný vstup na testovanie UI.</span><span>V ďalšej vetve ho nahradí kurzor ovládaný pohybom ruky a stiskom prstov.</span></div></div></section>
-                <section class="hud-card"><div class="card-inner"><div class="card-heading"><span class="step-number">3</span><span>Postup</span></div><div class="control-help"><span id="progress-label">0 z 2 objektov je na mieste</span></div><div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div><div class="control-help"><button id="reset-board" class="reset-button" type="button">Nové kolo</button></div></div></section>
+
+            <aside class="movement-controls">
+                <section class="movement-card hand-card">
+                    <h2 id="hand-heading">Aktívna ruka</h2>
+                    <div class="hand-selector" role="group" aria-labelledby="hand-heading">
+                        <button class="hand-choice active" type="button" data-hand="left" aria-pressed="true">Ľavá</button>
+                        <button class="hand-choice" type="button" data-hand="right" aria-pressed="false">Pravá</button>
+                    </div>
+                    <p id="selected-hand-label" class="selected-hand-label">Používam ľavú ruku</p>
+                </section>
+
+                <section class="movement-card force-card" aria-labelledby="force-heading">
+                    <h2 id="force-heading">Force</h2>
+                    <div class="force-bar-area" role="img" aria-label="Sila prsta: 0 percent">
+                        <div class="force-value">0%</div>
+                        <div class="force-track" aria-hidden="true">
+                            <div class="force-band"></div>
+                            <div class="force-limit force-limit-left"></div>
+                            <div class="force-limit force-limit-right"></div>
+                            <div class="force-marker"></div>
+                        </div>
+                        <div class="force-scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+                    </div>
+                </section>
+
+                <section class="movement-card calibration-card" aria-labelledby="calibration-heading">
+                    <h2 id="calibration-heading">Calibration</h2>
+                    <div class="calibration-actions">
+                        <button class="calibration-button reset" type="button" disabled>RESET</button>
+                        <button class="calibration-button apply" type="button" disabled>Apply calibration</button>
+                    </div>
+                    <div class="calibration-mode-switch" role="group" aria-label="Calibration mode">
+                        <button class="calibration-mode active" type="button" data-calibration-mode="movement" aria-pressed="true">Movement</button>
+                        <button class="calibration-mode" type="button" data-calibration-mode="force" aria-pressed="false">Force</button>
+                    </div>
+                    <div class="calibration-group" data-calibration-panel="force" hidden>
+                        <h3 id="force-calibration-heading">Finger force</h3>
+                        <div class="calibration-button-grid" role="group" aria-labelledby="force-calibration-heading">
+                            <button class="calibration-button force-calibration-step" data-step="rest" type="button" disabled>Rest</button>
+                            <button class="calibration-button force-calibration-step" data-step="squeeze" type="button" disabled>Squeeze</button>
+                            <button class="calibration-button force-calibration-step" data-step="hold" type="button" disabled>Hold</button>
+                        </div>
+                    </div>
+                    <div class="calibration-group" data-calibration-panel="movement">
+                        <h3 id="movement-calibration-heading">Movement (IMU)</h3>
+                        <div class="calibration-button-grid" role="group" aria-labelledby="movement-calibration-heading">
+                            <button class="calibration-button movement-calibration-step" data-step="rest" type="button" disabled>Rest</button>
+                            <button class="calibration-button movement-calibration-step" data-step="up" type="button" disabled aria-label="Up">↑</button>
+                            <button class="calibration-button movement-calibration-step" data-step="down" type="button" disabled aria-label="Down">↓</button>
+                        </div>
+                    </div>
+                    <p class="calibration-status" role="status">Controls are UI only and not connected.</p>
+                </section>
             </aside>
         </main>
-        <div id="results" class="results-screen" style="display: none;"><h2>Výsledky</h2><div class="results-summary"><div class="result-item"><span class="result-label">Skóre:</span><span id="result-score" class="result-value">0</span></div><div class="result-item"><span class="result-label">Čas:</span><span id="result-time" class="result-value">0s</span></div></div><div class="results-actions"><button id="results-exit-btn" class="button button-primary" type="button">Ukončiť</button></div></div>
-        <div id="debug" class="debug-panel" style="display: none;"><div class="debug-title">DEBUG</div><div class="debug-content"></div></div>
     </div>
+
     <script type="module">
         import { GameApp, GameState } from './js/app.js';
-        import { DEV_MODE } from './js/config.js';
+        import { t } from './js/translations.js';
 
         const game = new GameApp();
-        const previewMode = new URLSearchParams(window.location.search).get('preview') === 'true';
-        const pieces = [{ id: 'brick', left: 28, top: 44 }, { id: 'glass', left: 32, top: 74 }];
-        let gameField, fieldCursor, timerDisplay, scoreDisplay, selectedHandLabel, instruction;
-        let draggingPiece = null;
         let activeHand = 'left';
-        let placedCount = 0;
-
-        game.callbacks.onStateChange = (state) => {
-            updateConnectionStatus();
-            if (state === GameState.RUNNING) resetBoard();
-            if (state === GameState.RESULTS) populateResults();
-        };
-        game.callbacks.onSample = () => {};
-        game.callbacks.onGameTick = (elapsed) => { if (timerDisplay) timerDisplay.textContent = Math.floor(elapsed / 1000); };
-        game.callbacks.onGameEnd = (results) => { results.completed_objects = placedCount; results.final_score = game.results.score; };
+        let activeCalibrationMode = 'movement';
+        let movementField;
+        let fieldCursor;
 
         function updateConnectionStatus() {
             document.getElementById('status-streamer')?.classList.toggle('connected', game.streamer.connected);
@@ -69,130 +100,86 @@
             document.getElementById('status-right-hand')?.classList.toggle('connected', game.rightHand.connected);
         }
 
-        function resetBoard() {
-            placedCount = 0;
-            game.results.score = 0;
-            pieces.forEach((piece) => {
-                const element = document.querySelector(`[data-piece="${piece.id}"]`);
-                element?.classList.remove('placed', 'dragging');
-                setPosition(element, piece.left, piece.top);
-            });
-            document.querySelectorAll('.drop-zone').forEach((zone) => zone.classList.remove('filled', 'accepting'));
-            updateProgress();
-            updateInstruction('Myšou chyť objekt a polož ho do modrého kontajnera.');
-        }
-
-        function setPosition(element, left, top) {
-            if (!element) return;
-            element.style.left = `${left}%`;
-            element.style.top = `${top}%`;
-        }
-
-        function eventPosition(event) {
-            const rect = gameField.getBoundingClientRect();
-            return { left: Math.min(94, Math.max(6, ((event.clientX - rect.left) / rect.width) * 100)), top: Math.min(94, Math.max(6, ((event.clientY - rect.top) / rect.height) * 100)) };
-        }
-
-        function updateCursor(position, gripping = false) {
-            setPosition(fieldCursor, position.left, position.top);
-            fieldCursor?.classList.toggle('gripping', gripping);
-        }
-
-        function isOverMatchingZone(piece) {
-            const pieceRect = piece.getBoundingClientRect();
-            const zoneRect = document.querySelector(`.drop-zone[data-target="${piece.dataset.piece}"]`)?.getBoundingClientRect();
-            const centerX = pieceRect.left + pieceRect.width / 2;
-            const centerY = pieceRect.top + pieceRect.height / 2;
-            return Boolean(zoneRect && centerX >= zoneRect.left && centerX <= zoneRect.right && centerY >= zoneRect.top && centerY <= zoneRect.bottom);
-        }
-
-        function updateDropHighlights(piece) {
-            document.querySelectorAll('.drop-zone').forEach((zone) => zone.classList.toggle('accepting', zone.dataset.target === piece.dataset.piece && isOverMatchingZone(piece)));
-        }
-
-        function placePiece(piece) {
-            const zone = document.querySelector(`.drop-zone[data-target="${piece.dataset.piece}"]`);
-            const zoneRect = zone.getBoundingClientRect();
-            const fieldRect = gameField.getBoundingClientRect();
-            setPosition(piece, ((zoneRect.left + zoneRect.width / 2 - fieldRect.left) / fieldRect.width) * 100, ((zoneRect.top + zoneRect.height / 2 - fieldRect.top) / fieldRect.height) * 100);
-            piece.classList.add('placed');
-            zone.classList.remove('accepting');
-            zone.classList.add('filled');
-            placedCount += 1;
-            game.results.score = placedCount;
-            updateProgress();
-            updateInstruction(placedCount === pieces.length ? 'Výborne, všetky objekty sú na mieste.' : 'Správne. Presuň ešte druhý objekt.');
-            game.events.logResponse('object_placed', { object: piece.dataset.piece, score: placedCount });
-        }
-
-        function updateProgress() {
-            document.getElementById('progress-label').textContent = `${placedCount} z ${pieces.length} objektov je na mieste`;
-            document.getElementById('progress-fill').style.width = `${(placedCount / pieces.length) * 100}%`;
-            if (scoreDisplay) scoreDisplay.textContent = `${placedCount}/${pieces.length}`;
-        }
-
-        function updateInstruction(message) { if (instruction) instruction.textContent = message; }
-
-        function populateResults() {
-            document.getElementById('result-score').textContent = game.results.score;
-            document.getElementById('result-time').textContent = `${((game.results.endTime - game.results.startTime) / 1000).toFixed(1)}s`;
-        }
-
         function setActiveHand(hand) {
             activeHand = hand;
-            selectedHandLabel.textContent = hand === 'left' ? 'ľavá' : 'pravá';
+            game.activeHand = hand;
             document.querySelectorAll('.hand-choice').forEach((button) => {
                 const selected = button.dataset.hand === hand;
                 button.classList.toggle('active', selected);
                 button.setAttribute('aria-pressed', String(selected));
             });
+            document.getElementById('selected-hand-label').textContent =
+                `${t('movement.selected_hand')}: ${t(`hand.${hand}`)}`;
+            fieldCursor.style.left = '50%';
+            fieldCursor.style.top = '50%';
         }
 
-        function bindMouseControls() {
-            gameField.addEventListener('pointermove', (event) => {
-                const position = eventPosition(event);
-                updateCursor(position, Boolean(draggingPiece));
-                if (draggingPiece) { setPosition(draggingPiece, position.left, position.top); updateDropHighlights(draggingPiece); }
+        function setCalibrationMode(mode) {
+            activeCalibrationMode = mode;
+            game.calibrationMode = mode;
+            document.querySelectorAll('.calibration-mode').forEach((button) => {
+                const selected = button.dataset.calibrationMode === mode;
+                button.classList.toggle('active', selected);
+                button.setAttribute('aria-pressed', String(selected));
             });
-            gameField.addEventListener('pointerup', () => {
-                if (!draggingPiece) return;
-                const piece = draggingPiece;
-                draggingPiece = null;
-                piece.classList.remove('dragging');
-                fieldCursor.classList.remove('gripping');
-                if (isOverMatchingZone(piece)) placePiece(piece);
-                document.querySelectorAll('.drop-zone').forEach((zone) => zone.classList.remove('accepting'));
+            document.querySelectorAll('[data-calibration-panel]').forEach((panel) => {
+                panel.hidden = panel.dataset.calibrationPanel !== mode;
             });
-            document.querySelectorAll('.game-piece').forEach((piece) => piece.addEventListener('pointerdown', (event) => {
-                if (piece.classList.contains('placed')) return;
-                event.preventDefault();
-                draggingPiece = piece;
-                piece.classList.add('dragging');
-                updateCursor(eventPosition(event), true);
-                gameField.setPointerCapture(event.pointerId);
-            }));
         }
+
+        game.callbacks.onStateChange = (state) => {
+            updateConnectionStatus();
+            if (state === GameState.RUNNING) {
+                game.config.durationSeconds = 3600;
+            }
+        };
 
         async function init() {
-            gameField = document.getElementById('game-field');
+            movementField = document.getElementById('movement-field');
             fieldCursor = document.getElementById('field-cursor');
-            timerDisplay = document.getElementById('timer-display');
-            scoreDisplay = document.getElementById('score-display');
-            selectedHandLabel = document.getElementById('selected-hand-label');
-            instruction = document.getElementById('instruction');
-            bindMouseControls();
-            document.querySelectorAll('.hand-choice').forEach((button) => button.addEventListener('click', () => setActiveHand(button.dataset.hand)));
-            document.getElementById('reset-board').addEventListener('click', resetBoard);
-            document.getElementById('results-exit-btn').addEventListener('click', () => game.exit());
-            setActiveHand(activeHand);
+            document.querySelectorAll('.calibration-mode').forEach((button) => {
+                button.addEventListener('click', () => setCalibrationMode(button.dataset.calibrationMode));
+            });
+            document.querySelectorAll('.hand-choice').forEach((button) => {
+                button.addEventListener('click', () => setActiveHand(button.dataset.hand));
+            });
+
             await game.initialize();
-            if (previewMode) game._startGame();
-            else await game.start();
+
+            document.getElementById('page-title').textContent = t('movement.title');
+            document.querySelector('.movement-layout').setAttribute('aria-label', t('movement.title'));
+            movementField.setAttribute('aria-label', t('movement.field'));
+            fieldCursor.setAttribute('aria-label', t('movement.cursor'));
+            document.getElementById('hand-heading').textContent = t('movement.select_hand');
+            document.querySelector('[data-hand="left"]').textContent = t('hand.left');
+            document.querySelector('[data-hand="right"]').textContent = t('hand.right');
+            document.getElementById('force-heading').textContent = t('movement.force');
+            document.querySelector('.force-bar-area').setAttribute('aria-label', t('movement.force_value', { value: 0 }));
+            document.getElementById('calibration-heading').textContent = t('calibration.title');
+            document.querySelector('.calibration-button.reset').textContent = t('movement.reset');
+            document.querySelector('.calibration-button.apply').textContent = t('movement.apply_calibration');
+            document.querySelector('.calibration-mode-switch').setAttribute('aria-label', t('movement.calibration_mode'));
+            document.querySelector('[data-calibration-mode="movement"]').textContent = t('movement.mode.movement');
+            document.querySelector('[data-calibration-mode="force"]').textContent = t('movement.mode.force');
+            document.getElementById('force-calibration-heading').textContent = t('movement.force_calibration');
+            document.querySelectorAll('.force-calibration-step').forEach((button) => {
+                button.textContent = t(`movement.step.${button.dataset.step}`);
+            });
+            document.getElementById('movement-calibration-heading').textContent = t('movement.movement_calibration');
+            document.querySelectorAll('.movement-calibration-step').forEach((button) => {
+                button.textContent = t(`movement.step.${button.dataset.step}`);
+                button.setAttribute('aria-label', t(`movement.step.${button.dataset.step}`));
+            });
+            document.querySelector('.calibration-status').textContent = t('movement.calibration_ui_only');
+            setActiveHand(activeHand);
+            setCalibrationMode(activeCalibrationMode);
+
+            await game.start();
         }
 
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
         else init();
-        if (DEV_MODE) window.game = game;
+        window.game = game;
     </script>
 </body>
 </html>
