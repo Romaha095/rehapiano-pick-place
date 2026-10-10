@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RehaPiano Game Template</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!--
+        RehaPiano Game Template
+
+        This is a template HTML file for RehaPiano rehabilitation games.
+        Replace placeholder content with your game implementation.
+
+        URL Parameters:
+        - game_id: Unique game identifier (required)
+        - player_number: Player number (1 or 2)
+        - finger: Finger index (0-4, default: 3=index)
+        - duration: Game duration in seconds
+        - countdown: Countdown seconds before start
+        - lang: Language code (sk/en)
+        - dev: Enable dev mode (true/false)
+
+        Example: index.html?game_id=my-game-123&finger=3&duration=60&lang=sk
+    -->
+
+    <!-- Main Container -->
+    <div id="app" class="app-container">
+
+        <!-- Header with status and exit button -->
+        <header class="app-header">
+            <div id="status" class="status-text">Nacitavam...</div>
+            <button id="exit-btn" class="exit-button" title="Ukoncit hru">X</button>
+        </header>
+
+        <!-- Connection Status Indicators -->
+        <div id="connection-status" class="connection-status">
+            <div class="status-item" id="status-streamer">
+                <span class="status-dot"></span>
+                <span class="status-label">Streamer</span>
+            </div>
+            <div class="status-item" id="status-left-hand">
+                <span class="status-dot"></span>
+                <span class="status-label">Lava ruka</span>
+            </div>
+            <div class="status-item" id="status-right-hand">
+                <span class="status-dot"></span>
+                <span class="status-label">Prava ruka</span>
+            </div>
+        </div>
+
+        <!-- Countdown Overlay -->
+        <div id="countdown" class="countdown-overlay" style="display: none;">
+            <span class="countdown-number">3</span>
+        </div>
+
+        <!-- Game Area (replace with your game content) -->
+        <main id="game" class="game-area" style="display: none;">
+            <!--
+                GAME CONTENT GOES HERE
+
+                This is where you implement your game visuals and interaction.
+                Examples:
+                - Canvas for graphics
+                - SVG for vector graphics
+                - HTML elements for UI-based games
+            -->
+
+            <!-- Example: Timer display -->
+            <div class="game-timer">
+                <span id="timer-display">60</span>s
+            </div>
+
+            <!-- Example: Score display -->
+            <div class="game-score">
+                <span class="score-label">Skore:</span>
+                <span id="score-display">0</span>
+            </div>
+
+            <!-- Example: Game canvas -->
+            <div class="game-canvas-container">
+                <canvas id="game-canvas" width="800" height="600"></canvas>
+            </div>
+
+            <!-- Example: Instructions -->
+            <div id="instruction" class="game-instruction">
+                Stlacte prst...
+            </div>
+        </main>
+
+        <!-- Results Screen -->
+        <div id="results" class="results-screen" style="display: none;">
+            <h2>Vysledky / Results</h2>
+
+            <div class="results-summary">
+                <div class="result-item">
+                    <span class="result-label">Skore / Score:</span>
+                    <span id="result-score" class="result-value">0</span>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">Cas / Time:</span>
+                    <span id="result-time" class="result-value">0s</span>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">Presnost / Accuracy:</span>
+                    <span id="result-accuracy" class="result-value">0%</span>
+                </div>
+            </div>
+
+            <div class="results-actions">
+                <button id="results-exit-btn" class="button button-primary">
+                    Ukoncit / Exit
+                </button>
+            </div>
+        </div>
+
+        <!-- Debug Panel (only visible in DEV mode) -->
+        <div id="debug" class="debug-panel" style="display: none;">
+            <div class="debug-title">DEBUG</div>
+            <div class="debug-content">
+                <!-- Populated by app.js -->
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Load Game Application -->
+    <script type="module">
+        /**
+         * Game Entry Point
+         *
+         * This script initializes the game and sets up game-specific logic.
+         * Modify this section to implement your game.
+         */
+
+        import { GameApp, GameState } from './js/app.js';
+        import { t } from './js/translations.js';
+        import { DEV_MODE, FINGER_MAP } from './js/config.js';
+
+        // Create game instance
+        const game = new GameApp();
+
+        // ============================================
+        // Game-Specific Variables
+        // ============================================
+
+        let canvas, ctx;
+        let timerDisplay, scoreDisplay, instructionEl;
+
+        // ============================================
+        // Game-Specific Callbacks
+        // ============================================
+
+        /**
+         * Called when game state changes.
+         * Update UI based on new state.
+         */
+        game.callbacks.onStateChange = (newState, oldState) => {
+            // Update connection status indicators
+            updateConnectionStatus();
+
+            // Handle state-specific UI changes
+            switch (newState) {
+                case GameState.RUNNING:
+                    // Enable game interactions
+                    break;
+                case GameState.PAUSED:
+                    // Show pause overlay
+                    break;
+                case GameState.RESULTS:
+                    // Populate results
+                    populateResults();
+                    break;
+            }
+        };
+
+        /**
+         * Called on each sensor sample during game.
+         * Process sensor data for game logic.
+         */
+        game.callbacks.onSample = (sample) => {
+            // Example: Get force from selected finger
+            const fingerInfo = FINGER_MAP[game.config.finger];
+            const force = sample.fingers[fingerInfo.en];
+
+            // Example: Get tilt for balance games
+            const tilt = sample.getTilt();
+
+            // TODO: Implement your game logic here
+            // - Check thresholds
+            // - Update game state
+            // - Trigger haptic feedback
+            // - Log events
+
+            // Example: Check if finger pressed above threshold
+            if (force > 100) {
+                // Finger pressed - handle in your game logic
+            }
+        };
+
+        /**
+         * Called every 100ms during game.
+         * Update timers and check game conditions.
+         */
+        game.callbacks.onGameTick = (elapsed, remaining) => {
+            // Update timer display
+            const remainingSeconds = Math.ceil(remaining / 1000);
+            if (timerDisplay) {
+                timerDisplay.textContent = remainingSeconds;
+            }
+
+            // TODO: Add your periodic game logic here
+        };
+
+        /**
+         * Called when game ends.
+         * Finalize results before saving.
+         */
+        game.callbacks.onGameEnd = (results) => {
+            // TODO: Calculate final score and statistics
+            if (DEV_MODE) {
+                console.log('Game ended with results:', results);
+            }
+        };
+
+        // ============================================
+        // UI Helper Functions
+        // ============================================
+
+        /**
+         * Update connection status indicators.
+         */
+        function updateConnectionStatus() {
+            const streamerEl = document.getElementById('status-streamer');
+            const leftEl = document.getElementById('status-left-hand');
+            const rightEl = document.getElementById('status-right-hand');
+
+            if (streamerEl) {
+                streamerEl.classList.toggle('connected', game.streamer.connected);
+            }
+            if (leftEl) {
+                leftEl.classList.toggle('connected', game.leftHand.connected);
+            }
+            if (rightEl) {
+                rightEl.classList.toggle('connected', game.rightHand.connected);
+            }
+        }
+
+        /**
+         * Populate results screen with final data.
+         */
+        function populateResults() {
+            const scoreEl = document.getElementById('result-score');
+            const timeEl = document.getElementById('result-time');
+            const accuracyEl = document.getElementById('result-accuracy');
+
+            if (scoreEl) {
+                scoreEl.textContent = game.results.score;
+            }
+            if (timeEl) {
+                const duration = (game.results.endTime - game.results.startTime) / 1000;
+                timeEl.textContent = `${duration.toFixed(1)}s`;
+            }
+            if (accuracyEl) {
+                // Calculate accuracy from your game data
+                accuracyEl.textContent = '-%';
+            }
+        }
+
+        // ============================================
+        // Initialization
+        // ============================================
+
+        async function init() {
+            // Get UI elements
+            canvas = document.getElementById('game-canvas');
+            ctx = canvas?.getContext('2d');
+            timerDisplay = document.getElementById('timer-display');
+            scoreDisplay = document.getElementById('score-display');
+            instructionEl = document.getElementById('instruction');
+
+            // Setup results exit button
+            const resultsExitBtn = document.getElementById('results-exit-btn');
+            if (resultsExitBtn) {
+                resultsExitBtn.addEventListener('click', () => game.exit());
+            }
+
+            // Initialize game app
+            await game.initialize();
+
+            // Start game flow
+            await game.start();
+        }
+
+        // Start when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+
+        // Expose game to window for debugging
+        if (DEV_MODE) {
+            window.game = game;
+        }
+    </script>
+</body>
+</html>

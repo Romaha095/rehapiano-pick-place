@@ -1,0 +1,457 @@
+# =============================================================================
+# GAME CONFIGURATION FILE - game-config.yaml
+# =============================================================================
+#
+# This file defines:
+#   1. Game metadata (name, description, category)
+#   2. Doctor-configurable parameters
+#   3. Result schema (what the game outputs)
+#   4. Localization strings
+#
+# IMPORTANT:
+#   - REQUIRED parameters should be max 10 (most important for doctors)
+#   - Use `optional: true` for advanced/rarely-changed parameters
+#   - Every game MUST customize this file
+#
+# =============================================================================
+
+# =============================================================================
+# METADATA
+# =============================================================================
+metadata:
+  id: "game-template"                    # Unique game identifier (lowercase, hyphens)
+  name:
+    sk: "Šablóna hry"
+    en: "Game Template"
+  description:
+    sk: "Základná šablóna pre vývoj rehabilitačných hier"
+    en: "Basic template for developing rehabilitation games"
+  version: "1.0.0"
+  category: "template"                   # rehabilitation, diagnostic, benchmark, demo, template
+  author: "RehaPiano Team"
+  tags:
+    - template
+    - example
+
+  # Game requirements
+  requirements:
+    min_hands: 1                         # 1 or 2
+    max_hands: 2
+    requires_calibration: true
+    requires_haptic: false
+
+# =============================================================================
+# PARAMETERS - Doctor-Configurable Settings
+# =============================================================================
+#
+# Parameter fields:
+#   - name: Unique identifier (snake_case)
+#   - type: integer, float, boolean, enum, string
+#   - default: Default value
+#   - optional: true = advanced parameter, false = required (shown to doctor)
+#   - doctor_configurable: true = doctor can change, false = hidden
+#   - min/max: Range limits (for numeric types)
+#   - values: Enum options (for enum type)
+#   - unit: Display unit (s, ms, %, etc.)
+#   - importance: high, medium, low (for UI ordering)
+#   - description: Bilingual description
+#
+# =============================================================================
+
+parameters:
+  # ---------------------------------------------------------------------------
+  # REQUIRED PARAMETERS (max 10) - Shown to doctors
+  # ---------------------------------------------------------------------------
+
+  # 1. Game Duration
+  - name: game_duration_seconds
+    type: integer
+    default: 60
+    min: 30
+    max: 300
+    unit: "s"
+    optional: false
+    doctor_configurable: true
+    importance: high
+    description:
+      sk: "Celková dĺžka hry"
+      en: "Total game duration"
+
+  # 2. Target Finger
+  - name: finger
+    type: enum
+    values: [0, 1, 2, 3, 4]
+    value_labels:
+      sk: ["Malíček", "Prsteník", "Prostredník", "Ukazovák", "Palec"]
+      en: ["Little", "Ring", "Middle", "Index", "Thumb"]
+    default: 3
+    optional: false
+    doctor_configurable: true
+    importance: high
+    description:
+      sk: "Cieľový prst pre cvičenie"
+      en: "Target finger for exercise"
+
+  # 3. Target Hand
+  - name: hand
+    type: enum
+    values: ["left", "right", "both", "alternating"]
+    value_labels:
+      sk: ["Ľavá", "Pravá", "Obe", "Striedavo"]
+      en: ["Left", "Right", "Both", "Alternating"]
+    default: "left"
+    optional: false
+    doctor_configurable: true
+    importance: high
+    description:
+      sk: "Cieľová ruka"
+      en: "Target hand"
+
+  # 4. Difficulty Level
+  - name: difficulty
+    type: enum
+    values: ["easy", "medium", "hard"]
+    value_labels:
+      sk: ["Ľahká", "Stredná", "Ťažká"]
+      en: ["Easy", "Medium", "Hard"]
+    default: "medium"
+    optional: false
+    doctor_configurable: true
+    importance: high
+    description:
+      sk: "Úroveň obtiažnosti"
+      en: "Difficulty level"
+
+  # 5. Number of Repetitions/Rounds
+  - name: repetitions
+    type: integer
+    default: 10
+    min: 1
+    max: 50
+    unit: ""
+    optional: false
+    doctor_configurable: true
+    importance: high
+    description:
+      sk: "Počet opakovaní/kôl"
+      en: "Number of repetitions/rounds"
+
+  # 6. Force Threshold
+  - name: force_threshold
+    type: float
+    default: 100.0
+    min: 20.0
+    max: 500.0
+    step: 10.0
+    unit: ""
+    optional: false
+    doctor_configurable: true
+    importance: medium
+    description:
+      sk: "Prah sily pre registráciu stlačenia"
+      en: "Force threshold for press detection"
+
+  # 7. Haptic Feedback
+  - name: haptic_feedback
+    type: boolean
+    default: true
+    optional: false
+    doctor_configurable: true
+    importance: medium
+    description:
+      sk: "Zapnúť haptickú spätnú väzbu (vibrácie)"
+      en: "Enable haptic feedback (vibrations)"
+
+  # 8. Audio Feedback
+  - name: audio_feedback
+    type: boolean
+    default: true
+    optional: false
+    doctor_configurable: true
+    importance: medium
+    description:
+      sk: "Zapnúť zvukovú spätnú väzbu"
+      en: "Enable audio feedback"
+
+  # ---------------------------------------------------------------------------
+  # OPTIONAL PARAMETERS - Advanced settings (optional: true)
+  # ---------------------------------------------------------------------------
+
+  # Countdown before game start
+  - name: countdown_seconds
+    type: integer
+    default: 3
+    min: 1
+    max: 10
+    unit: "s"
+    optional: true
+    doctor_configurable: true
+    importance: low
+    description:
+      sk: "Dĺžka odpočtu pred začiatkom hry"
+      en: "Countdown duration before game starts"
+
+  # Haptic intensity
+  - name: haptic_intensity
+    type: integer
+    default: 180
+    min: 50
+    max: 255
+    unit: "PWM"
+    optional: true
+    doctor_configurable: true
+    importance: low
+    description:
+      sk: "Intenzita vibrácie (0-255)"
+      en: "Vibration intensity (0-255)"
+
+  # Haptic duration
+  - name: haptic_duration_ms
+    type: integer
+    default: 300
+    min: 50
+    max: 1000
+    unit: "ms"
+    optional: true
+    doctor_configurable: true
+    importance: low
+    description:
+      sk: "Dĺžka vibrácie"
+      en: "Vibration duration"
+
+  # Response timeout
+  - name: response_timeout_ms
+    type: integer
+    default: 3000
+    min: 500
+    max: 10000
+    unit: "ms"
+    optional: true
+    doctor_configurable: true
+    importance: low
+    description:
+      sk: "Časový limit pre odpoveď"
+      en: "Response timeout"
+
+  # Inter-stimulus interval
+  - name: stimulus_interval_ms
+    type: integer
+    default: 1000
+    min: 200
+    max: 5000
+    unit: "ms"
+    optional: true
+    doctor_configurable: true
+    importance: low
+    description:
+      sk: "Interval medzi podnetmi"
+      en: "Interval between stimuli"
+
+  # Visual cue type
+  - name: visual_cue_type
+    type: enum
+    values: ["circle", "square", "finger_icon", "hand_icon"]
+    default: "circle"
+    optional: true
+    doctor_configurable: false
+    importance: low
+    description:
+      sk: "Typ vizuálneho podnetu"
+      en: "Visual cue type"
+
+  # Enable recording
+  - name: enable_recording
+    type: boolean
+    default: true
+    optional: true
+    doctor_configurable: false
+    importance: low
+    description:
+      sk: "Povoliť nahrávanie senzorových dát"
+      en: "Enable sensor data recording"
+
+  # High contrast mode
+  - name: high_contrast
+    type: boolean
+    default: false
+    optional: true
+    doctor_configurable: true
+    importance: low
+    description:
+      sk: "Režim vysokého kontrastu"
+      en: "High contrast mode"
+
+  # Large text mode
+  - name: large_text
+    type: boolean
+    default: false
+    optional: true
+    doctor_configurable: true
+    importance: low
+    description:
+      sk: "Veľký text"
+      en: "Large text"
+
+# =============================================================================
+# RESULT SCHEMA - What the game outputs
+# =============================================================================
+#
+# Result fields:
+#   - name: Field identifier
+#   - type: integer, float, string, array, object
+#   - required: true = must be present, false = optional
+#   - unit: Display unit
+#   - description: What this field represents
+#
+# =============================================================================
+
+result_schema:
+  # ---------------------------------------------------------------------------
+  # REQUIRED RESULTS
+  # ---------------------------------------------------------------------------
+
+  - name: final_score
+    type: integer
+    required: true
+    description: "Final game score"
+
+  - name: actual_duration_seconds
+    type: float
+    required: true
+    unit: "s"
+    description: "Actual game duration"
+
+  # ---------------------------------------------------------------------------
+  # OPTIONAL RESULTS - Game-specific metrics
+  # ---------------------------------------------------------------------------
+
+  - name: accuracy_percent
+    type: float
+    required: false
+    unit: "%"
+    description: "Response accuracy percentage"
+
+  - name: average_reaction_time_ms
+    type: float
+    required: false
+    unit: "ms"
+    description: "Average reaction time"
+
+  - name: min_reaction_time_ms
+    type: float
+    required: false
+    unit: "ms"
+    description: "Minimum (fastest) reaction time"
+
+  - name: max_reaction_time_ms
+    type: float
+    required: false
+    unit: "ms"
+    description: "Maximum (slowest) reaction time"
+
+  - name: total_stimuli
+    type: integer
+    required: false
+    description: "Total number of stimuli presented"
+
+  - name: total_responses
+    type: integer
+    required: false
+    description: "Total number of responses"
+
+  - name: correct_responses
+    type: integer
+    required: false
+    description: "Number of correct responses"
+
+  - name: incorrect_responses
+    type: integer
+    required: false
+    description: "Number of incorrect responses"
+
+  - name: missed_responses
+    type: integer
+    required: false
+    description: "Number of missed responses (timeouts)"
+
+  - name: rounds_completed
+    type: integer
+    required: false
+    description: "Number of rounds completed"
+
+  - name: average_force
+    type: float
+    required: false
+    description: "Average force applied during correct responses"
+
+  - name: max_force
+    type: float
+    required: false
+    description: "Maximum force applied"
+
+  - name: recording_id
+    type: string
+    required: false
+    description: "ID of the recorded sensor data file"
+
+  - name: difficulty_progression
+    type: array
+    required: false
+    description: "History of difficulty changes during game"
+
+# =============================================================================
+# LOCALIZATION - UI Strings
+# =============================================================================
+#
+# Add game-specific UI strings here.
+# Common strings are already available in translations.js
+#
+# =============================================================================
+
+localization:
+  game_title:
+    sk: "Šablóna hry"
+    en: "Game Template"
+
+  instructions:
+    sk: "Stlačte prst, keď sa objaví cieľ"
+    en: "Press your finger when the target appears"
+
+  ready_prompt:
+    sk: "Pripravte sa..."
+    en: "Get ready..."
+
+  success_message:
+    sk: "Správne!"
+    en: "Correct!"
+
+  error_message:
+    sk: "Skúste znova"
+    en: "Try again"
+
+  timeout_message:
+    sk: "Príliš pomaly"
+    en: "Too slow"
+
+# =============================================================================
+# ACCESSIBILITY
+# =============================================================================
+
+accessibility:
+  supports_high_contrast: true
+  supports_large_text: true
+  supports_screen_reader: false
+  audio_cues_for_visual: true
+  visual_cues_for_audio: true
+
+# =============================================================================
+# VERSION HISTORY
+# =============================================================================
+
+changelog:
+  - version: "1.0.0"
+    date: "2025-01-15"
+    changes:
+      - Initial template release
+      - Added optional flag for parameters
+      - Reorganized required vs optional parameters
