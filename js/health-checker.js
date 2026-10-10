@@ -54,7 +54,9 @@ class HealthChecker {
         this.streamer = streamerClient;
         this.options = {
             requireBothHands: options.requireBothHands || false,
-            requireMainApp: options.requireMainApp !== false,
+            requireMainApp: options.requireMainApp !== undefined
+                ? options.requireMainApp
+                : !DEV_MODE,
         };
 
         // Cached status

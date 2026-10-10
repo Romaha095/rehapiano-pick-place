@@ -218,10 +218,35 @@ class StreamerClient {
      * @param {Object} msg - Sample message
      */
     _handleSample(msg) {
-        // Update device state
-        if (msg.port && this.devices[msg.port]) {
-            this.devices[msg.port].lastSample = msg;
-            this.devices[msg.port].lastSeen = Date.now();
+        // Samples may be the first message containing the device identity.
+        if (msg.port) {
+            const handCode = msg.hand_code ?? msg.type;
+            const hand = msg.hand === 'left' || msg.hand === 'right'
+                ? msg.hand
+                : handCode === 0x01 || handCode === 1
+                    ? 'left'
+                    : handCode === 0x81 || handCode === 129
+                        ? 'right'
+                        : null;
+            const device = this.devices[msg.port] || { port: msg.port };
+
+            Object.assign(device, {
+                lastSample: msg,
+                lastSeen: Date.now(),
+                online: true,
+            });
+
+            if (hand) {
+                Object.assign(device, {
+                    uid: msg.uid,
+                    uidHex: msg.uid_hex,
+                    fw: msg.fw,
+                    hand,
+                    identified: true,
+                });
+            }
+
+            this.devices[msg.port] = device;
         }
 
         this._emit('sample', msg);
