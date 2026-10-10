@@ -98,5 +98,22 @@
     "debug.hand": "Ruka",
     "debug.forces": "Sily",
     "debug.pitch": "Naklon",
-    "debug.roll": "Naklonenie"
+    "debug.roll": "Naklonenie",
+    "movement.step.left": "Vľavo",
+    "movement.step.right": "Vpravo",
+    "movement.no_sensor": "Čakám na platné IMU dáta vybranej ruky. Pohyb je pozastavený.",
+    "movement.ready": "Zaznamenajte pokoj, hore, vľavo a vpravo. Dole sa automaticky zrkadlí z polohy hore. Zaznamenané: {steps}. Potom použite kalibráciu.",
+    "movement.applied": "Kalibrácia použitá. Otáčaním zápästia pohybujte kurzorom; návratom do pokoja ho vycentrujete.",
+    "movement.instruction.rest": "Držte zápästie nehybne v pohodlnej neutrálnej polohe počas celého odpočtu: {seconds} s.",
+    "movement.error.rest_first": "Najprv zaznamenajte pokoj.",
+    "movement.error.no_data": "Nedostatok platných IMU dát. Skontrolujte pripojenie a zopakujte krok.",
+    "movement.error.unstable": "Zápästie sa počas záznamu pohybovalo. Držte stabilnú polohu a zopakujte krok.",
+    "movement.error.missing_steps": "Pred použitím zaznamenajte pokoj, hore, vľavo a vpravo. Dole sa doplní automaticky.",
+    "movement.error.directions": "Smery sú príliš podobné, nekonzistentné alebo blízko nameranému šumu. Zopakujte záznam smerov.",
+    "movement.instruction.up": "Otočte zápästie nahor do pohodlnej polohy a držte ho počas celého odpočtu: {seconds} s. Zatiaľ sa nevracajte.",
+    "movement.instruction.down": "Otočte zápästie nadol do pohodlnej polohy a držte ho počas celého odpočtu: {seconds} s. Zatiaľ sa nevracajte.",
+    "movement.instruction.left": "Otočte zápästie vľavo do pohodlnej polohy a držte ho počas celého odpočtu: {seconds} s. Zatiaľ sa nevracajte.",
+    "movement.instruction.right": "Otočte zápästie vpravo do pohodlnej polohy a držte ho počas celého odpočtu: {seconds} s. Zatiaľ sa nevracajte.",
+    "movement.down_auto": "↓ Auto",
+    "movement.down_auto_description": "Smer dole sa kalibruje automaticky ako opačný smer k polohe hore."
 }

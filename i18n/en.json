@@ -98,5 +98,22 @@
     "debug.hand": "Hand",
     "debug.forces": "Forces",
     "debug.pitch": "Pitch",
-    "debug.roll": "Roll"
+    "debug.roll": "Roll",
+    "movement.step.left": "Left",
+    "movement.step.right": "Right",
+    "movement.no_sensor": "Waiting for valid IMU data from the selected hand. Movement is frozen.",
+    "movement.ready": "Record Rest, Up, Left and Right. Down is mirrored automatically from Up. Recorded: {steps}. Then apply.",
+    "movement.applied": "Calibration applied. Rotate your wrist to move the cursor; return to rest to center it.",
+    "movement.instruction.rest": "Keep your wrist still in a comfortable neutral position. Hold for the whole countdown: {seconds} s.",
+    "movement.error.rest_first": "Record Rest first.",
+    "movement.error.no_data": "Not enough valid IMU data. Check the connection and repeat this step.",
+    "movement.error.unstable": "The wrist moved during capture. Hold a steady position and repeat this step.",
+    "movement.error.missing_steps": "Record Rest, Up, Left and Right before applying. Down is filled automatically.",
+    "movement.error.directions": "Directions are too similar, inconsistent, or too close to the measured noise. Repeat the direction captures.",
+    "movement.instruction.up": "Rotate your wrist up to a comfortable position and hold it throughout the countdown: {seconds} s. Do not return yet.",
+    "movement.instruction.down": "Rotate your wrist down to a comfortable position and hold it throughout the countdown: {seconds} s. Do not return yet.",
+    "movement.instruction.left": "Rotate your wrist left to a comfortable position and hold it throughout the countdown: {seconds} s. Do not return yet.",
+    "movement.instruction.right": "Rotate your wrist right to a comfortable position and hold it throughout the countdown: {seconds} s. Do not return yet.",
+    "movement.down_auto": "↓ Auto",
+    "movement.down_auto_description": "Down is calibrated automatically as the opposite of Up."
 }

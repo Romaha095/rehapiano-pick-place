@@ -76,9 +76,11 @@
                             <button class="calibration-button movement-calibration-step" data-step="rest" type="button" disabled>Rest</button>
                             <button class="calibration-button movement-calibration-step" data-step="up" type="button" disabled aria-label="Up">↑</button>
                             <button class="calibration-button movement-calibration-step" data-step="down" type="button" disabled aria-label="Down">↓</button>
+                            <button class="calibration-button movement-calibration-step" data-step="left" type="button" disabled aria-label="Left">←</button>
+                            <button class="calibration-button movement-calibration-step" data-step="right" type="button" disabled aria-label="Right">→</button>
                         </div>
                     </div>
-                    <p class="calibration-status" role="status">Controls are UI only and not connected.</p>
+                    <p class="calibration-status" role="status" aria-live="polite"></p>
                 </section>
             </aside>
         </main>
@@ -88,6 +90,9 @@
         import { GameApp, GameState } from './js/app.js';
         import { t } from './js/translations.js';
 
+        import { MovementController } from './assets/movement.js';
+
+        const movement = new MovementController();
         const game = new GameApp();
         let activeHand = 'left';
         let activeCalibrationMode = 'movement';
@@ -101,6 +106,9 @@
         }
 
         function setActiveHand(hand) {
+            if (movement.capture) return;
+            movement.resetPosition();
+            movement.error = null;
             activeHand = hand;
             game.activeHand = hand;
             document.querySelectorAll('.hand-choice').forEach((button) => {
@@ -112,9 +120,11 @@
                 `${t('movement.selected_hand')}: ${t(`hand.${hand}`)}`;
             fieldCursor.style.left = '50%';
             fieldCursor.style.top = '50%';
+            refreshCalibrationUi();
         }
 
         function setCalibrationMode(mode) {
+            if (movement.capture) return;
             activeCalibrationMode = mode;
             game.calibrationMode = mode;
             document.querySelectorAll('.calibration-mode').forEach((button) => {
@@ -125,18 +135,143 @@
             document.querySelectorAll('[data-calibration-panel]').forEach((panel) => {
                 panel.hidden = panel.dataset.calibrationPanel !== mode;
             });
+            refreshCalibrationUi();
         }
+
+        let lastRenderedPosition = { x: 0, y: 0 };
+        let lastStatus = '';
+        let cursorAnimationFrame = null;
+
+        /** Render the latest filtered position independently of sensor frequency. */
+        function renderCursor() {
+            const position = movement.position;
+            fieldCursor.style.left = `${50 + position.x * 45}%`;
+            fieldCursor.style.top = `${50 + position.y * 45}%`;
+            cursorAnimationFrame = game.state === GameState.RUNNING
+                ? requestAnimationFrame(renderCursor) : null;
+        }
+
+        /** Update availability and translated instructions at game tick frequency. */
+        function refreshCalibrationUi() {
+            const now = performance.now();
+            const running = game.state === GameState.RUNNING;
+            const available = running && now - movement.lastSeen[activeHand] < 500;
+            const busy = Boolean(movement.capture);
+            const profile = movement.profiles[activeHand];
+            document.querySelectorAll('.hand-choice, .calibration-mode').forEach((button) => {
+                button.disabled = busy;
+            });
+            document.querySelectorAll('.movement-calibration-step').forEach((button) => {
+                button.disabled = button.dataset.step === 'down' || !available || busy ||
+                    (button.dataset.step !== 'rest' && !profile.poses.rest);
+                button.classList.toggle('completed', Boolean(profile.poses[button.dataset.step]));
+            });
+            document.querySelector('.calibration-button.reset').disabled = busy || activeCalibrationMode !== 'movement';
+            document.querySelector('.calibration-button.apply').disabled = !available || busy || activeCalibrationMode !== 'movement' ||
+                !['rest', 'up', 'down', 'left', 'right'].every((step) => profile.poses[step]);
+            let message;
+            if (activeCalibrationMode === 'force') message = t('movement.calibration_ui_only');
+            else if (movement.error) message = t(`movement.error.${movement.error}`);
+            else if (busy) message = t(`movement.instruction.${movement.capture.step}`, {
+                seconds: Math.max(1, Math.ceil((3000 - now + movement.capture.started) / 1000))
+            });
+            else if (!available) message = t('movement.no_sensor');
+            else if (profile.mapping) message = t('movement.applied');
+            else message = t('movement.ready', { steps: Object.keys(profile.poses).map((step) => t(`movement.step.${step}`)).join(', ') || '—' });
+            if (message !== lastStatus) {
+                document.querySelector('.calibration-status').textContent = message;
+                lastStatus = message;
+            }
+        }
+
+        /** Log supported calibration events with the selected hand's latest sensor frame. */
+        function logCalibration(type, data = {}) {
+            const event = game.events.logGameState(type, {
+                mode: 'quaternion_position', hand: activeHand,
+                sensor_frame_id: movement.lastFrame[activeHand] ?? null, ...data
+            });
+            if (event && Number.isFinite(movement.lastFrame[activeHand])) event.frame_id = movement.lastFrame[activeHand];
+        }
+
+        function calibrationAction(action) {
+            if (movement.capture) return;
+            game.events.logUserInput('button_click', { button: action, hand: activeHand });
+            try {
+                movement.error = null;
+                if (action === 'reset') {
+                    movement.reset(activeHand);
+                    logCalibration('calibration_start', { reason: 'reset' });
+                } else if (action === 'apply') {
+                    const mapping = movement.apply(activeHand);
+                    logCalibration('calibration_complete', { mapping });
+                } else {
+                    movement.start(activeHand, action, performance.now());
+                    logCalibration('calibration_start', { step: action });
+                    game.events.logVisual('cue_instruction', { hand: activeHand, step: action, duration_ms: 3000 });
+                }
+            } catch (error) {
+                movement.error = error.message;
+                logCalibration('calibration_failed', { reason: error.message });
+            }
+            refreshCalibrationUi();
+        }
+
+        game.callbacks.onSample = (sample) => {
+            movement.sample(sample, activeHand, performance.now());
+        };
+
+        game.callbacks.onGameTick = () => {
+            updateConnectionStatus();
+            const now = performance.now();
+            try {
+                const result = movement.finish(now);
+                if (result) logCalibration('calibration_step', result);
+            } catch (error) {
+                movement.error = error.message;
+                logCalibration('calibration_failed', { reason: error.message });
+            }
+            if (now - movement.lastSeen[activeHand] > 500) movement.lastUpdate = null;
+            const position = movement.position;
+            if (Math.hypot(position.x - lastRenderedPosition.x, position.y - lastRenderedPosition.y) > 0.01) {
+                const data = { hand: activeHand, x: position.x, y: position.y,
+                    sensor_frame_id: movement.lastFrame[activeHand] };
+                const response = game.events.logUserInput('hand_rotate', data);
+                const visual = game.events.logVisual('target_moved', { ...data, target: 'hand_cursor' });
+                if (Number.isFinite(data.sensor_frame_id)) {
+                    if (response) response.frame_id = data.sensor_frame_id;
+                    if (visual) visual.frame_id = data.sensor_frame_id;
+                }
+                lastRenderedPosition = { ...position };
+            }
+            refreshCalibrationUi();
+        };
 
         game.callbacks.onStateChange = (state) => {
             updateConnectionStatus();
+            if (state !== GameState.RUNNING && movement.capture) {
+                movement.capture = null;
+                movement.error = 'no_data';
+                logCalibration('calibration_failed', { reason: 'state_changed' });
+            }
+            refreshCalibrationUi();
             if (state === GameState.RUNNING) {
                 game.config.durationSeconds = 3600;
+                movement.lastUpdate = null;
+                if (cursorAnimationFrame === null) renderCursor();
+            } else if (cursorAnimationFrame !== null) {
+                cancelAnimationFrame(cursorAnimationFrame);
+                cursorAnimationFrame = null;
             }
         };
 
         async function init() {
             movementField = document.getElementById('movement-field');
             fieldCursor = document.getElementById('field-cursor');
+            document.querySelectorAll('.movement-calibration-step').forEach((button) => {
+                button.addEventListener('click', () => calibrationAction(button.dataset.step));
+            });
+            document.querySelector('.calibration-button.reset').addEventListener('click', () => calibrationAction('reset'));
+            document.querySelector('.calibration-button.apply').addEventListener('click', () => calibrationAction('apply'));
             document.querySelectorAll('.calibration-mode').forEach((button) => {
                 button.addEventListener('click', () => setCalibrationMode(button.dataset.calibrationMode));
             });
@@ -167,10 +302,16 @@
             });
             document.getElementById('movement-calibration-heading').textContent = t('movement.movement_calibration');
             document.querySelectorAll('.movement-calibration-step').forEach((button) => {
-                button.textContent = t(`movement.step.${button.dataset.step}`);
+                const arrows = { up: '↑', down: '↓', left: '←', right: '→' };
+                button.textContent = arrows[button.dataset.step] || t(`movement.step.${button.dataset.step}`);
                 button.setAttribute('aria-label', t(`movement.step.${button.dataset.step}`));
+                if (button.dataset.step === 'down') {
+                    button.textContent = t('movement.down_auto');
+                    button.title = t('movement.down_auto_description');
+                    button.setAttribute('aria-label', t('movement.down_auto_description'));
+                }
             });
-            document.querySelector('.calibration-status').textContent = t('movement.calibration_ui_only');
+            refreshCalibrationUi();
             setActiveHand(activeHand);
             setCalibrationMode(activeCalibrationMode);
 
@@ -179,6 +320,11 @@
 
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
         else init();
+        window.addEventListener('pagehide', () => {
+            if (cursorAnimationFrame !== null) cancelAnimationFrame(cursorAnimationFrame);
+            cursorAnimationFrame = null;
+            movement.capture = null;
+        });
         window.game = game;
     </script>
 </body>

@@ -273,6 +273,18 @@ body {
     line-height: 1.25;
     white-space: normal;
     overflow-wrap: anywhere;
+    cursor: pointer;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.calibration-button:not(:disabled):hover {
+    border-color: var(--movement-blue);
+    box-shadow: 0 0 0 2px rgba(23, 105, 224, .2);
+}
+
+.calibration-button:focus-visible {
+    outline: 2px solid var(--movement-blue);
+    outline-offset: 3px;
 }
 
 .calibration-button.apply {
@@ -317,4 +329,9 @@ body {
 
     .movement-card { padding: 16px; }
 
+}
+
+.calibration-button.completed {
+    border-color: #26834a;
+    box-shadow: inset 0 -3px #26834a;
 }
