@@ -97,11 +97,11 @@ parameters:
       en: "Initial B-zone height in the logical scene"
 
 scene:
-  logical_left: -320
+  logical_left: -560
   logical_top: -180
-  logical_width: 1920
+  logical_width: 2400
   logical_height: 1080
-  initial_positions: retain_current_preview_A_B
+  initial_positions: outer_buildings_and_attached_layout_shifted_outward_by_300
   initial_helicopter: over_cargo_A_unattached
   central_building: remove_in_implementation
   remaining_buildings: passable_scenery

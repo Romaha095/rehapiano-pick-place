@@ -11,8 +11,8 @@ export class HelicopterFlight {
         this.running = false;
         this.lastTime = null;
         this.lastSample = -Infinity;
-        // Complete aircraft/rope/hook inside the expanded SVG viewBox (-320,-180,1920,1080).
-        this.bounds = { minX: -482, maxX: 1280, minY: -450.5, maxY: 447 };
+        // ViewBox (-560,-180,2400,1080); the aircraft's initial horizontal extent is -138..20.
+        this.bounds = { minX: -422, maxX: 1820, minY: -450.5, maxY: 447 };
     }
 
     /** Begin a flight check explicitly; no previous command is carried into a new run. */
