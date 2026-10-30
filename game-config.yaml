@@ -1,457 +1,227 @@
-# =============================================================================
-# GAME CONFIGURATION FILE - game-config.yaml
-# =============================================================================
-#
-# This file defines:
-#   1. Game metadata (name, description, category)
-#   2. Doctor-configurable parameters
-#   3. Result schema (what the game outputs)
-#   4. Localization strings
-#
-# IMPORTANT:
-#   - REQUIRED parameters should be max 10 (most important for doctors)
-#   - Use `optional: true` for advanced/rarely-changed parameters
-#   - Every game MUST customize this file
-#
-# =============================================================================
-
-# =============================================================================
-# METADATA
-# =============================================================================
+# Intended MVP specification, not an implemented runtime manifest.
+# Only agreed values have defaults. No clinical limits are defined.
 metadata:
-  id: "game-template"                    # Unique game identifier (lowercase, hyphens)
+  id: rescue-helicopter
   name:
-    sk: "Šablóna hry"
-    en: "Game Template"
+    sk: "Záchranársky vrtuľník"
+    en: "Rescue Helicopter"
   description:
-    sk: "Základná šablóna pre vývoj rehabilitačných hier"
-    en: "Basic template for developing rehabilitation games"
-  version: "1.0.0"
-  category: "template"                   # rehabilitation, diagnostic, benchmark, demo, template
+    sk: "Preneste náklad pomocou náklonu a sily jednej vybranej ruky."
+    en: "Carry cargo using tilt and grip force from one selected hand."
+  version: "0.1.0"
+  category: demo
   author: "RehaPiano Team"
-  tags:
-    - template
-    - example
+  tags: [helicopter, grip, movement]
+  # Requirements differ by mode; do not interpret simulation as device calibration.
+  requirements_by_mode:
+    device:
+      min_hands: 1
+      max_hands: 1
+      hand_choices: [left, right]
+      calibration_requirements_status: deferred_to_device_stage
+      requires_haptic: false
+    simulation:
+      min_hands: 0
+      max_hands: 0
+      requires_calibration: false
+      requires_haptic: false
 
-  # Game requirements
-  requirements:
-    min_hands: 1                         # 1 or 2
-    max_hands: 2
-    requires_calibration: true
-    requires_haptic: false
+specification:
+  updated: "2026-10-30"
+  status: agreed_rules_with_open_settings
+  implementation_authorized: false
+  runtime_manifest_loading_implemented: false
+  primary_input: device
+  pause_supported: false
+  valid_result_replacement_allowed: false
+  retry: invalid_attempt_only
+  next_series: explicit_user_choice
+  incomplete_series_used_for_adaptation: false
+  simulation_device_results_separate: true
 
-# =============================================================================
-# PARAMETERS - Doctor-Configurable Settings
-# =============================================================================
-#
-# Parameter fields:
-#   - name: Unique identifier (snake_case)
-#   - type: integer, float, boolean, enum, string
-#   - default: Default value
-#   - optional: true = advanced parameter, false = required (shown to doctor)
-#   - doctor_configurable: true = doctor can change, false = hidden
-#   - min/max: Range limits (for numeric types)
-#   - values: Enum options (for enum type)
-#   - unit: Display unit (s, ms, %, etc.)
-#   - importance: high, medium, low (for UI ordering)
-#   - description: Bilingual description
-#
-# =============================================================================
-
+# Gameplay values, not patient prescriptions; no unagreed numeric bounds.
 parameters:
-  # ---------------------------------------------------------------------------
-  # REQUIRED PARAMETERS (max 10) - Shown to doctors
-  # ---------------------------------------------------------------------------
-
-  # 1. Game Duration
-  - name: game_duration_seconds
+  - name: input_mode
+    type: enum
+    values: [device, simulation]
+    default: device
+    optional: false
+    doctor_configurable: false
+    description:
+      sk: "Zariadenie alebo samostatný testovací režim simulácie"
+      en: "Device input or separate simulation checking mode"
+  - name: attempts_per_series
     type: integer
-    default: 60
-    min: 30
-    max: 300
-    unit: "s"
+    default: 5
     optional: false
-    doctor_configurable: true
-    importance: high
+    doctor_configurable: false
     description:
-      sk: "Celková dĺžka hry"
-      en: "Total game duration"
-
-  # 2. Target Finger
-  - name: finger
-    type: enum
-    values: [0, 1, 2, 3, 4]
-    value_labels:
-      sk: ["Malíček", "Prsteník", "Prostredník", "Ukazovák", "Palec"]
-      en: ["Little", "Ring", "Middle", "Index", "Thumb"]
-    default: 3
-    optional: false
-    doctor_configurable: true
-    importance: high
-    description:
-      sk: "Cieľový prst pre cvičenie"
-      en: "Target finger for exercise"
-
-  # 3. Target Hand
-  - name: hand
-    type: enum
-    values: ["left", "right", "both", "alternating"]
-    value_labels:
-      sk: ["Ľavá", "Pravá", "Obe", "Striedavo"]
-      en: ["Left", "Right", "Both", "Alternating"]
-    default: "left"
-    optional: false
-    doctor_configurable: true
-    importance: high
-    description:
-      sk: "Cieľová ruka"
-      en: "Target hand"
-
-  # 4. Difficulty Level
-  - name: difficulty
-    type: enum
-    values: ["easy", "medium", "hard"]
-    value_labels:
-      sk: ["Ľahká", "Stredná", "Ťažká"]
-      en: ["Easy", "Medium", "Hard"]
-    default: "medium"
-    optional: false
-    doctor_configurable: true
-    importance: high
-    description:
-      sk: "Úroveň obtiažnosti"
-      en: "Difficulty level"
-
-  # 5. Number of Repetitions/Rounds
-  - name: repetitions
-    type: integer
-    default: 10
-    min: 1
-    max: 50
-    unit: ""
-    optional: false
-    doctor_configurable: true
-    importance: high
-    description:
-      sk: "Počet opakovaní/kôl"
-      en: "Number of repetitions/rounds"
-
-  # 6. Force Threshold
-  - name: force_threshold
+      sk: "Počet platných pokusov vrátane neúspešných"
+      en: "Valid attempts including unsuccessful deliveries"
+  - name: attempt_timeout_seconds
     type: float
-    default: 100.0
-    min: 20.0
-    max: 500.0
-    step: 10.0
-    unit: ""
+    default: 45.0
+    unit: s
     optional: false
-    doctor_configurable: true
-    importance: medium
-    description:
-      sk: "Prah sily pre registráciu stlačenia"
-      en: "Force threshold for press detection"
-
-  # 7. Haptic Feedback
-  - name: haptic_feedback
-    type: boolean
-    default: true
-    optional: false
-    doctor_configurable: true
-    importance: medium
-    description:
-      sk: "Zapnúť haptickú spätnú väzbu (vibrácie)"
-      en: "Enable haptic feedback (vibrations)"
-
-  # 8. Audio Feedback
-  - name: audio_feedback
-    type: boolean
-    default: true
-    optional: false
-    doctor_configurable: true
-    importance: medium
-    description:
-      sk: "Zapnúť zvukovú spätnú väzbu"
-      en: "Enable audio feedback"
-
-  # ---------------------------------------------------------------------------
-  # OPTIONAL PARAMETERS - Advanced settings (optional: true)
-  # ---------------------------------------------------------------------------
-
-  # Countdown before game start
-  - name: countdown_seconds
-    type: integer
-    default: 3
-    min: 1
-    max: 10
-    unit: "s"
-    optional: true
-    doctor_configurable: true
-    importance: low
-    description:
-      sk: "Dĺžka odpočtu pred začiatkom hry"
-      en: "Countdown duration before game starts"
-
-  # Haptic intensity
-  - name: haptic_intensity
-    type: integer
-    default: 180
-    min: 50
-    max: 255
-    unit: "PWM"
-    optional: true
-    doctor_configurable: true
-    importance: low
-    description:
-      sk: "Intenzita vibrácie (0-255)"
-      en: "Vibration intensity (0-255)"
-
-  # Haptic duration
-  - name: haptic_duration_ms
-    type: integer
-    default: 300
-    min: 50
-    max: 1000
-    unit: "ms"
-    optional: true
-    doctor_configurable: true
-    importance: low
-    description:
-      sk: "Dĺžka vibrácie"
-      en: "Vibration duration"
-
-  # Response timeout
-  - name: response_timeout_ms
-    type: integer
-    default: 3000
-    min: 500
-    max: 10000
-    unit: "ms"
-    optional: true
-    doctor_configurable: true
-    importance: low
-    description:
-      sk: "Časový limit pre odpoveď"
-      en: "Response timeout"
-
-  # Inter-stimulus interval
-  - name: stimulus_interval_ms
-    type: integer
-    default: 1000
-    min: 200
-    max: 5000
-    unit: "ms"
-    optional: true
-    doctor_configurable: true
-    importance: low
-    description:
-      sk: "Interval medzi podnetmi"
-      en: "Interval between stimuli"
-
-  # Visual cue type
-  - name: visual_cue_type
-    type: enum
-    values: ["circle", "square", "finger_icon", "hand_icon"]
-    default: "circle"
-    optional: true
     doctor_configurable: false
-    importance: low
     description:
-      sk: "Typ vizuálneho podnetu"
-      en: "Visual cue type"
-
-  # Enable recording
-  - name: enable_recording
-    type: boolean
-    default: true
-    optional: true
+      sk: "Časový limit od aktivácie pokusu vrátane uchopenia"
+      en: "Timeout from attempt activation including approach and pickup"
+  - name: stabilization_window_seconds
+    type: float
+    default: 2.0
+    unit: s
+    optional: false
     doctor_configurable: false
-    importance: low
     description:
-      sk: "Povoliť nahrávanie senzorových dát"
-      en: "Enable sensor data recording"
-
-  # High contrast mode
-  - name: high_contrast
-    type: boolean
-    default: false
-    optional: true
-    doctor_configurable: true
-    importance: low
+      sk: "Pevné okno od prvého vstupu stredu nákladu do zóny"
+      en: "Fixed window from first cargo-center entry into the zone"
+  - name: initial_delivery_zone_width
+    type: float
+    default: 120.0
+    unit: scene_unit
+    optional: false
+    doctor_configurable: false
     description:
-      sk: "Režim vysokého kontrastu"
-      en: "High contrast mode"
-
-  # Large text mode
-  - name: large_text
-    type: boolean
-    default: false
-    optional: true
-    doctor_configurable: true
-    importance: low
+      sk: "Počiatočná šírka zóny B v logickej scéne"
+      en: "Initial B-zone width in the logical scene"
+  - name: initial_delivery_zone_height
+    type: float
+    default: 120.0
+    unit: scene_unit
+    optional: false
+    doctor_configurable: false
     description:
-      sk: "Veľký text"
-      en: "Large text"
+      sk: "Počiatočná výška zóny B v logickej scéne"
+      en: "Initial B-zone height in the logical scene"
 
-# =============================================================================
-# RESULT SCHEMA - What the game outputs
-# =============================================================================
-#
-# Result fields:
-#   - name: Field identifier
-#   - type: integer, float, string, array, object
-#   - required: true = must be present, false = optional
-#   - unit: Display unit
-#   - description: What this field represents
-#
-# =============================================================================
+scene:
+  logical_width: 1280
+  logical_height: 720
+  initial_positions: retain_current_preview_A_B
+  initial_helicopter: over_cargo_A_unattached
+  central_building: remove_in_implementation
+  remaining_buildings: passable_scenery
+  movement_bounded: true
+  rope: fixed_length_without_swing
 
+metrics:
+  score_range: [0, 100]
+  time_weighted: true
+  force_band_endpoints: inclusive
+  stabilization_restarts: false
+  success_requires_perfect_W: false
+  G: "100 * in_band_carrying_seconds / carrying_seconds"
+  W: "100 * inside_and_neutral_seconds / stabilization_window_seconds"
+  S: "100 * successful_deliveries / attempts_per_series"
+  series_G_W: arithmetic_mean_of_five_valid_attempts
+  fit_weights: {G: 0.4, W: 0.4, S: 0.2}
+  invalid_scores: null
+  no_pickup_G: 0
+  no_zone_entry_W: 0
+  unused_window_after_early_ending: unsuccessful
+
+# Simulation values must not become device thresholds or calibration settings.
+simulation:
+  purpose: separate_checking_mode
+  force_unit: arbitrary_unit
+  controls_status: unresolved
+  numeric_preset_status: unresolved
+
+device:
+  active_hand_count: 1
+  hand_choices: [left, right]
+  other_hand_affects_gameplay: false
+  flight: tilt_controls_velocity
+  neutral: stop_without_inertia_and_retain_altitude
+  grip_controls_altitude: false
+  force_representation_status: unresolved
+  calibration_status: discussion_deferred
+  down_calibration_status: unresolved
+
+adaptation:
+  status: provisionally_agreed_algorithm_steps_and_bounds_open
+  target_fit_interval: [70, 80]
+  propose_easier_below: 70
+  propose_harder_above: 85
+  mutate_parameters_per_candidate: 1
+  parameters: [force_band_width, delivery_zone_size]
+  force_target_automatically_increased: false
+  component_selection_difference_points: 10
+  candidate_evaluation_valid_attempts: 5
+  same_parent_candidate_position_sequence: true
+  acceptance: strictly_smaller_distance_to_target_interval
+  harder_candidate_minimum_fit: 70
+  tie: retain_parent
+  reported_discomfort_fatigue_blocks_increase: true
+  discomfort_fatigue_control_status: unresolved
+
+# No defaults until the corresponding stage is discussed.
+# Names are documentation keys, not new SDK input fields.
+unresolved_settings:
+  gameplay:
+    - dead_zone_and_neutral_relationship
+    - maximum_speed_sensitivity_diagonal_handling_and_smoothing
+    - pickup_proximity_and_initial_hook_alignment
+    - pickup_and_release_thresholds
+    - pickup_and_release_confirmation_durations
+    - ready_start_or_countdown_interaction
+    - scene_clamping_and_zone_edge_inclusion
+    - simultaneous_release_timeout_ordering
+    - zero_duration_metric_edge_cases
+  device_calibration:
+    - force_representation_and_channels
+    - calibration_prerequisites_and_down_procedure
+    - neutral_tolerance
+    - input_validity_and_acceptable_gap
+  simulation:
+    - keyboard_mapping_and_force_behavior
+    - numeric_checking_preset
+  adaptation:
+    - force_and_zone_bounds_and_mutation_steps
+    - reproducible_selection_details
+    - explicit_discomfort_fatigue_control
+  integration:
+    - sdk_platform_result_mapping_including_final_score
+    - event_payloads_save_export_and_recording_lifecycle
+    - timing_fields_and_presentation_rounding
+
+# Planned game records, not a replacement for SDK/platform result payloads.
+# Each attempt carries mode/configuration/status; invalid records have no scores.
 result_schema:
-  # ---------------------------------------------------------------------------
-  # REQUIRED RESULTS
-  # ---------------------------------------------------------------------------
-
-  - name: final_score
-    type: integer
+  - name: input_mode
+    type: string
     required: true
-    description: "Final game score"
-
-  - name: actual_duration_seconds
-    type: float
-    required: true
-    unit: "s"
-    description: "Actual game duration"
-
-  # ---------------------------------------------------------------------------
-  # OPTIONAL RESULTS - Game-specific metrics
-  # ---------------------------------------------------------------------------
-
-  - name: accuracy_percent
-    type: float
-    required: false
-    unit: "%"
-    description: "Response accuracy percentage"
-
-  - name: average_reaction_time_ms
-    type: float
-    required: false
-    unit: "ms"
-    description: "Average reaction time"
-
-  - name: min_reaction_time_ms
-    type: float
-    required: false
-    unit: "ms"
-    description: "Minimum (fastest) reaction time"
-
-  - name: max_reaction_time_ms
-    type: float
-    required: false
-    unit: "ms"
-    description: "Maximum (slowest) reaction time"
-
-  - name: total_stimuli
-    type: integer
-    required: false
-    description: "Total number of stimuli presented"
-
-  - name: total_responses
-    type: integer
-    required: false
-    description: "Total number of responses"
-
-  - name: correct_responses
-    type: integer
-    required: false
-    description: "Number of correct responses"
-
-  - name: incorrect_responses
-    type: integer
-    required: false
-    description: "Number of incorrect responses"
-
-  - name: missed_responses
-    type: integer
-    required: false
-    description: "Number of missed responses (timeouts)"
-
-  - name: rounds_completed
-    type: integer
-    required: false
-    description: "Number of rounds completed"
-
-  - name: average_force
-    type: float
-    required: false
-    description: "Average force applied during correct responses"
-
-  - name: max_force
-    type: float
-    required: false
-    description: "Maximum force applied"
-
-  - name: recording_id
+    description: "device or simulation; keep results separate"
+  - name: selected_hand
     type: string
     required: false
-    description: "ID of the recorded sensor data file"
-
-  - name: difficulty_progression
+    description: "Required in device mode: left or right; not applicable in simulation"
+  - name: configuration
+    type: object
+    required: true
+    description: "Session configuration; attempts/series also retain their own snapshots"
+  - name: session_completion
+    type: string
+    required: true
+    description: "Whether session ended after a complete series or with an incomplete series"
+  - name: attempts
     type: array
-    required: false
-    description: "History of difficulty changes during game"
-
-# =============================================================================
-# LOCALIZATION - UI Strings
-# =============================================================================
-#
-# Add game-specific UI strings here.
-# Common strings are already available in translations.js
-#
-# =============================================================================
+    required: true
+    description: "Attempt identity/order, mode/hand, configuration, timing, status, outcome and reason; G/W/S only for valid results; device frame correlation when available"
+  - name: series
+    type: array
+    required: true
+    description: "Complete/incomplete status and configuration; only complete series have five contributing valid attempts and G/W/S/FIT"
+  - name: adaptation_history
+    type: array
+    required: true
+    description: "Parent/candidate configurations and series, decisions and reasons; empty until adaptation occurs"
 
 localization:
   game_title:
-    sk: "Šablóna hry"
-    en: "Game Template"
-
+    sk: "Záchranársky vrtuľník"
+    en: "Rescue Helicopter"
   instructions:
-    sk: "Stlačte prst, keď sa objaví cieľ"
-    en: "Press your finger when the target appears"
-
-  ready_prompt:
-    sk: "Pripravte sa..."
-    en: "Get ready..."
-
-  success_message:
-    sk: "Správne!"
-    en: "Correct!"
-
-  error_message:
-    sk: "Skúste znova"
-    en: "Try again"
-
-  timeout_message:
-    sk: "Príliš pomaly"
-    en: "Too slow"
-
-# =============================================================================
-# ACCESSIBILITY
-# =============================================================================
-
-accessibility:
-  supports_high_contrast: true
-  supports_large_text: true
-  supports_screen_reader: false
-  audio_cues_for_visual: true
-  visual_cues_for_audio: true
-
-# =============================================================================
-# VERSION HISTORY
-# =============================================================================
-
-changelog:
-  - version: "1.0.0"
-    date: "2025-01-15"
-    changes:
-      - Initial template release
-      - Added optional flag for parameters
-      - Reorganized required vs optional parameters
+    sk: "Náklonom vybranej ruky ovládajte let a silou uchopte alebo uvoľnite náklad."
+    en: "Use selected-hand tilt to fly and grip force to pick up or release cargo."

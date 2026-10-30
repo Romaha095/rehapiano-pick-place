@@ -7,7 +7,6 @@
     "stop": "Zastavit",
     "exit": "Ukoncit",
     "retry": "Skusit znova",
-
     "game.connecting": "Pripajam sa...",
     "game.calibrating": "Kalibrujem...",
     "game.ready": "Pripraveny",
@@ -16,7 +15,6 @@
     "game.paused": "Pozastavene",
     "game.finished": "Dokoncene",
     "game.error": "Chyba hry",
-
     "health.checking": "Kontrolujem pripojenie...",
     "health.streamer_ok": "Streamer pripojeny",
     "health.streamer_fail": "Streamer nepripojeny",
@@ -28,17 +26,14 @@
     "health.main_app_fail": "Main App nepripojeny",
     "health.ready": "System pripraveny",
     "health.not_ready": "System nie je pripraveny",
-
     "finger.thumb": "Palec",
     "finger.index": "Ukazovak",
     "finger.middle": "Prostrednik",
     "finger.ring": "Prstenik",
     "finger.little": "Malicek",
-
     "hand.left": "Lava ruka",
     "hand.right": "Prava ruka",
     "hand.both": "Obe ruky",
-
     "movement.title": "Test pohybu",
     "movement.select_hand": "Aktivna ruka",
     "movement.selected_hand": "Vybrana ruka",
@@ -78,13 +73,11 @@
     "movement.step.hold": "Drzanie",
     "movement.step.up": "Hore",
     "movement.step.down": "Dole",
-
     "instruction.press_finger": "Stlacte prst {finger}",
     "instruction.hold": "Drzat",
     "instruction.release": "Pustit",
     "instruction.wait": "Cakajte...",
     "instruction.follow": "Sledujte pokyny",
-
     "result.score": "Skore",
     "result.time": "Cas",
     "result.accuracy": "Presnost",
@@ -95,24 +88,19 @@
     "result.saving": "Ukladam vysledky...",
     "result.saved": "Vysledky ulozene",
     "result.save_error": "Chyba pri ukladani",
-
     "exit.confirm": "Naozaj chcete ukoncit hru?",
     "exit.saving": "Ukladam a ukoncujem...",
-
     "calibration.title": "Kalibracia",
     "calibration.instruction": "Drzte ruky v pokoji",
     "calibration.success": "Kalibracia uspesna",
     "calibration.failed": "Kalibracia zlyhala",
-
     "round.number": "Kolo {number}",
     "round.of": "z {total}",
     "round.complete": "Kolo dokoncene",
     "round.next": "Dalsie kolo",
-
     "stimulus.visual": "Vizualny podnet",
     "stimulus.audio": "Zvukovy podnet",
     "stimulus.haptic": "Vibracny podnet",
-
     "debug.frame": "Snimka",
     "debug.hand": "Ruka",
     "debug.forces": "Sily",
@@ -134,5 +122,28 @@
     "movement.instruction.left": "Otočte zápästie vľavo do pohodlnej polohy a držte ho počas celého odpočtu: {seconds} s. Zatiaľ sa nevracajte.",
     "movement.instruction.right": "Otočte zápästie vpravo do pohodlnej polohy a držte ho počas celého odpočtu: {seconds} s. Zatiaľ sa nevracajte.",
     "movement.down_auto": "↓ Auto",
-    "movement.down_auto_description": "Smer dole sa kalibruje automaticky ako opačný smer k polohe hore."
+    "movement.down_auto_description": "Smer dole sa kalibruje automaticky ako opačný smer k polohe hore.",
+    "helicopter.title": "Záchranársky vrtuľník",
+    "helicopter.tagline": "Malý pilot. Presné doručenie.",
+    "helicopter.level": "Úroveň 01",
+    "helicopter.preview": "Náhľad scény",
+    "helicopter.rooftops": "Zo strechy na strechu",
+    "helicopter.pickup": "Vyzdvihnutie",
+    "helicopter.carry": "Prenos",
+    "helicopter.delivery": "Doručenie",
+    "helicopter.pickup_zone": "ZÓNA VYZDVIHNUTIA",
+    "helicopter.delivery_zone": "ZÓNA DORUČENIA",
+    "helicopter.instruction_title": "Náklad čaká na vyzdvihnutie",
+    "helicopter.instruction": "Prepravte náklad z ľavej strechy do modrej zóny na pravej streche.",
+    "helicopter.scene": "Vrtuľník s hákom nad nákladom na ľavej streche, vysoká budova v strede a zóna doručenia na pravej streche.",
+    "helicopter.pause_motion": "Pozastaviť animáciu",
+    "helicopter.resume_motion": "Spustiť animáciu",
+    "helicopter.footer": "Presnosť v každom pohybe.",
+    "helicopter.load_error": "Rozhranie sa nepodarilo načítať. Obnovte stránku.",
+    "helicopter.force_title": "Sila úchopu",
+    "helicopter.force_current": "Aktuálna sila",
+    "helicopter.force_target": "Cieľový rozsah",
+    "helicopter.force_lower": "Nižšia sila",
+    "helicopter.force_higher": "Vyššia sila",
+    "helicopter.force_pending": "Čaká na kalibráciu. Cieľový rozsah zatiaľ nie je nastavený."
 }

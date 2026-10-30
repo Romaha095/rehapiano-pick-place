@@ -3,448 +3,95 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Movement test | RehaPiano</title>
-    <link rel="stylesheet" href="css/styles.css">
-    <link rel="stylesheet" href="css/pick-place.css">
+    <title>RehaPiano</title>
+    <link rel="stylesheet" href="css/helicopter.css">
 </head>
-<body class="movement-page">
-    <div id="app" class="app-container movement-shell">
-        <header class="app-header movement-header">
-            <div>
-                <h1 id="page-title">Test pohybu</h1>
-                <div id="status" class="movement-status">Načítavam…</div>
+<body>
+    <main class="rescue-shell" aria-busy="true">
+        <header class="rescue-header">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">✣</span>
+                <div>
+                    <h1 data-i18n="helicopter.title"></h1>
+                    <p data-i18n="helicopter.tagline"></p>
+                </div>
             </div>
-            <div id="connection-status" class="connection-status movement-connections" aria-label="Stav pripojenia">
-                <div class="status-item" id="status-streamer"><span class="status-dot"></span><span class="status-label">Streamer</span></div>
-                <div class="status-item" id="status-left-hand"><span class="status-dot"></span><span class="status-label">Ľavá ruka</span></div>
-                <div class="status-item" id="status-right-hand"><span class="status-dot"></span><span class="status-label">Pravá ruka</span></div>
+            <div class="header-actions">
+                <span class="level-badge"><span class="status-dot" aria-hidden="true"></span><span data-i18n="helicopter.level"></span></span>
+                <button id="motion-toggle" class="icon-button" type="button" aria-pressed="false" disabled>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path id="motion-icon" d="M7 5v10M13 5v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                </button>
             </div>
         </header>
-
-        <div id="countdown" class="countdown-overlay" style="display: none;">3</div>
-
-        <main id="game" class="movement-layout" style="display: none;" aria-label="Test pohybu">
-            <section id="movement-field" class="movement-field" aria-label="Oblasť pohybu">
-                <div id="field-cursor" class="movement-cursor" role="img" aria-label="Kurzor ruky"></div>
-            </section>
-
-            <aside class="movement-controls">
-                <section class="movement-card hand-card">
-                    <h2 id="hand-heading">Aktívna ruka</h2>
-                    <div class="hand-selector" role="group" aria-labelledby="hand-heading">
-                        <button class="hand-choice active" type="button" data-hand="left" aria-pressed="true">Ľavá</button>
-                        <button class="hand-choice" type="button" data-hand="right" aria-pressed="false">Pravá</button>
-                    </div>
-                    <p id="selected-hand-label" class="selected-hand-label">Používam ľavú ruku</p>
-                </section>
-
-                <section class="movement-card force-card" aria-labelledby="force-heading">
-                    <h2 id="force-heading">Force</h2>
-                    <div class="force-bar-area" role="img" aria-label="Sila prsta: 0 percent">
-                        <div class="force-value">0%</div>
-                        <div class="force-track" aria-hidden="true">
-                            <div class="force-band"></div>
-                            <div class="force-limit force-limit-left"></div>
-                            <div class="force-limit force-limit-right"></div>
-                            <div class="force-marker"></div>
-                        </div>
-                        <div class="force-scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
-                        <p class="force-reading-status"></p>
-                    </div>
-                </section>
-
-                <section class="movement-card calibration-card" aria-labelledby="calibration-heading">
-                    <h2 id="calibration-heading">Calibration</h2>
-                    <div class="calibration-actions">
-                        <button class="calibration-button reset" type="button" disabled>RESET</button>
-                        <button class="calibration-button apply" type="button" disabled>Apply calibration</button>
-                    </div>
-                    <div class="calibration-mode-switch" role="group" aria-label="Calibration mode">
-                        <button class="calibration-mode active" type="button" data-calibration-mode="movement" aria-pressed="true">Movement</button>
-                        <button class="calibration-mode" type="button" data-calibration-mode="force" aria-pressed="false">Force</button>
-                    </div>
-                    <div class="calibration-group" data-calibration-panel="force" hidden>
-                        <h3 id="force-calibration-heading">Finger force</h3>
-                        <div class="calibration-button-grid" role="group" aria-labelledby="force-calibration-heading">
-                            <button class="calibration-button force-calibration-step" data-step="rest" type="button" disabled>Rest</button>
-                            <button class="calibration-button force-calibration-step" data-step="squeeze" type="button" disabled>Squeeze</button>
-                            <button class="calibration-button force-calibration-step" data-step="hold" type="button" disabled>Hold</button>
-                        </div>
-                    </div>
-                    <div class="calibration-group" data-calibration-panel="movement">
-                        <h3 id="movement-calibration-heading">Movement (IMU)</h3>
-                        <div class="calibration-button-grid" role="group" aria-labelledby="movement-calibration-heading">
-                            <button class="calibration-button movement-calibration-step" data-step="rest" type="button" disabled>Rest</button>
-                            <button class="calibration-button movement-calibration-step" data-step="up" type="button" disabled aria-label="Up">↑</button>
-                            <button class="calibration-button movement-calibration-step" data-step="down" type="button" disabled aria-label="Down">↓</button>
-                            <button class="calibration-button movement-calibration-step" data-step="left" type="button" disabled aria-label="Left">←</button>
-                            <button class="calibration-button movement-calibration-step" data-step="right" type="button" disabled aria-label="Right">→</button>
-                        </div>
-                    </div>
-                    <p class="calibration-status" role="status" aria-live="polite"></p>
-                </section>
-            </aside>
-        </main>
-    </div>
-
-    <script type="module">
-        import { GameApp, GameState } from './js/app.js';
-        import { t } from './js/translations.js';
-
-        import { MovementController } from './assets/movement.js';
-        import { ForceController } from './assets/force.js';
-
-        const movement = new MovementController();
-        const force = new ForceController();
-        const game = new GameApp();
-        let activeHand = 'left';
-        let activeCalibrationMode = 'movement';
-        let movementField;
-        let fieldCursor;
-
-        function updateConnectionStatus() {
-            document.getElementById('status-streamer')?.classList.toggle('connected', game.streamer.connected);
-            document.getElementById('status-left-hand')?.classList.toggle('connected', game.leftHand.connected);
-            document.getElementById('status-right-hand')?.classList.toggle('connected', game.rightHand.connected);
-        }
-
-        function setActiveHand(hand) {
-            if (movement.capture || force.capture) return;
-            movement.resetPosition();
-            movement.error = null;
-            activeHand = hand;
-            game.activeHand = hand;
-            document.querySelectorAll('.hand-choice').forEach((button) => {
-                const selected = button.dataset.hand === hand;
-                button.classList.toggle('active', selected);
-                button.setAttribute('aria-pressed', String(selected));
-            });
-            document.getElementById('selected-hand-label').textContent =
-                `${t('movement.selected_hand')}: ${t(`hand.${hand}`)}`;
-            fieldCursor.style.left = '50%';
-            fieldCursor.style.top = '50%';
-            force.error = null;
-            renderForce();
-            refreshCalibrationUi();
-        }
-
-        function setCalibrationMode(mode) {
-            if (movement.capture || force.capture) return;
-            activeCalibrationMode = mode;
-            game.calibrationMode = mode;
-            document.querySelectorAll('.calibration-mode').forEach((button) => {
-                const selected = button.dataset.calibrationMode === mode;
-                button.classList.toggle('active', selected);
-                button.setAttribute('aria-pressed', String(selected));
-            });
-            document.querySelectorAll('[data-calibration-panel]').forEach((panel) => {
-                panel.hidden = panel.dataset.calibrationPanel !== mode;
-            });
-            refreshCalibrationUi();
-        }
-
-        let lastRenderedPosition = { x: 0, y: 0 };
-        let lastStatus = '';
-        let cursorAnimationFrame = null;
-
-        /** Render the cursor and force marker at the browser's frame rate. */
-        function renderCursor() {
-            const position = movement.position;
-            fieldCursor.style.left = `${50 + position.x * 45}%`;
-            fieldCursor.style.top = `${50 + position.y * 45}%`;
-            renderForce(false);
-            cursorAnimationFrame = game.state === GameState.RUNNING
-                ? requestAnimationFrame(renderCursor) : null;
-        }
-
-        /** Update availability and translated instructions at game tick frequency. */
-        function refreshCalibrationUi() {
-            const now = performance.now();
-            const running = game.state === GameState.RUNNING;
-            const available = running && now - movement.lastSeen[activeHand] < 500;
-            const busy = Boolean(movement.capture || force.capture);
-            const profile = movement.profiles[activeHand];
-            document.querySelectorAll('.hand-choice, .calibration-mode').forEach((button) => {
-                button.disabled = busy;
-            });
-            document.querySelectorAll('.movement-calibration-step').forEach((button) => {
-                button.disabled = button.dataset.step === 'down' || !available || busy ||
-                    (button.dataset.step !== 'rest' && !profile.poses.rest);
-                button.classList.toggle('completed', Boolean(profile.poses[button.dataset.step]));
-            });
-            const forceAvailable = running && now - force.lastSeen[activeHand] < 500;
-            const forceProfile = force.profiles[activeHand];
-            document.querySelectorAll('.force-calibration-step').forEach((button) => {
-                const step = button.dataset.step;
-                button.disabled = !forceAvailable || busy ||
-                    (step !== 'rest' && !forceProfile.steps.rest) || (step === 'hold' && !forceProfile.steps.squeeze);
-                button.classList.toggle('completed', Boolean(forceProfile.steps[step]));
-            });
-            document.querySelector('.calibration-button.reset').disabled = busy;
-            document.querySelector('.calibration-button.apply').disabled = busy || (activeCalibrationMode === 'force'
-                ? !forceAvailable || !['rest', 'squeeze', 'hold'].every((step) => forceProfile.steps[step])
-                : !available || !['rest', 'up', 'down', 'left', 'right'].every((step) => profile.poses[step]));
-            let message;
-            if (activeCalibrationMode === 'force') {
-                if (force.error) message = t(`force.error.${force.error}`, { finger: force.errorFinger ? t(`finger.${force.errorFinger}`) : '' });
-                else if (force.capture) message = t(`force.instruction.${force.capture.step}`, {
-                    seconds: Math.max(1, Math.ceil((force.capture.duration - now + force.capture.started) / 1000))
-                });
-                else if (!forceAvailable) message = t('force.error.no_data');
-                else if (forceProfile.mapping) message = t('force.applied');
-                else message = t('force.ready', { steps: Object.keys(forceProfile.steps).map((step) => t(`movement.step.${step}`)).join(', ') || '—' });
-            }
-            else if (movement.error) message = t(`movement.error.${movement.error}`);
-            else if (busy) message = t(`movement.instruction.${movement.capture.step}`, {
-                seconds: Math.max(1, Math.ceil((3000 - now + movement.capture.started) / 1000))
-            });
-            else if (!available) message = t('movement.no_sensor');
-            else if (profile.mapping) message = t('movement.applied');
-            else message = t('movement.ready', { steps: Object.keys(profile.poses).map((step) => t(`movement.step.${step}`)).join(', ') || '—' });
-            if (message !== lastStatus) {
-                document.querySelector('.calibration-status').textContent = message;
-                lastStatus = message;
-            }
-        }
-
-        /** Log supported calibration events with the selected hand's latest sensor frame. */
-        function logCalibration(type, data = {}) {
-            const mode = data.mode || (activeCalibrationMode === 'force' ? 'force' : 'quaternion_position');
-            const hand = data.hand || activeHand;
-            const controller = mode === 'force' ? force : movement;
-            const frameId = controller.lastFrame[hand];
-            const event = game.events.logGameState(type, {
-                mode, hand,
-                sensor_frame_id: frameId ?? null, ...data
-            });
-            if (event && Number.isFinite(frameId)) event.frame_id = frameId;
-        }
-
-        function calibrationAction(action) {
-            if (movement.capture || force.capture) return;
-            if (activeCalibrationMode === 'force') {
-                forceCalibrationAction(action);
-                return;
-            }
-            game.events.logUserInput('button_click', { button: action, hand: activeHand });
-            try {
-                movement.error = null;
-                if (action === 'reset') {
-                    movement.reset(activeHand);
-                    logCalibration('calibration_start', { reason: 'reset' });
-                } else if (action === 'apply') {
-                    const mapping = movement.apply(activeHand);
-                    logCalibration('calibration_complete', { mapping });
-                } else {
-                    movement.start(activeHand, action, performance.now());
-                    logCalibration('calibration_start', { step: action });
-                    game.events.logVisual('cue_instruction', { hand: activeHand, step: action, duration_ms: 3000 });
-                }
-            } catch (error) {
-                movement.error = error.message;
-                logCalibration('calibration_failed', { reason: error.message });
-            }
-            refreshCalibrationUi();
-        }
-
-        /** Use the existing controls to capture or apply a force profile. */
-        function forceCalibrationAction(action) {
-            const input = game.events.logUserInput('button_click', { button: action, hand: activeHand, mode: 'force' });
-            if (input && Number.isFinite(force.lastFrame[activeHand])) input.frame_id = force.lastFrame[activeHand];
-            try {
-                force.error = null;
-                force.errorFinger = null;
-                if (action === 'reset') {
-                    force.reset(activeHand);
-                    logCalibration('calibration_start', { reason: 'reset' });
-                } else if (action === 'apply') {
-                    const mapping = force.apply(activeHand);
-                    logCalibration('calibration_complete', { mapping, fingers: mapping.map((channel) => channel.finger) });
-                } else {
-                    force.start(activeHand, action, performance.now());
-                    logCalibration('calibration_start', { step: action });
-                    const cue = game.events.logVisual('cue_instruction', {
-                        hand: activeHand, mode: 'force', step: action, duration_ms: force.capture.duration
-                    });
-                    if (cue && Number.isFinite(force.lastFrame[activeHand])) cue.frame_id = force.lastFrame[activeHand];
-                }
-            } catch (error) {
-                force.error = error.message;
-                logCalibration('calibration_failed', { reason: error.message, finger: force.errorFinger });
-            }
-            renderForce();
-            refreshCalibrationUi();
-        }
-
-        let lastLoggedForce = null;
-
-        /** Render live force; record changes on game ticks rather than animation frames. */
-        function renderForce(logChanges = true) {
-            const reading = force.reading(activeHand, performance.now());
-            const area = document.querySelector('.force-bar-area');
-            const isPercent = reading.kind === 'preview' || reading.kind === 'calibrated';
-            document.querySelector('.force-value').textContent = isPercent
-                ? `${reading.value}%` : reading.kind === 'raw' ? t('force.raw', { value: reading.value }) : '—';
-            area.setAttribute('aria-label', isPercent
-                ? t(reading.kind === 'preview' ? 'force.preview' : 'movement.force_value', { value: reading.value })
-                : t(reading.kind === 'raw' ? 'force.raw' : 'force.error.no_data', { value: reading.value }));
-            document.querySelector('.force-marker').hidden = !isPercent;
-            document.querySelector('.force-marker').style.left = `calc(${isPercent ? reading.value : 0}% - 6px)`;
-            document.querySelector('.force-band').style.width = `${isPercent ? reading.value : 0}%`;
-            document.querySelectorAll('.force-limit').forEach((limit) => { limit.hidden = true; });
-            document.querySelector('.force-reading-status').textContent = t(`force.display.${reading.kind}`);
-            if (!logChanges) return;
-            if (reading.kind === 'calibrated' && (lastLoggedForce?.hand !== activeHand ||
-                lastLoggedForce?.kind !== reading.kind || Math.abs(reading.value - lastLoggedForce.value) >= 2)) {
-                const frameId = force.lastFrame[activeHand];
-                const data = { hand: activeHand, mode: 'aggregate_grip', force_percent: reading.value,
-                    fingers: force.profiles[activeHand].mapping.map((channel) => channel.finger), sensor_frame_id: frameId };
-                const response = game.events.logUserInput('finger_force_change', data);
-                const visual = game.events.logVisual('target_moved', { ...data, target: 'force_marker' });
-                if (Number.isFinite(frameId)) {
-                    if (response) response.frame_id = frameId;
-                    if (visual) visual.frame_id = frameId;
-                }
-                lastLoggedForce = { ...reading, hand: activeHand };
-            } else if (reading.kind !== 'calibrated') lastLoggedForce = null;
-        }
-
-        game.callbacks.onSample = (sample) => {
-            const now = performance.now();
-            movement.sample(sample, activeHand, now);
-            force.sample(sample, now);
-        };
-
-        game.callbacks.onGameTick = () => {
-            updateConnectionStatus();
-            const now = performance.now();
-            try {
-                const result = movement.finish(now);
-                if (result) logCalibration('calibration_step', result);
-            } catch (error) {
-                movement.error = error.message;
-                logCalibration('calibration_failed', { reason: error.message });
-            }
-            try {
-                const result = force.finish(now);
-                if (result) logCalibration('calibration_step', result);
-            } catch (error) {
-                force.error = error.message;
-                logCalibration('calibration_failed', { reason: error.message, finger: force.errorFinger });
-            }
-            for (const hand of force.lostHands) {
-                logCalibration('calibration_failed', { mode: 'force', hand, reason: 'signal_lost' });
-            }
-            force.lostHands.clear();
-            for (const hand of ['left', 'right']) {
-                if (!force.capture && now - force.lastSeen[hand] > 500 && Object.keys(force.profiles[hand].steps).length) {
-                    force.reset(hand, 'reconnect');
-                    logCalibration('calibration_failed', { mode: 'force', hand, reason: 'signal_lost' });
-                }
-            }
-            renderForce();
-            if (now - movement.lastSeen[activeHand] > 500) movement.lastUpdate = null;
-            const position = movement.position;
-            if (Math.hypot(position.x - lastRenderedPosition.x, position.y - lastRenderedPosition.y) > 0.01) {
-                const data = { hand: activeHand, x: position.x, y: position.y,
-                    sensor_frame_id: movement.lastFrame[activeHand] };
-                const response = game.events.logUserInput('hand_rotate', data);
-                const visual = game.events.logVisual('target_moved', { ...data, target: 'hand_cursor' });
-                if (Number.isFinite(data.sensor_frame_id)) {
-                    if (response) response.frame_id = data.sensor_frame_id;
-                    if (visual) visual.frame_id = data.sensor_frame_id;
-                }
-                lastRenderedPosition = { ...position };
-            }
-            refreshCalibrationUi();
-        };
-
-        game.callbacks.onStateChange = (state) => {
-            updateConnectionStatus();
-            if (state !== GameState.RUNNING && movement.capture) {
-                movement.capture = null;
-                movement.error = 'no_data';
-                logCalibration('calibration_failed', { reason: 'state_changed' });
-            }
-            if (state !== GameState.RUNNING && force.capture) {
-                force.capture = null;
-                force.error = 'no_data';
-                logCalibration('calibration_failed', { mode: 'force', reason: 'state_changed' });
-            }
-            renderForce();
-            refreshCalibrationUi();
-            if (state === GameState.RUNNING) {
-                game.config.durationSeconds = 3600;
-                movement.lastUpdate = null;
-                if (cursorAnimationFrame === null) renderCursor();
-            } else if (cursorAnimationFrame !== null) {
-                cancelAnimationFrame(cursorAnimationFrame);
-                cursorAnimationFrame = null;
-            }
-        };
-
-        async function init() {
-            movementField = document.getElementById('movement-field');
-            fieldCursor = document.getElementById('field-cursor');
-            document.querySelectorAll('.movement-calibration-step, .force-calibration-step').forEach((button) => {
-                button.addEventListener('click', () => calibrationAction(button.dataset.step));
-            });
-            document.querySelector('.calibration-button.reset').addEventListener('click', () => calibrationAction('reset'));
-            document.querySelector('.calibration-button.apply').addEventListener('click', () => calibrationAction('apply'));
-            document.querySelectorAll('.calibration-mode').forEach((button) => {
-                button.addEventListener('click', () => setCalibrationMode(button.dataset.calibrationMode));
-            });
-            document.querySelectorAll('.hand-choice').forEach((button) => {
-                button.addEventListener('click', () => setActiveHand(button.dataset.hand));
-            });
-
-            await game.initialize();
-
-            document.getElementById('page-title').textContent = t('movement.title');
-            document.querySelector('.movement-layout').setAttribute('aria-label', t('movement.title'));
-            movementField.setAttribute('aria-label', t('movement.field'));
-            fieldCursor.setAttribute('aria-label', t('movement.cursor'));
-            document.getElementById('hand-heading').textContent = t('movement.select_hand');
-            document.querySelector('[data-hand="left"]').textContent = t('hand.left');
-            document.querySelector('[data-hand="right"]').textContent = t('hand.right');
-            document.getElementById('force-heading').textContent = t('movement.force');
-            document.querySelector('.force-bar-area').setAttribute('aria-label', t('movement.force_value', { value: 0 }));
-            document.getElementById('calibration-heading').textContent = t('calibration.title');
-            document.querySelector('.calibration-button.reset').textContent = t('movement.reset');
-            document.querySelector('.calibration-button.apply').textContent = t('movement.apply_calibration');
-            document.querySelector('.calibration-mode-switch').setAttribute('aria-label', t('movement.calibration_mode'));
-            document.querySelector('[data-calibration-mode="movement"]').textContent = t('movement.mode.movement');
-            document.querySelector('[data-calibration-mode="force"]').textContent = t('movement.mode.force');
-            document.getElementById('force-calibration-heading').textContent = t('movement.force_calibration');
-            document.querySelectorAll('.force-calibration-step').forEach((button) => {
-                button.textContent = t(`movement.step.${button.dataset.step}`);
-            });
-            document.getElementById('movement-calibration-heading').textContent = t('movement.movement_calibration');
-            document.querySelectorAll('.movement-calibration-step').forEach((button) => {
-                const arrows = { up: '↑', down: '↓', left: '←', right: '→' };
-                button.textContent = arrows[button.dataset.step] || t(`movement.step.${button.dataset.step}`);
-                button.setAttribute('aria-label', t(`movement.step.${button.dataset.step}`));
-                if (button.dataset.step === 'down') {
-                    button.textContent = t('movement.down_auto');
-                    button.title = t('movement.down_auto_description');
-                    button.setAttribute('aria-label', t('movement.down_auto_description'));
-                }
-            });
-            refreshCalibrationUi();
-            setActiveHand(activeHand);
-            setCalibrationMode(activeCalibrationMode);
-
-            await game.start();
-        }
-
-        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-        else init();
-        window.addEventListener('pagehide', () => {
-            if (cursorAnimationFrame !== null) cancelAnimationFrame(cursorAnimationFrame);
-            cursorAnimationFrame = null;
-            movement.capture = null;
-        });
-        window.game = game;
-    </script>
+        <section class="force-panel" aria-labelledby="force-heading" aria-describedby="force-status">
+            <div class="force-heading-row">
+                <div>
+                    <h2 id="force-heading" class="eyebrow" data-i18n="helicopter.force_title"></h2>
+                    <div class="force-reading"><span id="force-value">—</span><span class="force-reading-label" data-i18n="helicopter.force_current"></span></div>
+                </div>
+                <div class="force-target-caption">
+                    <span data-i18n="helicopter.force_target"></span>
+                    <span class="force-target-value">—</span>
+                </div>
+            </div>
+            <div class="force-track" aria-hidden="true">
+                <div class="force-target-band"></div>
+                <span class="force-boundary force-boundary-min"></span>
+                <span class="force-boundary force-boundary-max"></span>
+                <span id="force-marker" class="force-marker" hidden></span>
+            </div>
+            <div class="force-scale" aria-hidden="true"><span data-i18n="helicopter.force_lower"></span><span data-i18n="helicopter.force_higher"></span></div>
+            <p id="force-status" class="force-status" data-i18n="helicopter.force_pending"></p>
+        </section>
+        <section class="scene-card">
+            <div class="scene-heading">
+                <div class="scene-title"><span class="scene-number">01</span><span data-i18n="helicopter.rooftops"></span></div>
+                <ol class="phase-list">
+                    <li class="current" data-i18n="helicopter.pickup"></li>
+                    <li data-i18n="helicopter.carry"></li>
+                    <li data-i18n="helicopter.delivery"></li>
+                </ol>
+            </div>
+            <svg id="rescue-scene" class="rescue-scene" viewBox="0 0 1280 720" role="img" aria-labelledby="scene-description">
+                <title id="scene-description" data-i18n="helicopter.scene"></title>
+                <g aria-hidden="true">
+                    <rect width="1280" height="720" fill="#fbfcfa"/>
+                    <path d="M0 662H1280V720H0Z" fill="#f0f3f0"/>
+                    <path d="M0 663H1280" stroke="#dee5e1" stroke-width="2"/>
+                    <g fill="#e0e6e3">
+                        <ellipse cx="255" cy="666" rx="137" ry="7"/>
+                        <ellipse cx="640" cy="666" rx="137" ry="7"/>
+                        <ellipse cx="1055" cy="666" rx="137" ry="7"/>
+                    </g>
+                    <image href="assets/images/helicopter/building-low.svg" x="130" y="508" width="250" height="154" preserveAspectRatio="none"/>
+                    <image href="assets/images/helicopter/building-tall.svg" x="515" y="340" width="250" height="322"/>
+                    <image href="assets/images/helicopter/building-low.svg" x="930" y="508" width="250" height="154" preserveAspectRatio="none"/>
+                    <image href="assets/images/helicopter/platform.svg" x="999" y="474" width="112" height="37"/>
+                    <rect class="pickup-zone" x="191" y="425" width="124" height="98"/>
+                    <rect class="delivery-zone" x="995" y="408" width="120" height="120"/>
+                    <text class="zone-letter pickup-letter" x="197" y="410">A</text>
+                    <text class="zone-letter delivery-letter" x="1001" y="393">B</text>
+                    <text class="zone-caption" x="255" y="696" data-i18n="helicopter.pickup_zone"></text>
+                    <text class="zone-caption" x="1055" y="696" data-i18n="helicopter.delivery_zone"></text>
+                    <path d="M253 337V435" stroke="#53636a" stroke-width="2.3"/>
+                    <image href="assets/images/helicopter/hook.svg" x="246" y="432" width="14" height="21"/>
+                    <image href="assets/images/helicopter/cargo.svg" x="229" y="466" width="48" height="48"/>
+                    <image href="assets/images/helicopter/helicopter.svg" x="162" y="270.5" width="158" height="79"/>
+                    <g class="main-rotor"><image href="assets/images/helicopter/rotor.svg" x="188" y="278" width="130" height="9"/></g>
+                    <g transform="translate(174 307)"><g class="tail-rotor"><image href="assets/images/helicopter/tail-rotor.svg" x="-10" y="-10" width="20" height="20"/></g></g>
+                </g>
+            </svg>
+            <div class="instruction-panel">
+                <span class="instruction-icon" aria-hidden="true">A</span>
+                <div>
+                    <h2 data-i18n="helicopter.instruction_title"></h2>
+                    <p data-i18n="helicopter.instruction"></p>
+                </div>
+            </div>
+        </section>
+        <div class="preview-status"><span class="status-dot" aria-hidden="true"></span><span data-i18n="helicopter.preview"></span></div>
+        <footer class="rescue-footer"><span>REHAPIANO <span aria-hidden="true">/</span> RESCUE HELICOPTER</span><span data-i18n="helicopter.footer"></span></footer>
+    </main>
+    <script type="module" src="assets/helicopter-ui.js"></script>
 </body>
 </html>
