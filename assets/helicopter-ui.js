@@ -28,7 +28,6 @@ async function initializeFlight() {
     });
     const listeners = new AbortController();
     const listen = (target, type, callback) => target.addEventListener(type, callback, { signal: listeners.signal });
-    let reading = input.force.reading(hand, performance.now());
     let lastRefresh = -Infinity;
     let lastCue = '';
     let lastForce = null;
@@ -116,7 +115,7 @@ async function initializeFlight() {
         if (command.y !== 0) directions.push(t(command.y > 0 ? 'movement.step.down' : 'movement.step.up'));
         document.getElementById('flight-direction').textContent = flight.running
             ? t('flight.direction', { direction: directions.join(' + ') || t('flight.neutral') }) : '';
-        reading = input.force.reading(input.hand, now);
+        const reading = input.force.reading(input.hand, now);
         if (reading.kind === 'calibrated' && (lastForce === null || Math.abs(reading.value - lastForce) >= 5)) {
             input.log('user_input', 'finger_force_change', { force_percent: reading.value, source: 'aggregate_grip' }, true);
             lastForce = reading.value;
@@ -183,6 +182,7 @@ async function initializeFlight() {
     }, 20);
     let animationFrame;
     function render() {
+        const reading = input.force.reading(input.hand, performance.now());
         renderer.render(preview ? previewState : flight, preview ? previewReading : reading,
             t(preview ? 'flight.preview' : ['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`));
         animationFrame = requestAnimationFrame(render);
