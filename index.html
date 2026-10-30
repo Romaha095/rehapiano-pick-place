@@ -71,21 +71,29 @@
                         <span id="force-value">—</span>
                     </div>
                     <div class="force-track" aria-hidden="true">
+                        <span class="cargo-force-band"></span>
                         <span id="force-marker" class="force-marker" hidden></span>
                     </div>
                     <div class="force-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
                     <p id="force-status" class="sr-only"></p>
+                    <p class="cargo-band-label" data-i18n="cargo.band"></p>
+                    <p id="force-guidance"></p>
                 </section>
                 <div class="flight-controls">
                     <div class="device-actions">
                         <button id="start-flight" type="button" data-i18n="start"></button>
                         <button id="stop-flight" type="button" data-i18n="stop"></button>
+                        <button id="restart-attempt" type="button" data-i18n="cargo.restart"></button>
                         <button id="back-calibration" type="button" data-i18n="flight.back_calibration"></button>
                     </div>
                 </div>
                 <div class="flight-feedback">
                     <p id="flight-status" role="status" aria-live="polite"></p>
                     <p id="flight-direction"></p>
+                    <div id="stabilization-window" hidden>
+                        <span data-i18n="cargo.window"></span>
+                        <div id="stabilization-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-i18n-label="cargo.window"><span id="stabilization-fill"></span></div>
+                    </div>
                 </div>
                 <svg id="rescue-scene" class="rescue-scene" viewBox="-560 -180 2400 1080" role="img" data-i18n-label="helicopter.scene">
                     <g aria-hidden="true">
@@ -102,15 +110,15 @@
                         <image href="assets/images/helicopter/building-low.svg" x="1230" y="508" width="250" height="154" preserveAspectRatio="none"/>
                         <image href="assets/images/helicopter/platform.svg" x="1299" y="474" width="112" height="37"/>
                         <rect class="pickup-zone" x="-109" y="425" width="124" height="98"/>
-                        <rect class="delivery-zone" x="1295" y="408" width="120" height="120"/>
+                        <rect id="delivery-zone" class="delivery-zone" x="1295" y="408" width="120" height="120"/>
                         <text class="zone-letter pickup-letter" x="-103" y="410">A</text>
                         <text class="zone-letter delivery-letter" x="1301" y="393">B</text>
                         <text class="zone-caption" x="-45" y="696" data-i18n="helicopter.pickup_zone"></text>
                         <text class="zone-caption" x="1355" y="696" data-i18n="helicopter.delivery_zone"></text>
-                        <image href="assets/images/helicopter/cargo.svg" x="-71" y="466" width="48" height="48"/>
+                        <image id="cargo" href="assets/images/helicopter/cargo.svg" x="-71" y="466" width="48" height="48"/>
                         <g id="aircraft">
-                            <path d="M-47 337V435" stroke="#53636a" stroke-width="2.3"/>
-                            <image href="assets/images/helicopter/hook.svg" x="-54" y="432" width="14" height="21"/>
+                            <path id="cargo-rope" d="M-47 337V435" stroke="#53636a" stroke-width="2.3"/>
+                            <image id="cargo-hook" href="assets/images/helicopter/hook.svg" x="-54" y="432" width="14" height="21"/>
                             <g id="aircraft-body">
                                 <image href="assets/images/helicopter/helicopter.svg" x="-138" y="270.5" width="158" height="79"/>
                                 <g class="main-rotor"><image href="assets/images/helicopter/rotor.svg" x="-112" y="278" width="130" height="9"/></g>

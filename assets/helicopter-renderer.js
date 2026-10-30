@@ -9,10 +9,17 @@ export class HelicopterRenderer {
         this.forceValue = root.getElementById('force-value');
         this.forceMarker = root.getElementById('force-marker');
         this.forceStatus = root.getElementById('force-status');
+        this.cargo = root.getElementById('cargo');
+        this.rope = root.getElementById('cargo-rope');
+        this.hook = root.getElementById('cargo-hook');
+        this.zone = root.getElementById('delivery-zone');
+        this.window = root.getElementById('stabilization-window');
+        this.progress = root.getElementById('stabilization-progress');
+        this.progressFill = root.getElementById('stabilization-fill');
     }
 
     /** Ease the decorative pitch using monotonic elapsed time, independently of flight physics. */
-    render(flight, reading, forceMessage, now = performance.now()) {
+    render(flight, reading, forceMessage, now = performance.now(), attempt = null) {
         this.aircraft.setAttribute('transform', `translate(${flight.x} ${flight.y})`);
         const horizontal = flight.running && Number.isFinite(flight.vx) && flight.maxSpeed > 0
             ? Math.max(-1, Math.min(1, flight.vx / flight.maxSpeed)) : 0;
@@ -28,5 +35,17 @@ export class HelicopterRenderer {
         this.forceMarker.hidden = !calibrated;
         if (calibrated) this.forceMarker.style.left = `${reading.value}%`;
         this.forceStatus.textContent = forceMessage;
+        this.cargo.setAttribute('transform', attempt ? `translate(${attempt.cargo.x + 47} ${attempt.cargo.y - 490})` : 'translate(0 0)');
+        const attached = attempt?.physics.mode === 'attached';
+        const hookX = attached ? attempt.physics.hook.x - flight.x : -47;
+        const hookY = attached ? attempt.physics.hook.y - flight.y : 453;
+        this.rope.setAttribute('d', `M-47 337L${hookX} ${hookY - 18}`);
+        this.hook.setAttribute('x', String(hookX - 7));
+        this.hook.setAttribute('y', String(hookY - 21));
+        this.zone.setAttribute('data-state', attempt?.result?.status || (attempt?.inside() ? 'inside' : 'waiting'));
+        const progress = attempt ? attempt.progress * 100 : 0;
+        this.window.hidden = !attempt || attempt.windowStartedAt === null;
+        this.progress.setAttribute('aria-valuenow', String(Math.round(progress)));
+        this.progressFill.style.width = `${progress}%`;
     }
 }

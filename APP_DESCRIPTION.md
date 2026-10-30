@@ -1,21 +1,21 @@
 # Rescue Helicopter — MVP specification
 
 Status: agreed gameplay rules, with explicit open configuration/integration questions.
-Updated: 2026-10-30. This document describes the intended MVP, not implemented functionality.
+Updated: 2026-10-30. This document describes the agreed MVP and identifies the implemented single-attempt scope separately from planned work.
 
 ## Scope and current implementation
 
-The main page (`index.html`, `assets/helicopter-ui.js`) starts on a localized SK/EN calibration screen. After both profiles are applied, Go to flight switches to the separate flight screen and starts flight. Calibrated tilt commands helicopter velocity; calibrated force is displayed. Existing graphics are retained and cargo remains unattached. Attempts, pickup/delivery and metrics are not implemented. `movement-test.html` remains the separate legacy calibration preview.
+The main page starts with SK/EN device calibration, then runs one cargo attempt: pickup, carry, one fixed stabilization window and confirmed release with a success/failure result. Timeout is disabled for now. A temporary Restart resets the setup without repeating valid calibration; completed/interrupted records remain in memory. Metrics, series, adaptation and platform result submission are not implemented. The separate map preview and legacy movement-test screen remain available.
 
-Implement gameplay and metrics from scratch with existing vanilla JavaScript modules and SDK helpers. Reference `../Rescue_Helicopter_Level_01` supplies requirements and graphics, not its gameplay loop. The user has selected device calibration and flight checking only; subsequent implementation stages require selection. Scores are game-performance measures, not validated clinical assessments. Do not invent clinical force limits or ranges of motion.
+Implement gameplay and metrics from scratch with existing vanilla JavaScript modules and SDK helpers. Reference `../Rescue_Helicopter_Level_01` supplies requirements and graphics, not its gameplay loop. The user has selected device calibration and a single cargo attempt; subsequent implementation stages require selection. Scores are game-performance measures, not validated clinical assessments. Do not invent clinical force limits or ranges of motion.
 
 ## Input modes and hand selection
 
 - Primary mode: RehaPiano device. One selected hand, left or right, controls both flight and grip force. The other hand does not affect gameplay; calibration profiles remain separate.
 - Simulation: a separate checking mode without hardware, using arbitrary force units. Never label them kilograms or implicit patient percentages. Mark simulation results and keep them separate from device results and adaptation comparisons. Keyboard details and numeric simulation presets remain open.
-- The previous device-preview-only restriction is superseded. Device gameplay is required in the playable MVP. The current authorized implementation step is connection, existing calibration and flight checking, without pickup or delivery. Manual simulation is deferred.
+- The previous device-preview-only restriction is superseded. Device gameplay is required in the playable MVP. The current authorized step includes connection, calibration and one device-controlled cargo attempt with temporary Restart and no timeout. Manual simulation is deferred.
 - Agreed movement calibration: capture neutral, Up, Left and Right; retain automatic Down mirrored from Up. Up/down means tilting the front of the hand-worn device upward/downward; left/right means tilting it onto the corresponding side. Translation without a change in orientation does not command flight. One IMU measures device orientation and cannot distinguish wrist movement from whole-arm movement producing the same orientation.
-- Force calibration on the main page is Rest → Squeeze → Apply. The single three-second Squeeze records peak signal and holding reference together; there is no separate Hold control. Squeeze comfortably and hold until the countdown ends, without requiring maximal effort. Aggregate all five fingers and express force as an individual percentage relative to calibrated holding response, not kilograms. Action thresholds, target band, neutral tolerance and calibration prerequisites remain open. Simulation settings must never silently become device settings.
+- Force calibration on the main page is Rest → Squeeze → Apply. The single three-second Squeeze records peak signal and holding reference together; there is no separate Hold control. Squeeze comfortably and hold until the countdown ends, without requiring maximal effort. Aggregate all five fingers and express force as an individual percentage relative to calibrated holding response, not kilograms. Current action thresholds and force band are defined below. Future scored-neutral tolerance and further calibration changes remain open. Simulation settings must never silently become device settings.
 - The desired movement-calibration simplification is to predefine device axes so future user calibration only establishes neutral and individual ranges. This requires verifying axes on the actual left/right devices first. For now retain existing movement captures; automatic stable-pose capture or changed movement durations are not agreed.
 
 ## Flight and scene
@@ -24,18 +24,18 @@ Hand tilt controls velocity along both screen axes: left/right, up/down and diag
 
 Use calibrated directions rather than assumed raw IMU axes. The flight check uses the existing quaternion calibration and individual directional ranges, without the preview cursor's position smoothing. At the user's request for greater sensitivity, flight commands use 0.25 of the calibrated dead-zone width and a gain of 2 after dead-zone removal; the legacy movement preview retains its original response. These are game-response settings, not clinical thresholds. The normalized tilt commands velocity directly; neutral stops immediately. The agreed maximum speed is 240 logical pixels per second, with combined diagonal speed capped at that maximum. Actual device axes, scaling and comfort still require hardware verification; reference angles are not clinical defaults.
 
-The scene uses a 2400 × 1080 logical view with origin (-560, -180), adding 240 units on each side of the previous 1920-wide view. Background, ground and flight bounds cover the full expanded view. The outer buildings move 300 units outward each from the original layout (100 initially, then another 200), leaving gaps of 435 and 465 units to the unchanged central building. Move their shadows, zones, labels, platform, cargo and initial helicopter together; retain artwork sizes and the 120 × 120 delivery zone. Start over cargo A without attaching it: the player supplies pickup force. Exact hook proximity and initial alignment remain to be specified so pickup is possible as intended.
+The scene uses a 2400 × 1080 logical view with origin (-560, -180), adding 240 units on each side of the previous 1920-wide view. Background, ground and flight bounds cover the full expanded view. The outer buildings move 300 units outward each from the original layout (100 initially, then another 200), leaving gaps of 435 and 465 units to the unchanged central building. Move their shadows, zones, labels, platform, cargo and initial helicopter together; retain artwork sizes and the 120 × 120 delivery zone. Start over cargo A without attaching it: the player supplies pickup force. Pickup uses a 24-unit distance between the hook tip and cargo top-center; the initial 13-unit gap is inside this radius.
 
-Remove the central building in the later gameplay scene implementation; the flight check retains existing scenery. Buildings are passable scenery; no collision penalties, route scoring or moving obstacles. For the flight check, clamp the complete helicopter, rotors, fixed rope and hook to the scene. Cargo stays at A. Bounds with attached cargo remain to be specified.
+Remove the central building in the later gameplay scene implementation; the flight check retains existing scenery. Buildings are passable scenery; no collision penalties, route scoring or moving obstacles. For the flight check, clamp the complete helicopter, rotors, fixed rope and hook to the scene. Cargo stays at A until pickup, then swings on the fixed-length rope with a damped pendulum response to helicopter acceleration. While attached, clamp the cargo bottom to the scene bottom (flight translation y ≤399).
 
-### Current device flight check
+### Current device attempt
 
 - Map preview is available from the calibration screen or directly with `?preview=true`. It shows the existing map and decorative animation without connecting hardware or starting flight; force remains unavailable and flight Start/Stop controls are hidden. Back to calibration returns to the normal device setup. This is a visual preview, not input simulation or a scored attempt.
-- Explicit Connect, selected hand, capture/apply both calibrations, then Go to flight. Calibration and game occupy mutually exclusive screens, with a Back to calibration action that stops flight. No attempt countdown, timeout or scoring runs at this stage.
+- Explicit Connect, selected hand, capture/apply both calibrations, then Go to flight. Calibration and game occupy mutually exclusive screens. Start attempt activates the setup; Back to calibration interrupts it. No countdown, timeout or scoring runs at this stage.
 - Movement remains 3 seconds per captured pose; force Rest remains 4 seconds and the combined Squeeze lasts 3 seconds. Record peak ADC across the whole squeeze; derive the holding reference from the final second, retaining existing per-finger noise, sign and holding-stability validation. Store the observed peak separately from the holding reference defining 100%. The legacy movement-test preview retains its original three-stage force procedure.
 - Show an explicit blocker when connection, valid input or applied calibration is missing. During flight show detected tilt direction/neutral next to the active/stopped status. The animation toggle is decorative and does not start flight. Button availability must not require document.hasFocus(); losing focus after starting still stops flight.
 - The flight screen fills the browser viewport with a small outer border and uniformly scaled scene artwork. Compact bordered overlays contain grip force and Start/Stop/Back to calibration controls. Remove the long flight instruction panel and focus-loss explanation; retain only a short flying/stopped label and actual input/calibration blockers. Focus-loss stopping behavior remains unchanged. Calibration keeps its own separate screen.
-- Decorative helicopter pitch follows horizontal flight velocity: up to 8° nose-down to the right, nose-up to the left, easing back to level on stop. Rotate the hull and both rotors around the rope attachment; keep rope/hook vertical. Visual easing uses monotonic elapsed time, independently of flight physics. Disable pitch for reduced-motion preferences and reserve a 14-unit hull margin at the side/top scene boundaries to prevent clipping.
+- Decorative helicopter pitch follows horizontal flight velocity: up to 8° nose-down to the right, nose-up to the left, easing back to level on stop. Rotate the hull and both rotors around the rope attachment; keep rope/hook independent of hull pitch; the loaded rope follows the cargo pendulum. Visual easing uses monotonic elapsed time, independently of flight physics. Disable pitch for reduced-motion preferences and reserve a 14-unit hull margin at the side/top scene boundaries to prevent clipping.
 - Preserve independent left/right profiles. Only the selected hand commands flight and the force display.
 - Missing/invalid required force or quaternion input stops flight and clears the affected hand's calibration. A 500 ms gap also stops flight. Restore valid input, recalibrate the affected hand and start explicitly; no automatic continuation.
 - Focus loss stops flight and cancels any active capture. Returning focus does not resume flight. Explicit Stop is available for the flight check; this does not add pause/resume to scored attempts.
@@ -44,33 +44,33 @@ Remove the central building in the later gameplay scene implementation; the flig
 
 ## Attempt lifecycle
 
-1. Ready: show selected mode/hand, controls and configuration. Start/countdown interaction remains open; waiting before activation does not consume attempt time.
-2. Active approach/pickup: the 45-second timeout starts at activation, before approach and pickup.
-3. Carry: confirmed pickup attaches the cargo and starts G measurement.
-4. Stabilization: the attached cargo center first entering B starts the single two-second W window; G continues.
-5. After stabilization: W is frozen; position may be corrected before release or timeout.
-6. Result: confirmed release or timeout ends the attempt. Show outcome/reason and applicable metrics. No reattachment within the same attempt.
+1. Ready: connect the selected hand, capture/apply both calibrations and explicitly Start attempt.
+2. Active approach/pickup: wait for hook proximity and confirmed force. There is no timeout.
+3. Carry: confirmed pickup attaches the cargo. Show the 20–80% target band; G measurement remains future work.
+4. Stabilization: the attached cargo center first entering B starts the single two-second window. Leaving/re-entering never restarts it. W measurement remains future work.
+5. After stabilization: the completed window remains eligible; position may be corrected before release.
+6. Result: confirmed release ends the attempt. Show success or the failure reason; no reattachment within the same attempt. Temporary Restart starts a fresh setup.
 
 ### Pickup, carrying and release
 
-Pickup requires hook/attachment proximity and force continuously above the pickup threshold for a short confirmation duration. Losing either condition resets confirmation. Numeric proximity, threshold and duration remain open.
+Pickup requires hook-tip proximity to cargo top-center within 24 logical units and calibrated force strictly above 30% continuously for 200 ms. Losing either condition resets confirmation.
 
-Cargo follows on a fixed-length rope without swinging. Force outside the G scoring band reduces G but does not independently detach cargo. Action thresholds are separate from the scoring band.
+Cargo swings on a fixed-length, damped pendulum (116-unit rope, upright 48-unit cargo), with angular excursion limited to ±20°. Acceleration and stopping excite the swing; it settles while the helicopter stays still. Zone entry and release use the actual cargo center. On confirmed release the attempt ends immediately using the same delivery criteria. Cargo then falls and lands visually on a roof or ground surface below it; landing never re-evaluates the recorded result. Restart cancels the fall and resets the pendulum. No in-flight building collisions are added. The default target force band is 20–80%, endpoints inclusive. Out-of-band force shows corrective feedback without detaching cargo. Future G scoring will use this band; scoring is not implemented in this step.
 
-Release requires force continuously below a separate release threshold for a short confirmation duration. Returning to or above the threshold resets confirmation. The release threshold is lower than the pickup threshold (hysteresis). Numeric thresholds/durations remain open.
+Release requires calibrated force strictly below 10% continuously for 200 ms. Returning to 10% or above resets confirmation. Pickup and release thresholds provide hysteresis.
 
-At confirmed release, success requires the cargo center inside B and completion of the first two-second stabilization window. W=100 is not required. Every other release ends unsuccessfully. Use position/time at confirmation, not at the start of force reduction.
+At confirmed release, success requires the cargo center inside B and completion of the first two-second stabilization window. W=100 is not required. Every other release ends unsuccessfully. Use position/time at confirmation, not at the start of force reduction. Zone edges are inclusive; complete the window before evaluating a simultaneous confirmed release. A perfect neutral hold is not a condition of delivery success, consistent with W=100 not being required.
 
 ### Timeout and validity
 
-Timeout is 45 seconds of active attempt time, including approach, pickup and carrying. It is a game limit, not a clinical restriction. With reliable input it is a valid failure and counts toward the series.
+Timeout is disabled at the user’s request. No 45-second deadline or automatic timeout result runs in the current attempt.
 
-Loss of connection or invalid required data from the selected hand stops and invalidates the attempt. Preserve its reason, exclude it from the five valid attempts and do not convert missing data into zero scores. After recovery, explicit Retry restarts the same cargo, zone and configuration, never the invalid attempt midway. Acceptable input-gap duration and validity checks are deferred to device integration.
+Loss of connection or invalid required data from the selected hand stops and invalidates the attempt. Preserve its reason, exclude it from the five valid attempts and do not convert missing data into zero scores. After recovery, explicit Retry restarts the same cargo, zone and configuration, never the invalid attempt midway. Use the existing 500 ms gap limit and required valid quaternion/force input. Focus loss or manual Stop interrupts the attempt; it is not a delivery failure.
 
 | Status | Series treatment | Result |
 |---|---|---|
 | Valid success | Counts | Retain G/W; S=100 |
-| Valid failure: early/outside release or timeout | Counts | Retain G/W; S=0 |
+| Valid failure: early/outside release | Counts | Retain G/W; S=0 |
 | Invalid input | Excluded; retry same setup | Reason retained; no scored G/W/S/FIT |
 | Interrupted by session completion | Excluded | Retain reason and finished results; no scored attempt result |
 
@@ -78,14 +78,14 @@ Loss of connection or invalid required data from the selected hand stops and inv
 
 There is no user pause/resume. The preview's decorative animation toggle is not a gameplay pause requirement. Input failure follows invalidation/retry rules, not pause/resume.
 
-A valid failure cannot be erased by manual retry. After a valid result use Next Attempt; Retry is only for invalid attempts. During an active attempt the user may end the session but cannot pause or manually restart it.
+Temporary prototype exception requested by the user: Restart is available during or after an attempt when calibration/input are valid. It interrupts any active attempt and resets cargo, flight position, confirmations and stabilization window without recalibration. Preserve previous result/interruption records rather than replacing them. There is no pause/resume. Series lifecycle and final Next Attempt/Retry policy remain later work.
 
 ## Metrics and series
 
 Use elapsed time independent of rendering FPS; preserve calculation precision separately from UI rounding.
 
-- `G_i = 100 × inBandCarryingSeconds / carryingSeconds`, from confirmed pickup until confirmed release or timeout, including stabilization. The force interval includes both endpoints. No pickup with reliable input gives G=0.
-- `W_i = 100 × insideAndNeutralSeconds / 2`, only during the first two seconds after the attached cargo center enters B. Both containment and hand-neutral tolerance must hold simultaneously. Leaving/re-entering never restarts the window. Afterward W never changes. No entry gives W=0. Early release or timeout leaves the unused window unsuccessful, retaining accumulated qualifying time.
+- `G_i = 100 × inBandCarryingSeconds / carryingSeconds`, from confirmed pickup until confirmed release, including stabilization. The force interval includes both endpoints. No pickup with reliable input gives G=0.
+- `W_i = 100 × insideAndNeutralSeconds / 2`, only during the first two seconds after the attached cargo center enters B. Both containment and hand-neutral tolerance must hold simultaneously. Leaving/re-entering never restarts the window. Afterward W never changes. No entry gives W=0. Early release leaves the unused window unsuccessful, retaining accumulated qualifying time.
 - S_i=100 for success, otherwise 0 for a valid failure. Valid failures retain accumulated G/W.
 - A series contains exactly five valid attempts, including failures, under one configuration. Invalid attempts do not advance the count.
 - Series G/W are arithmetic means of five attempt values, not pooled carrying durations. `S = 100 × successfulDeliveries / 5`.
@@ -93,7 +93,7 @@ Use elapsed time independent of rendering FPS; preserve calculation precision se
 
 Acceptance examples: 8 correct-force seconds in 10 carrying seconds gives G=80; 1.5 qualifying seconds in the two-second window gives W=75; G=80, W=75, S=100 gives FIT=82. Missing input invalidates rather than scoring zero.
 
-Zero-duration numerical edge cases, zone-edge inclusion and simultaneous release/timeout ordering remain open; resolve them before implementing the relevant transitions. Numeric neutral tolerance is deferred to calibration.
+Future metric zero-duration cases and numeric W neutral tolerance remain open. Current zone edges are inclusive, the stabilization window completes before evaluating release at the same instant, and timeout is disabled.
 
 ## Session completion
 
@@ -131,8 +131,8 @@ This is not a change to shared SDK APIs or platform payloads. Mapping to existin
 
 ## Remaining questions and implementation gates
 
-- Device/calibration: hardware verification of current calibration and validation; possible predefined device axes to simplify future calibration; scored stabilization neutral tolerance. The flight check uses the existing calibration and 500 ms input-gap limit. Force basis and movement gestures/automatic Down are agreed above; numerical action thresholds and target band remain open.
-- Gameplay: pickup geometry, thresholds/confirmation durations; attempt start interaction; bounds with attached cargo, zone edges and event ordering. Flight-check speed, diagonal handling and immediate neutral stop are agreed above.
+- Device/calibration: hardware verification, possible predefined device axes and future scored W neutral tolerance. The current attempt uses the existing calibration and 500 ms gap limit. Force band and action thresholds are agreed above.
+- Gameplay: core single-attempt geometry, thresholds, confirmations, explicit start, carried bounds and inclusive zone edges are implemented. Revisit the temporary restart/no-timeout policy before series work.
 - Simulation: keyboard mapping, force behavior and numeric checking preset. Arbitrary units are agreed; values are not.
 - Adaptation: steps/bounds, reproducible selection details, discomfort/fatigue control and presentation of proposed changes.
 - Results/integration: SDK/platform mapping, save/export/recording lifecycle, precise timing fields, event contract and UI rounding.

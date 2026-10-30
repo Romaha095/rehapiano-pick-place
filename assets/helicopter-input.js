@@ -3,6 +3,7 @@ import { SensorSample } from '../js/data-model.js';
 import { GameEventsLogger } from '../js/game-events.js';
 import { MovementController } from './movement.js';
 import { ForceController } from './force.js';
+import { HelicopterAttempt } from './helicopter-attempt.js';
 
 /** Device input and calibration lifecycle, independent of the SVG scene. */
 export class HelicopterInput {
@@ -11,6 +12,7 @@ export class HelicopterInput {
         this.hand = hand;
         this.streamer = new StreamerClient();
         this.events = new GameEventsLogger();
+        this.attempt = new HelicopterAttempt(flight, (...args) => this.log(...args));
         this.movement = new MovementController({ commandGain: 2, commandDeadzoneScale: 0.25 });
         this.force = new ForceController({ combinedCapture: true });
         this.connecting = false;
@@ -40,7 +42,7 @@ export class HelicopterInput {
     /** Use only real source frames; UI-only events deliberately have no sensor correlation. */
     log(category, type, data = {}, sensor = false, hand = this.hand) {
         const frameId = sensor ? this.frames[hand] : null;
-        const event = this.events.log(category, type, { mode: 'device', context: 'flight_check', hand, ...data });
+        const event = this.events.log(category, type, { mode: 'device', context: 'single_attempt', hand, ...data });
         if (event) event.frame_id = Number.isFinite(frameId) ? frameId : null;
         return event;
     }
@@ -123,13 +125,14 @@ export class HelicopterInput {
         }
     }
 
-    start(now) {
+    start(now, button = 'start_flight') {
         if (!this.ready(now)) return false;
         this.movement.resetPosition();
+        this.attempt.start(now);
         this.flight.start(now);
         this.reason = 'flying';
         this.lastLogged = null;
-        this.log('user_input', 'button_click', { button: 'start_flight' });
+        this.log('user_input', 'button_click', { button });
         this.log('game_state', 'phase_change', { phase: 'flight_check',
             command_gain: this.movement.commandGain, command_deadzone_scale: this.movement.commandDeadzoneScale });
         return true;
@@ -137,10 +140,28 @@ export class HelicopterInput {
 
     stop(reason) {
         const wasRunning = this.flight.running;
+        this.attempt.interrupt(reason, performance.now());
         this.flight.stop();
         this.movement.resetPosition();
         this.reason = reason;
         if (wasRunning) this.log('game_state', 'phase_change', { phase: 'stopped', reason });
+    }
+
+    /** Temporary restart keeps calibration and retains the previous outcome/interruption record. */
+    restart(now) {
+        if (!this.ready(now)) return false;
+        this.attempt.interrupt('restart', now);
+        return this.start(now, 'restart');
+    }
+
+    updateAttempt(now) {
+        if (!this.flight.running) return;
+        const reading = this.force.reading(this.hand, now);
+        if (reading.kind !== 'calibrated') {
+            this.stop('signal_lost');
+            return;
+        }
+        this.attempt.update(now, reading.value, this.movement.command.x === 0 && this.movement.command.y === 0);
     }
 
     /** Discard interrupted profiles independently; recovery never resumes flight automatically. */
@@ -194,6 +215,7 @@ export class HelicopterInput {
         if (hand === this.hand && this.flight.running) {
             this.flight.input(this.movement.command.x, this.movement.command.y, now);
             if (!this.flight.running) this.stop('signal_lost');
+            else this.updateAttempt(now);
         }
     }
 
@@ -215,6 +237,8 @@ export class HelicopterInput {
         const wasRunning = this.flight.running;
         this.flight.advance(now);
         if (wasRunning && !this.flight.running) this.stop('signal_lost');
+        else this.updateAttempt(now);
+        this.attempt.advanceVisual(now);
     }
 
     /** Focus loss cancels captures and stops flight; returning focus never resumes it. */

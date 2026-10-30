@@ -30,12 +30,12 @@ specification:
   updated: "2026-10-30"
   status: agreed_rules_with_open_settings
   implementation_authorized: true
-  authorized_scope: device_calibration_and_flight_check_only
+  authorized_scope: device_single_attempt_without_metrics_or_series
   runtime_manifest_loading_implemented: false
   primary_input: device
   pause_supported: false
   valid_result_replacement_allowed: false
-  retry: invalid_attempt_only
+  retry: temporary_explicit_restart_with_history_retained
   next_series: explicit_user_choice
   incomplete_series_used_for_adaptation: false
   simulation_device_results_separate: true
@@ -61,13 +61,13 @@ parameters:
       en: "Valid attempts including unsuccessful deliveries"
   - name: attempt_timeout_seconds
     type: float
-    default: 45.0
+    default: null
     unit: s
-    optional: false
+    optional: true
     doctor_configurable: false
     description:
-      sk: "Časový limit od aktivácie pokusu vrátane uchopenia"
-      en: "Timeout from attempt activation including approach and pickup"
+      sk: "V aktuálnom prototype jedného pokusu je vypnutý"
+      en: "Disabled for the current single-attempt prototype"
   - name: stabilization_window_seconds
     type: float
     default: 2.0
@@ -106,7 +106,16 @@ scene:
   central_building: remove_in_implementation
   remaining_buildings: passable_scenery
   movement_bounded: true
-  rope: fixed_length_without_swing
+  rope: fixed_length_damped_pendulum
+  cargo_physics:
+    rope_length_scene_units: 116
+    maximum_swing_degrees: 20
+    gravity_scene_units_per_second_squared: 1000
+    damping_per_second: 2
+    maximum_step_seconds: 0.008333333333333333
+    release_result: final_at_confirmed_release
+    post_release: visual_fall_and_landing_only
+    in_flight_building_collisions: false
 
 metrics:
   score_range: [0, 100]
@@ -163,6 +172,20 @@ device:
     recording_and_results: deferred
     screen_flow: calibration_then_explicit_go_to_flight
 
+attempt:
+  force_band_percent: [20, 80]
+  pickup_force_strictly_above_percent: 30
+  release_force_strictly_below_percent: 10
+  pickup_radius_scene_units: 24
+  confirmation_ms: 200
+  stabilization_ms: 2000
+  stabilization_restarts: false
+  zone_edges: inclusive
+  timeout_seconds: null
+  temporary_restart: retain_records_and_valid_calibration
+  results: success_failure_invalid_or_interrupted
+  metrics_series_and_platform_submission: deferred
+
 adaptation:
   status: provisionally_agreed_algorithm_steps_and_bounds_open
   target_fit_interval: [70, 80]
@@ -185,12 +208,6 @@ adaptation:
 unresolved_settings:
   gameplay:
     - dead_zone_and_neutral_relationship
-    - pickup_proximity_and_initial_hook_alignment
-    - pickup_and_release_thresholds
-    - pickup_and_release_confirmation_durations
-    - ready_start_or_countdown_interaction
-    - attached_cargo_clamping_and_zone_edge_inclusion
-    - simultaneous_release_timeout_ordering
     - zero_duration_metric_edge_cases
   device_calibration:
     - hardware_verification_and_possible_predefined_device_axes

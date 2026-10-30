@@ -2,6 +2,7 @@ import { i18n, t } from '../js/translations.js';
 import { HelicopterFlight } from './helicopter-flight.js';
 import { HelicopterInput } from './helicopter-input.js';
 import { HelicopterRenderer } from './helicopter-renderer.js';
+import { CARGO_RULES } from './helicopter-attempt.js';
 
 /** Localize the device flight check; connection and flight both require explicit actions. */
 async function initializeFlight() {
@@ -46,6 +47,7 @@ async function initializeFlight() {
         document.body.classList.toggle('flight-mode', mapVisible);
         document.getElementById('start-flight').hidden = preview;
         document.getElementById('stop-flight').hidden = preview;
+        document.getElementById('restart-attempt').hidden = preview;
         input.log('visual_stimulus', 'screen_transition', { screen: next });
         document.getElementById(mapVisible ? 'flight-screen' : 'calibration-screen').focus({ preventScroll: true });
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -99,10 +101,20 @@ async function initializeFlight() {
         const blocker = input.blocker(now);
         document.getElementById('continue-flight').disabled = !ready || document.hidden;
         document.getElementById('calibration-status').textContent = t(ready ? 'flight.continue_ready' : `flight.blocker.${blocker}`);
-        document.getElementById('start-flight').disabled = !ready || flight.running || document.hidden;
+        const attempt = input.attempt;
+        document.getElementById('start-flight').disabled = !ready || flight.running || document.hidden || attempt.phase === 'result';
+        document.getElementById('restart-attempt').disabled = !ready || document.hidden;
         document.getElementById('stop-flight').disabled = !flight.running;
-        const cueKey = preview ? 'flight.preview' : !flight.running && blocker ? `flight.blocker.${blocker}` :
-            flight.running ? 'flight.state.flying' : 'flight.state.stopped';
+        let cueKey = 'flight.state.stopped';
+        if (preview) cueKey = 'flight.preview';
+        else if (attempt.result?.status === 'success' || attempt.result?.status === 'failure') cueKey = `cargo.result.${attempt.result.reason}`;
+        else if (blocker) cueKey = `flight.blocker.${blocker}`;
+        else if (attempt.result?.status === 'invalid') cueKey = 'cargo.result.invalid';
+        else if (attempt.active) {
+            cueKey = attempt.phase === 'pickup' ? 'cargo.pickup' : attempt.windowStartedAt === null ? 'cargo.carry' :
+                !attempt.inside() ? 'cargo.return_zone' : attempt.windowComplete ? 'cargo.release' :
+                attempt.neutral ? 'cargo.stabilize' : 'cargo.neutral';
+        }
         const cue = t(cueKey);
         document.getElementById('flight-status').textContent = cue;
         if (input.events.active && cue !== lastCue) {
@@ -163,6 +175,11 @@ async function initializeFlight() {
         input.start(performance.now());
         refresh(performance.now());
     });
+    listen(document.getElementById('restart-attempt'), 'click', () => {
+        if (preview) return;
+        input.restart(performance.now());
+        refresh(performance.now());
+    });
     listen(document.getElementById('stop-flight'), 'click', () => {
         input.log('user_input', 'button_click', { button: 'stop_flight' });
         input.stop('stopped');
@@ -184,7 +201,12 @@ async function initializeFlight() {
     function render() {
         const reading = input.force.reading(input.hand, performance.now());
         renderer.render(preview ? previewState : flight, preview ? previewReading : reading,
-            t(preview ? 'flight.preview' : ['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`));
+            t(preview ? 'flight.preview' : ['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`),
+            performance.now(), preview ? null : input.attempt);
+        const band = preview || reading.kind !== 'calibrated' ? 'missing' : reading.value < CARGO_RULES.forceMin ? 'low' : reading.value > CARGO_RULES.forceMax ? 'high' : 'in';
+        const forceGuidance = document.getElementById('force-guidance');
+        forceGuidance.textContent = t(`cargo.force.${band}`);
+        forceGuidance.setAttribute('data-band', band);
         animationFrame = requestAnimationFrame(render);
     }
     render();
