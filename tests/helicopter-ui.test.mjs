@@ -133,6 +133,8 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     const initialTransform = get('aircraft').attributes.transform;
     for (let i = 0; i < 30; i++) send('Y', 0.3, 1200);
     assert.notEqual(get('aircraft').attributes.transform, initialTransform);
+    const movingTilt = Number(get('aircraft-body').attributes.transform.match(/^rotate\(([^ ]+)/)[1]);
+    assert.ok(movingTilt > 0 && movingTilt <= 8);
     assert.match(get('flight-direction').textContent, /Right/);
     assert.equal(get('force-value').textContent, '100%');
     win.dispatch('blur');
@@ -140,6 +142,8 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     const stoppedTransform = get('aircraft').attributes.transform;
     for (let i = 0; i < 30; i++) send('Y', 0.3, 1200);
     assert.equal(get('aircraft').attributes.transform, stoppedTransform);
+    const stoppedTilt = Number(get('aircraft-body').attributes.transform.match(/^rotate\(([^ ]+)/)[1]);
+    assert.ok(Math.abs(stoppedTilt) < Math.abs(movingTilt));
     assert.equal(get('flight-status').textContent, 'Stopped');
     get('back-calibration').click();
     assert.equal(get('flight-screen').hidden, true);

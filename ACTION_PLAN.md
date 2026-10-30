@@ -49,6 +49,7 @@ Agreed rules are not complete numeric device settings. Resolve the explicit gate
 - [x] Zoom out to two thirds of the previous scale via the expanded SVG viewBox (-320, -180, 1920, 1080); extend background, ground and flight bounds while retaining artwork and A/B coordinates.
 - [x] Add a visual-only map preview button and `?preview=true` entry without device connection/calibration; retain Back to calibration and hide flight Start/Stop in preview.
 - [x] Widen the map/ground/flight area to viewBox (-560, -180, 2400, 1080), adding 240 units per side; move outer buildings and associated zones/start layout outward by 100 units each to increase building gaps.
+- [x] Add smooth velocity-driven hull/rotor pitch (±8°) around the rope attachment, keeping rope/hook vertical; level on stop, honor reduced motion and reserve hull clearance at scene boundaries.
 - [x] Increase building spacing again by moving both outer layouts another 200 units outward; align the helicopter tilt pivot and flight bounds with its new start.
 - [x] Combine force peak/hold recording into one three-second squeeze, removing the separate Hold control on the main page. Preserve the legacy movement-test procedure.
 - [x] Implement isolated device flight check: 240 logical pixels/s maximum, capped diagonal speed, immediate neutral stop, aircraft/rope/hook bounds and separate SVG renderer.

@@ -23,7 +23,9 @@ async function initializeFlight() {
     const flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
     const hand = new URLSearchParams(window.location.search).get('hand') === 'right' ? 'right' : 'left';
     const input = new HelicopterInput(flight, hand);
-    const renderer = new HelicopterRenderer();
+    const renderer = new HelicopterRenderer(document, {
+        reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    });
     const listeners = new AbortController();
     const listen = (target, type, callback) => target.addEventListener(type, callback, { signal: listeners.signal });
     let reading = input.force.reading(hand, performance.now());
