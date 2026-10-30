@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="164" viewBox="0 0 250 164">
+  <defs><pattern id="w" width="50" height="48" patternUnits="userSpaceOnUse" x="27" y="31"><rect x="1" y="1" width="23" height="29" rx="2" fill="#a7b8c1" stroke="#879aa5" stroke-width="1.5"/><path d="M3 4h19v8H3Z" fill="#d5e0e5"/><path d="M1 31h25" stroke="#f0f3f4" stroke-width="3"/></pattern></defs>
+  <rect x="10" y="11" width="230" height="150" fill="#d5dbdf" stroke="#8c9da6" stroke-width="2.5"/>
+  <path d="M218 14h21v146h-21Z" fill="#c2cdd3"/>
+  <path d="M12 20h227" stroke="#b8c4cb" stroke-width="6"/>
+  <rect x="27" y="31" width="185" height="82" fill="url(#w)"/>
+  <rect x="3" y="3" width="244" height="12" rx="2" fill="#edf0f2" stroke="#8c9da6" stroke-width="2.5"/>
+  <path d="M8 154h234v7H8Z" fill="#b5c2ca"/>
+</svg>

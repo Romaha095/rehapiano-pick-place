@@ -7,7 +7,6 @@
     "stop": "Stop",
     "exit": "Exit",
     "retry": "Retry",
-
     "game.connecting": "Connecting...",
     "game.calibrating": "Calibrating...",
     "game.ready": "Ready",
@@ -16,7 +15,6 @@
     "game.paused": "Paused",
     "game.finished": "Finished",
     "game.error": "Game error",
-
     "health.checking": "Checking connection...",
     "health.streamer_ok": "Streamer connected",
     "health.streamer_fail": "Streamer not connected",
@@ -28,17 +26,14 @@
     "health.main_app_fail": "Main App not connected",
     "health.ready": "System ready",
     "health.not_ready": "System not ready",
-
     "finger.thumb": "Thumb",
     "finger.index": "Index",
     "finger.middle": "Middle",
     "finger.ring": "Ring",
     "finger.little": "Little",
-
     "hand.left": "Left hand",
     "hand.right": "Right hand",
     "hand.both": "Both hands",
-
     "movement.title": "Movement test",
     "movement.select_hand": "Active hand",
     "movement.selected_hand": "Selected hand",
@@ -78,13 +73,11 @@
     "movement.step.hold": "Hold",
     "movement.step.up": "Up",
     "movement.step.down": "Down",
-
     "instruction.press_finger": "Press {finger} finger",
     "instruction.hold": "Hold",
     "instruction.release": "Release",
     "instruction.wait": "Wait...",
     "instruction.follow": "Follow instructions",
-
     "result.score": "Score",
     "result.time": "Time",
     "result.accuracy": "Accuracy",
@@ -95,24 +88,19 @@
     "result.saving": "Saving results...",
     "result.saved": "Results saved",
     "result.save_error": "Error saving results",
-
     "exit.confirm": "Are you sure you want to exit?",
     "exit.saving": "Saving and exiting...",
-
     "calibration.title": "Calibration",
     "calibration.instruction": "Keep hands still",
     "calibration.success": "Calibration successful",
     "calibration.failed": "Calibration failed",
-
     "round.number": "Round {number}",
     "round.of": "of {total}",
     "round.complete": "Round complete",
     "round.next": "Next round",
-
     "stimulus.visual": "Visual stimulus",
     "stimulus.audio": "Audio stimulus",
     "stimulus.haptic": "Haptic stimulus",
-
     "debug.frame": "Frame",
     "debug.hand": "Hand",
     "debug.forces": "Forces",
@@ -134,5 +122,28 @@
     "movement.instruction.left": "Rotate your wrist left to a comfortable position and hold it throughout the countdown: {seconds} s. Do not return yet.",
     "movement.instruction.right": "Rotate your wrist right to a comfortable position and hold it throughout the countdown: {seconds} s. Do not return yet.",
     "movement.down_auto": "↓ Auto",
-    "movement.down_auto_description": "Down is calibrated automatically as the opposite of Up."
+    "movement.down_auto_description": "Down is calibrated automatically as the opposite of Up.",
+    "helicopter.title": "Rescue Helicopter",
+    "helicopter.tagline": "Small pilot. Precise delivery.",
+    "helicopter.level": "Level 01",
+    "helicopter.preview": "Scene preview",
+    "helicopter.rooftops": "From rooftop to rooftop",
+    "helicopter.pickup": "Pickup",
+    "helicopter.carry": "Transport",
+    "helicopter.delivery": "Delivery",
+    "helicopter.pickup_zone": "PICKUP ZONE",
+    "helicopter.delivery_zone": "DELIVERY ZONE",
+    "helicopter.instruction_title": "Cargo awaits pickup",
+    "helicopter.instruction": "Carry the cargo from the left rooftop to the blue zone on the right rooftop.",
+    "helicopter.scene": "A helicopter and hook above cargo on the left rooftop, a tall building in the center, and a delivery zone on the right rooftop.",
+    "helicopter.pause_motion": "Pause animation",
+    "helicopter.resume_motion": "Resume animation",
+    "helicopter.footer": "Precision in every movement.",
+    "helicopter.load_error": "Unable to load the interface. Reload the page.",
+    "helicopter.force_title": "Grip force",
+    "helicopter.force_current": "Current force",
+    "helicopter.force_target": "Target range",
+    "helicopter.force_lower": "Lower force",
+    "helicopter.force_higher": "Higher force",
+    "helicopter.force_pending": "Awaiting calibration. The target range has not been set yet."
 }

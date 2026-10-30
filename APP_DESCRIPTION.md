@@ -1,443 +1,125 @@
-# APP_DESCRIPTION.md - Game Definition Template
-
-> **Purpose**: This file serves as the primary specification document for your rehabilitation game/application.
-> Fill out all sections to provide a complete description of your game for developers, stakeholders, and AI assistants.
-
----
-
-## 1. Basic Information / Základné informácie
-
-| Field / Pole | Value / Hodnota |
-|--------------|-----------------|
-| **App Name / Názov aplikácie** | `[Your Game Name / Názov vašej hry]` |
-| **App ID** (unique identifier) | `[e.g., reaction-trainer-v1]` |
-| **Version / Verzia** | `1.0.0` |
-| **Category / Kategória** | `[rehabilitation / diagnostic / benchmark / demo]` |
-| **Author / Autor** | `[Name / Meno]` |
-| **Contact / Kontakt** | `[email@example.com]` |
-| **Created / Vytvorené** | `[YYYY-MM-DD]` |
-| **Last Updated / Posledná aktualizácia** | `[YYYY-MM-DD]` |
-
----
-
-## 2. Purpose & Goals / Účel a ciele
-
-### 2.1 Main Purpose / Hlavný účel
-<!-- Describe what this game/application does and why it exists -->
-<!-- Opíšte, čo táto hra/aplikácia robí a prečo existuje -->
-
-```
-[Write here / Napíšte sem]
-```
-
-### 2.2 Therapeutic Goals / Terapeutické ciele
-<!-- What rehabilitation outcomes should this game achieve? -->
-<!-- Aké rehabilitačné výsledky by mala táto hra dosiahnuť? -->
-
-- [ ] Fine motor control / Jemná motorika
-- [ ] Grip strength / Sila úchopu
-- [ ] Finger dexterity / Obratnosť prstov
-- [ ] Reaction time improvement / Zlepšenie reakčného času
-- [ ] Hand-eye coordination / Koordinácia ruka-oko
-- [ ] Range of motion / Rozsah pohybu
-- [ ] Proprioception / Propriocepcia
-- [ ] Other / Iné: `[specify / špecifikujte]`
-
-### 2.3 Clinical Use Cases / Klinické použitie
-<!-- Which patient conditions is this designed for? -->
-<!-- Pre aké stavy pacientov je toto navrhnuté? -->
-
-- [ ] Stroke rehabilitation / Rehabilitácia po mozgovej príhode
-- [ ] Parkinson's disease / Parkinsonova choroba
-- [ ] Multiple sclerosis (MS) / Skleróza multiplex
-- [ ] Traumatic brain injury / Traumatické poranenie mozgu
-- [ ] Peripheral nerve injury / Periférne poranenie nervov
-- [ ] Post-surgical recovery / Pooperačná rehabilitácia
-- [ ] General assessment / Všeobecné hodnotenie
-- [ ] Research / benchmark / Výskum / benchmark
-- [ ] Other / Iné: `[specify / špecifikujte]`
-
----
-
-## 3. Target Audience / Cieľová skupina
-
-### 3.1 Primary Users / Primárni používatelia
-<!-- Who will use this game? -->
-
-- [ ] Patients (adults) / Pacienti (dospelí)
-- [ ] Patients (children) / Pacienti (deti)
-- [ ] Patients (elderly) / Pacienti (seniori)
-- [ ] Clinicians/therapists / Klinici/terapeuti
-- [ ] Researchers / Výskumníci
-- [ ] Developers (demo/test) / Vývojári (demo/test)
-
-### 3.2 Required Abilities / Požadované schopnosti
-<!-- What minimum abilities does the patient need? -->
-
-| Ability / Schopnosť | Required / Požadované | Notes / Poznámky |
-|---------------------|----------------------|------------------|
-| Vision / Zrak | Yes/No/Partial | `[details]` |
-| Hearing / Sluch | Yes/No/Partial | `[details]` |
-| Finger movement / Pohyb prstov | Yes/No/Partial | `[details]` |
-| Wrist movement / Pohyb zápästia | Yes/No/Partial | `[details]` |
-| Cognitive function / Kognitívne funkcie | Yes/No/Partial | `[details]` |
-
----
-
-## 4. Game Concept / Koncept hry
-
-### 4.1 Core Gameplay / Základná hrateľnosť
-<!-- Describe the main game mechanic in 2-3 sentences -->
-<!-- Opíšte hlavnú hernú mechaniku v 2-3 vetách -->
-
-```
-[Write here / Napíšte sem]
-```
-
-### 4.2 Game Flow / Priebeh hry
-<!-- Step-by-step description of how the game progresses -->
-<!-- Krok za krokom opíšte, ako hra prebieha -->
-
-1. **Start / Štart**: `[What happens when game starts]`
-2. **Main loop / Hlavná slučka**: `[Core gameplay repeated]`
-3. **Progression / Progresia**: `[How difficulty/challenge changes]`
-4. **End condition / Podmienka ukončenia**: `[When/how game ends]`
-5. **Results / Výsledky**: `[What metrics are shown]`
-
-### 4.3 Input Methods / Vstupné metódy
-<!-- What sensors/inputs does the game use? -->
-
-| Input Type / Typ vstupu | Used / Používané | Description / Popis |
-|-------------------------|------------------|---------------------|
-| Finger force (tensometers) | Yes/No | `[which fingers, how]` |
-| IMU - Tilt (pitch/roll) | Yes/No | `[for what purpose]` |
-| IMU - Rotation (yaw) | Yes/No | `[for what purpose]` |
-| IMU - Acceleration | Yes/No | `[for what purpose]` |
-| Single hand | Yes/No | `[left/right/configurable]` |
-| Both hands | Yes/No | `[simultaneous/alternating]` |
-
-### 4.4 Success Criteria / Kritériá úspechu
-<!-- How does the player succeed/fail? -->
-
-```
-[Describe what constitutes success, partial success, or failure]
-[Opíšte, čo predstavuje úspech, čiastočný úspech alebo neúspech]
-```
-
----
-
-## 5. Visual Design / Vizuálny dizajn
-
-### 5.1 Overall Style / Celkový štýl
-<!-- Describe the visual aesthetic -->
-
-- [ ] Minimalist / Minimalistický
-- [ ] Colorful / Farebný
-- [ ] Medical/clinical / Medicínsky/klinický
-- [ ] Gamified / Herný
-- [ ] Abstract / Abstraktný
-- [ ] Realistic / Realistický
-- [ ] Other / Iné: `[specify]`
-
-### 5.2 Color Scheme / Farebná schéma
-<!-- Define primary colors used -->
-
-| Purpose / Účel | Color / Farba | Hex Code |
-|----------------|---------------|----------|
-| Background / Pozadie | `[e.g., dark gray]` | `#2d2d2d` |
-| Primary action / Primárna akcia | `[e.g., blue]` | `#2196F3` |
-| Success / Úspech | `[e.g., green]` | `#4CAF50` |
-| Error / Chyba | `[e.g., red]` | `#F44336` |
-| Target/stimulus / Cieľ/podnet | `[e.g., yellow]` | `#FFEB3B` |
-
-### 5.3 UI Layout Sketch / Náčrt rozloženia UI
-<!-- ASCII art or description of screen layout -->
-
-```
-┌──────────────────────────────────────────┐
-│ [Header: Timer | Score | Status]         │
-├──────────────────────────────────────────┤
-│                                          │
-│                                          │
-│           [Main Game Area]               │
-│                                          │
-│                                          │
-├──────────────────────────────────────────┤
-│ [Footer: Instructions | Hand Status]     │
-└──────────────────────────────────────────┘
-```
-
-### 5.4 Visual Assets Required / Potrebné vizuálne prvky
-<!-- List images, icons, animations needed -->
-
-| Asset | Description / Popis | Format | Size |
-|-------|---------------------|--------|------|
-| `[asset_name.png]` | `[description]` | PNG/SVG | `[WxH]` |
-
-### 5.5 Reference Images / Referenčné obrázky
-<!-- Link or attach reference images, mockups, wireframes -->
-
-![Mockup 1](./assets/images/mockup-1.png)
-*Caption: [Description of mockup]*
-
----
-
-## 6. Audio Design / Zvukový dizajn
-
-### 6.1 Sound Effects / Zvukové efekty
-
-| Sound / Zvuk | Trigger / Spúšťač | File / Súbor | Duration |
-|--------------|-------------------|--------------|----------|
-| Success beep / Úspešný tón | Correct response | `success.mp3` | 200ms |
-| Error beep / Chybový tón | Wrong response | `error.mp3` | 300ms |
-| Start cue / Štartovací signál | Game start | `start.mp3` | 500ms |
-| Target appear / Objavenie cieľa | Stimulus shown | `target.mp3` | 100ms |
-
-### 6.2 Background Music / Hudba na pozadí
-<!-- Is background music used? -->
-
-- [ ] No background music / Bez hudby
-- [ ] Ambient/calm / Ambientná/pokojná
-- [ ] Motivational / Motivačná
-- [ ] Adaptive (changes with gameplay) / Adaptívna
-
----
-
-## 7. Haptic Feedback / Haptická spätná väzba
-
-### 7.1 Vibration Patterns / Vzory vibrácií
-
-| Event / Udalosť | Fingers / Prsty | PWM | Duration (ms) | Pattern |
-|-----------------|-----------------|-----|---------------|---------|
-| Target finger cue | Active finger | 180 | 200 | Single pulse |
-| Success feedback | All fingers | 150 | 100 | Short pulse |
-| Error feedback | Active finger | 200 | 500 | Long buzz |
-
-### 7.2 Haptic Strategy / Haptická stratégia
-
-```
-[Describe when and how haptic feedback is used for guidance, feedback, or stimulation]
-[Opíšte, kedy a ako sa haptická spätná väzba používa na vedenie, spätnú väzbu alebo stimuláciu]
-```
-
----
-
-## 8. Game Logic / Herná logika
-
-### 8.1 State Diagram / Stavový diagram
-<!-- Describe game states and transitions -->
-
-```
-[INIT] → [CONNECTING] → [HEALTH_CHECK] → [CALIBRATING]
-                                              ↓
-[RESULTS] ← [FINISHING] ← [RUNNING] ← [COUNTDOWN]
-```
-
-### 8.2 Difficulty Levels / Úrovne obtiažnosti
-
-| Level | Parameter Changes | Target Audience |
-|-------|-------------------|-----------------|
-| Easy / Ľahká | `[slower timing, larger targets, lower threshold]` | `[beginners, severe impairment]` |
-| Medium / Stredná | `[default values]` | `[moderate impairment]` |
-| Hard / Ťažká | `[faster timing, smaller targets, higher threshold]` | `[mild impairment, assessment]` |
-
-### 8.3 Scoring System / Bodovací systém
-
-```
-[Describe how score is calculated]
-[Opíšte, ako sa vypočítava skóre]
-
-Example:
-- Base points per correct response: 10
-- Time bonus: +5 points if reaction < 500ms
-- Streak bonus: 2x multiplier after 5 consecutive correct
-- Penalty for wrong response: -5 points
-```
-
-### 8.4 Algorithm / Algoritmus
-<!-- Pseudocode or flowchart of main game algorithm -->
-
-```javascript
-// Pseudocode example
-while (gameRunning) {
-    showStimulus(randomFinger);
-    startTimer();
-
-    waitForResponse(timeout);
-
-    if (correctFingerPressed) {
-        calculateReactionTime();
-        addScore();
-        playSuccessSound();
-    } else {
-        playErrorSound();
-    }
-
-    wait(intervalBetweenStimuli);
-}
-```
-
----
-
-## 9. Configuration Parameters / Konfiguračné parametre
-
-### 9.1 Doctor-Configurable Parameters / Parametre konfigurovateľné lekárom
-<!-- List parameters that doctors can adjust per patient -->
-<!-- Mark which are REQUIRED (max 10) vs OPTIONAL -->
-
-| Parameter | Type | Default | Range | Required | Description |
-|-----------|------|---------|-------|----------|-------------|
-| `game_duration_seconds` | integer | 60 | 30-300 | **YES** | Game duration |
-| `finger` | enum | 3 | 0-4 | **YES** | Active finger index |
-| `difficulty` | enum | medium | easy/medium/hard | **YES** | Difficulty level |
-| `force_threshold` | float | 100 | 50-500 | NO | Press detection threshold |
-| `haptic_feedback` | boolean | true | - | NO | Enable haptics |
-| `countdown_seconds` | integer | 3 | 1-10 | NO | Countdown duration |
-
-### 9.2 Hidden/Advanced Parameters / Skryté/pokročilé parametre
-<!-- Parameters not shown to doctors but can be configured -->
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `sample_rate_hz` | integer | 100 | Sensor polling rate |
-| `debug_mode` | boolean | false | Enable debug logging |
-
----
-
-## 10. Output Data / Výstupné dáta
-
-### 10.1 Result Schema / Schéma výsledkov
-<!-- What data does this game produce? -->
-
-| Field | Type | Required | Unit | Description |
-|-------|------|----------|------|-------------|
-| `final_score` | integer | YES | - | Total game score |
-| `actual_duration_seconds` | float | YES | s | Actual play time |
-| `total_stimuli` | integer | NO | - | Number of stimuli shown |
-| `correct_responses` | integer | NO | - | Correct response count |
-| `accuracy_percent` | float | NO | % | Accuracy rate |
-| `average_reaction_time_ms` | float | NO | ms | Mean reaction time |
-| `min_reaction_time_ms` | float | NO | ms | Fastest reaction |
-| `max_reaction_time_ms` | float | NO | ms | Slowest reaction |
-| `force_profile` | array | NO | - | Force values per response |
+# Rescue Helicopter — MVP specification
 
-### 10.2 Event Types Generated / Generované typy udalostí
-<!-- Which events will this game log? See EVENT_SCHEMA.md -->
-
-| Category | Event Types |
-|----------|-------------|
-| visual_stimulus | `target_shown`, `target_hidden`, `feedback_displayed` |
-| audio_stimulus | `beep_success`, `beep_error`, `cue_played` |
-| haptic_stimulus | `vibration_cue`, `vibration_feedback` |
-| user_input | `finger_press`, `finger_release` |
-| game_state | `round_start`, `round_end`, `difficulty_changed` |
+Status: agreed gameplay rules, with explicit open configuration/integration questions.
+Updated: 2026-10-30. This document describes the intended MVP, not implemented functionality.
 
----
+## Scope and current implementation
 
-## 11. Accessibility / Prístupnosť
+The main page (`index.html`, `assets/helicopter-ui.js`) provides a localized SK/EN scene preview, decorative rotor animation and force-card placeholder. It does not run attempts, calculate metrics or connect game input to hardware. Existing movement/force calibration is separate in `movement-test.html`.
 
-### 11.1 Accessibility Features / Funkcie prístupnosti
+Implement gameplay and metrics from scratch with existing vanilla JavaScript modules and SDK helpers. Reference `../Rescue_Helicopter_Level_01` supplies requirements and graphics, not its gameplay loop. This task authorizes documentation only; each implementation stage requires user selection. Scores are game-performance measures, not validated clinical assessments. Do not invent clinical force limits or ranges of motion.
 
-- [ ] High contrast mode / Režim vysokého kontrastu
-- [ ] Large text option / Možnosť veľkého textu
-- [ ] Audio cues for visual impairment / Zvukové signály pre zrakovo postihnutých
-- [ ] Visual cues for hearing impairment / Vizuálne signály pre sluchovo postihnutých
-- [ ] Single-hand mode / Režim jednej ruky
-- [ ] Adjustable timing / Nastaviteľné časovanie
-- [ ] Screen reader compatible / Kompatibilné s čítačkou obrazovky
+## Input modes and hand selection
 
-### 11.2 Localization / Lokalizácia
+- Primary mode: RehaPiano device. One selected hand, left or right, controls both flight and grip force. The other hand does not affect gameplay; calibration profiles remain separate.
+- Simulation: a separate checking mode without hardware, using arbitrary force units. Never label them kilograms or implicit patient percentages. Mark simulation results and keep them separate from device results and adaptation comparisons. Keyboard details and numeric simulation presets remain open.
+- The previous device-preview-only restriction is superseded. Device gameplay is required in the playable MVP, but implementation is not authorized by this documentation task.
+- Calibration decisions are deferred until the dedicated stage, including automatic versus separately captured Down. Existing calibration behavior is not approved merely because it exists.
+- Device force units, aggregation of channels, thresholds, neutral tolerance and calibration prerequisites remain open. Simulation settings must never silently become device settings.
 
-- [x] Slovak (SK) / Slovenčina
-- [x] English (EN) / Angličtina
-- [ ] Other / Iné: `[specify]`
+## Flight and scene
 
----
+Hand tilt controls velocity along both screen axes: left/right, up/down and diagonals. Outside a neutral dead zone, greater tilt increases speed up to a maximum. Neutral stops the helicopter at its current position without inertia. Altitude is retained: no automatic descent or separate thrust input. Grip force controls cargo, not altitude.
 
-## 12. Technical Requirements / Technické požiadavky
+Use verified calibrated directions rather than assumed raw IMU axes. The existing movement preview maps orientation to cursor position, not the required velocity. Dead-zone values, maximum speed, sensitivity, diagonal speed handling and smoothing remain open. Reference angles are not clinical defaults.
 
-### 12.1 Browser Support / Podpora prehliadačov
+Retain the current 1280 × 720 logical scene, initial A/B positions and 120 × 120 delivery zone. Start over cargo A without attaching it: the player supplies pickup force. Exact hook proximity and initial alignment remain to be specified so pickup is possible as intended.
 
-- [x] Chrome 90+
-- [x] Firefox 88+
-- [x] Edge 90+
-- [ ] Safari 14+ (if needed)
+Remove the central building in the later scene implementation. Remaining buildings are passable scenery; no collision penalties, route scoring or moving obstacles. Movement is bounded by the scene; exact clamping/anchor details accounting for helicopter and cargo remain open. No graphics changes are authorized in this documentation task.
 
-### 12.2 Performance Targets / Výkonnostné ciele
+## Attempt lifecycle
 
-| Metric | Target | Notes |
-|--------|--------|-------|
-| Frame rate | 60 FPS | Smooth animations |
-| Input latency | < 10ms | Critical for reaction time games |
-| Memory usage | < 100MB | Efficient for edge devices |
-| Load time | < 3s | Fast startup |
+1. Ready: show selected mode/hand, controls and configuration. Start/countdown interaction remains open; waiting before activation does not consume attempt time.
+2. Active approach/pickup: the 45-second timeout starts at activation, before approach and pickup.
+3. Carry: confirmed pickup attaches the cargo and starts G measurement.
+4. Stabilization: the attached cargo center first entering B starts the single two-second W window; G continues.
+5. After stabilization: W is frozen; position may be corrected before release or timeout.
+6. Result: confirmed release or timeout ends the attempt. Show outcome/reason and applicable metrics. No reattachment within the same attempt.
 
-### 12.3 External Dependencies / Externé závislosti
-<!-- List any external libraries or APIs -->
+### Pickup, carrying and release
 
-| Dependency | Version | Purpose | Required |
-|------------|---------|---------|----------|
-| None (vanilla JS) | - | - | - |
+Pickup requires hook/attachment proximity and force continuously above the pickup threshold for a short confirmation duration. Losing either condition resets confirmation. Numeric proximity, threshold and duration remain open.
 
----
+Cargo follows on a fixed-length rope without swinging. Force outside the G scoring band reduces G but does not independently detach cargo. Action thresholds are separate from the scoring band.
 
-## 13. Testing Checklist / Kontrolný zoznam testovania
+Release requires force continuously below a separate release threshold for a short confirmation duration. Returning to or above the threshold resets confirmation. The release threshold is lower than the pickup threshold (hysteresis). Numeric thresholds/durations remain open.
 
-### 13.1 Functional Tests / Funkčné testy
+At confirmed release, success requires the cargo center inside B and completion of the first two-second stabilization window. W=100 is not required. Every other release ends unsuccessfully. Use position/time at confirmation, not at the start of force reduction.
 
-- [ ] Game starts without hardware (shows appropriate error)
-- [ ] Game connects to streamer
-- [ ] Health check identifies connected hands
-- [ ] Calibration runs correctly
-- [ ] Countdown displays and counts down
-- [ ] Main gameplay responds to sensor input
-- [ ] Score updates correctly
-- [ ] Timer counts down accurately
-- [ ] Game ends at correct time
-- [ ] Results are saved to main-app
-- [ ] Exit button works correctly
-- [ ] All events are logged
+### Timeout and validity
 
-### 13.2 Edge Cases / Hraničné prípady
+Timeout is 45 seconds of active attempt time, including approach, pickup and carrying. It is a game limit, not a clinical restriction. With reliable input it is a valid failure and counts toward the series.
 
-- [ ] Device disconnection during gameplay
-- [ ] Rapid repeated inputs
-- [ ] Very slow/no inputs (timeout handling)
-- [ ] Maximum duration reached
-- [ ] Network disconnection
+Loss of connection or invalid required data from the selected hand stops and invalidates the attempt. Preserve its reason, exclude it from the five valid attempts and do not convert missing data into zero scores. After recovery, explicit Retry restarts the same cargo, zone and configuration, never the invalid attempt midway. Acceptable input-gap duration and validity checks are deferred to device integration.
 
----
+| Status | Series treatment | Result |
+|---|---|---|
+| Valid success | Counts | Retain G/W; S=100 |
+| Valid failure: early/outside release or timeout | Counts | Retain G/W; S=0 |
+| Invalid input | Excluded; retry same setup | Reason retained; no scored G/W/S/FIT |
+| Interrupted by session completion | Excluded | Retain reason and finished results; no scored attempt result |
 
-## 14. Version History / História verzií
+### No pause; no replacement of valid results
 
-| Version | Date | Changes |
-|---------|------|---------|
-| 1.0.0 | YYYY-MM-DD | Initial release |
+There is no user pause/resume. The preview's decorative animation toggle is not a gameplay pause requirement. Input failure follows invalidation/retry rules, not pause/resume.
 
----
+A valid failure cannot be erased by manual retry. After a valid result use Next Attempt; Retry is only for invalid attempts. During an active attempt the user may end the session but cannot pause or manually restart it.
 
-## 15. Additional Notes / Ďalšie poznámky
+## Metrics and series
 
-<!-- Any additional information, constraints, or considerations -->
+Use elapsed time independent of rendering FPS; preserve calculation precision separately from UI rounding.
 
-```
-[Write any additional notes here]
-[Napíšte akékoľvek ďalšie poznámky sem]
-```
+- `G_i = 100 × inBandCarryingSeconds / carryingSeconds`, from confirmed pickup until confirmed release or timeout, including stabilization. The force interval includes both endpoints. No pickup with reliable input gives G=0.
+- `W_i = 100 × insideAndNeutralSeconds / 2`, only during the first two seconds after the attached cargo center enters B. Both containment and hand-neutral tolerance must hold simultaneously. Leaving/re-entering never restarts the window. Afterward W never changes. No entry gives W=0. Early release or timeout leaves the unused window unsuccessful, retaining accumulated qualifying time.
+- S_i=100 for success, otherwise 0 for a valid failure. Valid failures retain accumulated G/W.
+- A series contains exactly five valid attempts, including failures, under one configuration. Invalid attempts do not advance the count.
+- Series G/W are arithmetic means of five attempt values, not pooled carrying durations. `S = 100 × successfulDeliveries / 5`.
+- `FIT = 0.4 × G + 0.4 × W + 0.2 × S`. Scores range 0–100; show delivery success separately from FIT.
 
----
+Acceptance examples: 8 correct-force seconds in 10 carrying seconds gives G=80; 1.5 qualifying seconds in the two-second window gives W=75; G=80, W=75, S=100 gives FIT=82. Missing input invalidates rather than scoring zero.
 
-## 16. Attachments / Prílohy
+Zero-duration numerical edge cases, zone-edge inclusion and simultaneous release/timeout ordering remain open; resolve them before implementing the relevant transitions. Numeric neutral tolerance is deferred to calibration.
 
-<!-- Link to additional documents, research papers, design files -->
+## Session completion
 
-- [ ] Wireframes / mockups
-- [ ] Research papers / references
-- [ ] Clinical protocol documents
-- [ ] User testing feedback
+After five valid attempts show series results and wait for Next Series or End Session. No automatic next series. Retain completed records across series.
 
----
+Early completion retains finished results and marks any active attempt interrupted. An incomplete series produces no completed-series FIT or adaptation decision; its finished attempt results remain available. Five attempts end a series, not automatically the session. No total session-duration limit is agreed.
 
-**Document Status / Stav dokumentu**: `[Draft / Review / Approved / Final]`
+## Visible guidance
 
-**Last Reviewed By / Naposledy skontroloval**: `[Name, Date]`
+Show current force/target band, mode, phase, valid-attempt progress out of five and remaining time. During delivery show stabilization progress and guidance to return to B, return the hand to neutral or release when eligible. Indicate below/in/above the force band. An expired window alone must not prompt release while outside B.
+
+Attempt results show outcome/reason and scored G/W/S; completed-series results also show FIT. Invalid or unavailable values must not appear as measured zeros. Use text plus graphics, accessible controls and SK/EN parity; do not rely on color alone. Exact wording, concurrent-cue priority and optional audio/haptics remain open. Neither audio nor haptics is required by these agreements.
+
+## Planned adaptation
+
+The user provisionally accepted retaining the action-plan algorithm for a later stage:
+
+- Parent FIT >85: harder; FIT <70: easier; 70–85 inclusive: retain. Target interval: 70–80, with an 80–85 buffer.
+- Change exactly one parameter: force-band width around an unchanged target, or zone width/height together around its center. Never automatically raise target force.
+- Retain the plan's selection rule: for |G−W| ≥10 points, prefer the stronger component for harder and weaker for easier. Otherwise use reproducible random selection. At bounds try the other parameter; if neither can change, retain configuration and log why.
+- Zone position is variety, not ranked difficulty. Compare parent/candidate with the same position sequence; fixed B is sufficient for the initial gameplay stage.
+- Evaluate a candidate through a separate five-valid-attempt series without changes inside a series. Distance D to [70,80] is 70−FIT below 70, zero inside, FIT−80 above 80.
+- Accept only a strictly smaller distance; ties/worse retain parent. Reject a harder candidate below 70 even if distance improved.
+- Preserve parent/candidate settings, metrics, decision and reason. Never decide from an incomplete series or compare device and simulation results.
+
+Steps, engineering bounds and the explicit discomfort/fatigue control remain open. Retain the plan's requirement that reported discomfort/fatigue prevents automatic increases; never infer these states from FIT or invent clinical thresholds. Resolve required settings/control before implementing adaptation.
+
+## Configuration, results and SDK boundary
+
+`game-config.yaml` records agreed settings and planned results. Unresolved parameters have no numeric defaults. YAML is a specification artifact: `js/config.js` currently reports that manifesto loading is not implemented.
+
+Planned records retain mode, selected hand where applicable, configuration snapshot, attempt identifier/order, status/outcome/reason, timing and scored attempt G/W/S. Completed series retain five contributing attempts, G/W/S/FIT and adaptation history. Invalid/interrupted records remain distinct. Preserve device timestamps/frame correlation where available; do not fabricate sensor frames for simulation or store patient-identifying data.
+
+This is not a change to shared SDK APIs or platform payloads. Mapping to existing result fields (including `final_score`), save/export format and event names/payloads must be verified during integration. Preserve existing APIs and consult `EVENT_SCHEMA.md` and `js/game-events.js` before event implementation. Use FINGER_MAP for future finger conversion and game.triggerHaptic(...) if haptics are later approved.
+
+## Remaining questions and implementation gates
+
+- Device/calibration: force representation/channels, prerequisites and Down procedure, neutral tolerance, validity checks and acceptable input gap.
+- Gameplay: numeric dead zone, sensitivity, speed, diagonal handling and smoothing; pickup geometry, thresholds/confirmation durations; start interaction; scene clamping, zone edges and event ordering.
+- Simulation: keyboard mapping, force behavior and numeric checking preset. Arbitrary units are agreed; values are not.
+- Adaptation: steps/bounds, reproducible selection details, discomfort/fatigue control and presentation of proposed changes.
+- Results/integration: SDK/platform mapping, save/export/recording lifecycle, precise timing fields, event contract and UI rounding.
+
+Do not silently fill these questions with reference examples, simulation settings or clinical assumptions.
