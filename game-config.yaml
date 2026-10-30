@@ -18,7 +18,7 @@ metadata:
       min_hands: 1
       max_hands: 1
       hand_choices: [left, right]
-      calibration_requirements_status: deferred_to_device_stage
+      calibration_requirements_status: both_existing_profiles_applied_for_flight_check
       requires_haptic: false
     simulation:
       min_hands: 0
@@ -29,7 +29,8 @@ metadata:
 specification:
   updated: "2026-10-30"
   status: agreed_rules_with_open_settings
-  implementation_authorized: false
+  implementation_authorized: true
+  authorized_scope: device_calibration_and_flight_check_only
   runtime_manifest_loading_implemented: false
   primary_input: device
   pause_supported: false
@@ -96,8 +97,10 @@ parameters:
       en: "Initial B-zone height in the logical scene"
 
 scene:
-  logical_width: 1280
-  logical_height: 720
+  logical_left: -320
+  logical_top: -180
+  logical_width: 1920
+  logical_height: 1080
   initial_positions: retain_current_preview_A_B
   initial_helicopter: over_cargo_A_unattached
   central_building: remove_in_implementation
@@ -135,9 +138,30 @@ device:
   flight: tilt_controls_velocity
   neutral: stop_without_inertia_and_retain_altitude
   grip_controls_altitude: false
-  force_representation_status: unresolved
-  calibration_status: discussion_deferred
-  down_calibration_status: unresolved
+  force_representation: individual_percent_relative_to_calibrated_hold
+  force_channels: all_five_fingers
+  calibration_status: movement_retained_force_combined_hardware_verification_pending
+  force_calibration:
+    stages: [rest, squeeze, apply]
+    rest_seconds: 4
+    squeeze_seconds: 3
+    peak_and_hold_recorded_together: true
+    holding_reference: final_second_of_squeeze
+    observed_peak: stored_separately_from_holding_reference
+    standalone_hold_control: false
+  down_calibration: mirrored_from_up
+  flight_check:
+    maximum_speed_scene_units_per_second: 240
+    command_gain: 2
+    command_deadzone_scale: 0.25
+    diagonal_speed: capped_at_maximum
+    neutral: immediate_stop
+    input_gap_ms: 500
+    bounds: complete_helicopter_rotors_rope_and_hook
+    signal_loss: stop_recalibrate_affected_hand_explicit_restart
+    focus_loss: stop_explicit_restart
+    recording_and_results: deferred
+    screen_flow: calibration_then_explicit_go_to_flight
 
 adaptation:
   status: provisionally_agreed_algorithm_steps_and_bounds_open
@@ -161,19 +185,17 @@ adaptation:
 unresolved_settings:
   gameplay:
     - dead_zone_and_neutral_relationship
-    - maximum_speed_sensitivity_diagonal_handling_and_smoothing
     - pickup_proximity_and_initial_hook_alignment
     - pickup_and_release_thresholds
     - pickup_and_release_confirmation_durations
     - ready_start_or_countdown_interaction
-    - scene_clamping_and_zone_edge_inclusion
+    - attached_cargo_clamping_and_zone_edge_inclusion
     - simultaneous_release_timeout_ordering
     - zero_duration_metric_edge_cases
   device_calibration:
-    - force_representation_and_channels
-    - calibration_prerequisites_and_down_procedure
+    - hardware_verification_and_possible_predefined_device_axes
     - neutral_tolerance
-    - input_validity_and_acceptable_gap
+    - hardware_verification_of_input_validity_and_gap_limit
   simulation:
     - keyboard_mapping_and_force_behavior
     - numeric_checking_preset

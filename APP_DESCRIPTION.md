@@ -5,27 +5,40 @@ Updated: 2026-10-30. This document describes the intended MVP, not implemented f
 
 ## Scope and current implementation
 
-The main page (`index.html`, `assets/helicopter-ui.js`) provides a localized SK/EN scene preview, decorative rotor animation and force-card placeholder. It does not run attempts, calculate metrics or connect game input to hardware. Existing movement/force calibration is separate in `movement-test.html`.
+The main page (`index.html`, `assets/helicopter-ui.js`) starts on a localized SK/EN calibration screen. After both profiles are applied, Go to flight switches to the separate flight screen and starts flight. Calibrated tilt commands helicopter velocity; calibrated force is displayed. Existing graphics are retained and cargo remains unattached. Attempts, pickup/delivery and metrics are not implemented. `movement-test.html` remains the separate legacy calibration preview.
 
-Implement gameplay and metrics from scratch with existing vanilla JavaScript modules and SDK helpers. Reference `../Rescue_Helicopter_Level_01` supplies requirements and graphics, not its gameplay loop. This task authorizes documentation only; each implementation stage requires user selection. Scores are game-performance measures, not validated clinical assessments. Do not invent clinical force limits or ranges of motion.
+Implement gameplay and metrics from scratch with existing vanilla JavaScript modules and SDK helpers. Reference `../Rescue_Helicopter_Level_01` supplies requirements and graphics, not its gameplay loop. The user has selected device calibration and flight checking only; subsequent implementation stages require selection. Scores are game-performance measures, not validated clinical assessments. Do not invent clinical force limits or ranges of motion.
 
 ## Input modes and hand selection
 
 - Primary mode: RehaPiano device. One selected hand, left or right, controls both flight and grip force. The other hand does not affect gameplay; calibration profiles remain separate.
 - Simulation: a separate checking mode without hardware, using arbitrary force units. Never label them kilograms or implicit patient percentages. Mark simulation results and keep them separate from device results and adaptation comparisons. Keyboard details and numeric simulation presets remain open.
-- The previous device-preview-only restriction is superseded. Device gameplay is required in the playable MVP, but implementation is not authorized by this documentation task.
-- Calibration decisions are deferred until the dedicated stage, including automatic versus separately captured Down. Existing calibration behavior is not approved merely because it exists.
-- Device force units, aggregation of channels, thresholds, neutral tolerance and calibration prerequisites remain open. Simulation settings must never silently become device settings.
+- The previous device-preview-only restriction is superseded. Device gameplay is required in the playable MVP. The current authorized implementation step is connection, existing calibration and flight checking, without pickup or delivery. Manual simulation is deferred.
+- Agreed movement calibration: capture neutral, Up, Left and Right; retain automatic Down mirrored from Up. Up/down means tilting the front of the hand-worn device upward/downward; left/right means tilting it onto the corresponding side. Translation without a change in orientation does not command flight. One IMU measures device orientation and cannot distinguish wrist movement from whole-arm movement producing the same orientation.
+- Force calibration on the main page is Rest → Squeeze → Apply. The single three-second Squeeze records peak signal and holding reference together; there is no separate Hold control. Squeeze comfortably and hold until the countdown ends, without requiring maximal effort. Aggregate all five fingers and express force as an individual percentage relative to calibrated holding response, not kilograms. Action thresholds, target band, neutral tolerance and calibration prerequisites remain open. Simulation settings must never silently become device settings.
+- The desired movement-calibration simplification is to predefine device axes so future user calibration only establishes neutral and individual ranges. This requires verifying axes on the actual left/right devices first. For now retain existing movement captures; automatic stable-pose capture or changed movement durations are not agreed.
 
 ## Flight and scene
 
 Hand tilt controls velocity along both screen axes: left/right, up/down and diagonals. Outside a neutral dead zone, greater tilt increases speed up to a maximum. Neutral stops the helicopter at its current position without inertia. Altitude is retained: no automatic descent or separate thrust input. Grip force controls cargo, not altitude.
 
-Use verified calibrated directions rather than assumed raw IMU axes. The existing movement preview maps orientation to cursor position, not the required velocity. Dead-zone values, maximum speed, sensitivity, diagonal speed handling and smoothing remain open. Reference angles are not clinical defaults.
+Use calibrated directions rather than assumed raw IMU axes. The flight check uses the existing quaternion calibration and individual directional ranges, without the preview cursor's position smoothing. At the user's request for greater sensitivity, flight commands use 0.25 of the calibrated dead-zone width and a gain of 2 after dead-zone removal; the legacy movement preview retains its original response. These are game-response settings, not clinical thresholds. The normalized tilt commands velocity directly; neutral stops immediately. The agreed maximum speed is 240 logical pixels per second, with combined diagonal speed capped at that maximum. Actual device axes, scaling and comfort still require hardware verification; reference angles are not clinical defaults.
 
-Retain the current 1280 × 720 logical scene, initial A/B positions and 120 × 120 delivery zone. Start over cargo A without attaching it: the player supplies pickup force. Exact hook proximity and initial alignment remain to be specified so pickup is possible as intended.
+The scene is expanded to a 1920 × 1080 logical view with origin (-320, -180), retaining initial A/B positions, artwork coordinates and the 120 × 120 delivery zone. This zooms out to two thirds of the previous display scale at the same viewport size and adds 320 logical units on each side. Extend the background/ground and flight bounds to the expanded view. Start over cargo A without attaching it: the player supplies pickup force. Exact hook proximity and initial alignment remain to be specified so pickup is possible as intended.
 
-Remove the central building in the later scene implementation. Remaining buildings are passable scenery; no collision penalties, route scoring or moving obstacles. Movement is bounded by the scene; exact clamping/anchor details accounting for helicopter and cargo remain open. No graphics changes are authorized in this documentation task.
+Remove the central building in the later gameplay scene implementation; the flight check retains existing scenery. Buildings are passable scenery; no collision penalties, route scoring or moving obstacles. For the flight check, clamp the complete helicopter, rotors, fixed rope and hook to the scene. Cargo stays at A. Bounds with attached cargo remain to be specified.
+
+### Current device flight check
+
+- Explicit Connect, selected hand, capture/apply both calibrations, then Go to flight. Calibration and game occupy mutually exclusive screens, with a Back to calibration action that stops flight. No attempt countdown, timeout or scoring runs at this stage.
+- Movement remains 3 seconds per captured pose; force Rest remains 4 seconds and the combined Squeeze lasts 3 seconds. Record peak ADC across the whole squeeze; derive the holding reference from the final second, retaining existing per-finger noise, sign and holding-stability validation. Store the observed peak separately from the holding reference defining 100%. The legacy movement-test preview retains its original three-stage force procedure.
+- Show an explicit blocker when connection, valid input or applied calibration is missing. During flight show detected tilt direction/neutral next to the active/stopped status. The animation toggle is decorative and does not start flight. Button availability must not require document.hasFocus(); losing focus after starting still stops flight.
+- The flight screen fills the browser viewport with a small outer border and uniformly scaled scene artwork. Compact bordered overlays contain grip force and Start/Stop/Back to calibration controls. Remove the long flight instruction panel and focus-loss explanation; retain only a short flying/stopped label and actual input/calibration blockers. Focus-loss stopping behavior remains unchanged. Calibration keeps its own separate screen.
+- Preserve independent left/right profiles. Only the selected hand commands flight and the force display.
+- Missing/invalid required force or quaternion input stops flight and clears the affected hand's calibration. A 500 ms gap also stops flight. Restore valid input, recalibrate the affected hand and start explicitly; no automatic continuation.
+- Focus loss stops flight and cancels any active capture. Returning focus does not resume flight. Explicit Stop is available for the flight check; this does not add pause/resume to scored attempts.
+- Use existing StreamerClient, SensorSample and GameEventsLogger directly for this isolated check. Do not send the firmware calibration command with undocumented semantics. Full GameApp recording/results/session integration is deferred.
+- Physics advances on a monotonic scheduler and on input changes; SVG rendering only reads state. Events use supported names and actual source frame IDs when present. UI-only events have null frame IDs.
 
 ## Attempt lifecycle
 
@@ -116,8 +129,8 @@ This is not a change to shared SDK APIs or platform payloads. Mapping to existin
 
 ## Remaining questions and implementation gates
 
-- Device/calibration: force representation/channels, prerequisites and Down procedure, neutral tolerance, validity checks and acceptable input gap.
-- Gameplay: numeric dead zone, sensitivity, speed, diagonal handling and smoothing; pickup geometry, thresholds/confirmation durations; start interaction; scene clamping, zone edges and event ordering.
+- Device/calibration: hardware verification of current calibration and validation; possible predefined device axes to simplify future calibration; scored stabilization neutral tolerance. The flight check uses the existing calibration and 500 ms input-gap limit. Force basis and movement gestures/automatic Down are agreed above; numerical action thresholds and target band remain open.
+- Gameplay: pickup geometry, thresholds/confirmation durations; attempt start interaction; bounds with attached cargo, zone edges and event ordering. Flight-check speed, diagonal handling and immediate neutral stop are agreed above.
 - Simulation: keyboard mapping, force behavior and numeric checking preset. Arbitrary units are agreed; values are not.
 - Adaptation: steps/bounds, reproducible selection details, discomfort/fatigue control and presentation of proposed changes.
 - Results/integration: SDK/platform mapping, save/export/recording lifecycle, precise timing fields, event contract and UI rounding.

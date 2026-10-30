@@ -7,7 +7,8 @@ const newProfile = () => ({ steps: {}, mapping: null });
 
 /** Calibrate signed ADC changes independently for each hand and finger. */
 export class ForceController {
-    constructor() {
+    constructor({ combinedCapture = false } = {}) {
+        this.combinedCapture = combinedCapture;
         this.profiles = { left: newProfile(), right: newProfile() };
         this.lastSeen = { left: -Infinity, right: -Infinity };
         this.lastFrame = {};
@@ -19,10 +20,11 @@ export class ForceController {
         this.lostHands = new Set();
     }
 
-    /** Capture one second of preparation followed by a bounded measurement window. */
+    /** Capture legacy stages after preparation, or the full three-second combined squeeze. */
     start(hand, step, now) {
         const profile = this.profiles[hand];
         if (!(step in durations)) return;
+        if (this.combinedCapture && step === 'hold') throw new Error('missing_steps');
         if (now - this.lastSeen[hand] > 500) throw new Error('no_data');
         if (step !== 'rest' && !profile.steps.rest) throw new Error('rest_first');
         if (step === 'hold' && !profile.steps.squeeze) throw new Error('squeeze_first');
@@ -33,7 +35,9 @@ export class ForceController {
         }
         if (step === 'hold') delete profile.steps.hold;
         profile.mapping = null;
-        this.capture = { hand, step, started: now, duration: durations[step], samples: [], lastSample: now, lastStored: -Infinity, invalid: false };
+        const combined = this.combinedCapture && step === 'squeeze';
+        this.capture = { hand, step, combined, started: now, duration: combined ? 3000 : durations[step],
+            samples: [], holdSamples: [], lastSample: now, lastStored: -Infinity, invalid: false };
         this.error = null;
         this.errorFinger = null;
     }
@@ -67,8 +71,9 @@ export class ForceController {
         this.lastSeen[hand] = now;
         if (capture?.hand !== hand) return;
         const elapsed = now - capture.started;
-        if (elapsed >= 1000 && elapsed <= capture.duration && now - capture.lastStored >= 10 && capture.samples.length < 600) {
+        if (elapsed >= (capture.combined ? 0 : 1000) && elapsed <= capture.duration && now - capture.lastStored >= 10 && capture.samples.length < 600) {
             capture.samples.push(values);
+            if (capture.combined && elapsed >= capture.duration - 1000) capture.holdSamples.push(values);
             capture.lastStored = now;
         }
         capture.lastSample = now;
@@ -83,18 +88,26 @@ export class ForceController {
         if (capture.invalid || samples.length < (capture.duration - 1000) / 25 || now - this.lastSeen[hand] > 500 || capture.lastSample - capture.started < capture.duration - 250) {
             throw new Error('no_data');
         }
-        const stats = fingers.map((finger, index) => {
-            const values = samples.map((sample) => sample[index]);
-            return { median: percentile(values, 0.5), low: percentile(values, 0.05), high: percentile(values, 0.95) };
+        const summarize = (records) => fingers.map((finger, index) => {
+            const values = records.map((sample) => sample[index]);
+            return { median: percentile(values, 0.5), low: percentile(values, 0.05), high: percentile(values, 0.95),
+                min: Math.min(...values), max: Math.max(...values) };
         });
+        const stats = summarize(samples);
         this.profiles[hand].steps[step] = stats;
         try {
-            if (step !== 'rest') this.buildMapping(hand, step === 'hold');
+            if (capture.combined) {
+                if (capture.holdSamples.length < 40) throw new Error('no_data');
+                this.profiles[hand].steps.hold = summarize(capture.holdSamples);
+            }
+            if (step !== 'rest') this.buildMapping(hand, step === 'hold' || capture.combined);
         } catch (error) {
             delete this.profiles[hand].steps[step];
+            if (capture.combined) delete this.profiles[hand].steps.hold;
             throw error;
         }
-        return { hand, step, samples: samples.length, stats, frame_id: this.lastFrame[hand] };
+        return { hand, step, samples: samples.length, stats, combined_hold: capture.combined,
+            hold_stats: capture.combined ? this.profiles[hand].steps.hold : undefined, frame_id: this.lastFrame[hand] };
     }
 
     /** Reject channels whose comfortable response cannot be separated from rest noise. */
@@ -125,11 +138,13 @@ export class ForceController {
                 if (span <= deadzone * 2) fail('hold_range');
                 if (hold.high - hold.low > span * 0.3) fail('unstable');
             }
-            return { finger, zero, direction, noise, deadzone, span };
+            return { finger, zero, direction, noise, deadzone, span,
+                peakAdc: direction > 0 ? (squeeze.max ?? squeeze.high) : (squeeze.min ?? squeeze.low),
+                peakResponse: direction > 0 ? (squeeze.max ?? squeeze.high) - zero : zero - (squeeze.min ?? squeeze.low) };
         });
     }
 
-    /** Apply all three validated stages atomically for the selected hand. */
+    /** Apply validated rest, peak and holding data atomically for the selected hand. */
     apply(hand) {
         const mapping = this.buildMapping(hand);
         this.profiles[hand].mapping = mapping;

@@ -1,7 +1,10 @@
 import { i18n, t } from '../js/translations.js';
+import { HelicopterFlight } from './helicopter-flight.js';
+import { HelicopterInput } from './helicopter-input.js';
+import { HelicopterRenderer } from './helicopter-renderer.js';
 
-/** Localize the scene preview without starting a game or connecting hardware. */
-async function initializePreview() {
+/** Localize the device flight check; connection and flight both require explicit actions. */
+async function initializeFlight() {
     const language = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'sk';
     await i18n.loadTranslations();
     i18n.setLanguage(language);
@@ -9,6 +12,171 @@ async function initializePreview() {
     document.title = `${t('helicopter.title')} | RehaPiano`;
     document.querySelectorAll('[data-i18n]').forEach((element) => {
         element.textContent = t(element.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-label]').forEach((element) => {
+        element.setAttribute('aria-label', t(element.dataset.i18nLabel));
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach((element) => {
+        element.title = t(element.dataset.i18nTitle);
+    });
+
+    const flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
+    const hand = new URLSearchParams(window.location.search).get('hand') === 'right' ? 'right' : 'left';
+    const input = new HelicopterInput(flight, hand);
+    const renderer = new HelicopterRenderer();
+    const listeners = new AbortController();
+    const listen = (target, type, callback) => target.addEventListener(type, callback, { signal: listeners.signal });
+    let reading = input.force.reading(hand, performance.now());
+    let lastRefresh = -Infinity;
+    let lastCue = '';
+    let lastForce = null;
+    let lastTilt = null;
+    let lastPosition = null;
+
+    /** Switch views in place, retaining the live connection and per-hand profiles. */
+    function showScreen(next) {
+        document.getElementById('calibration-screen').hidden = next !== 'calibration';
+        document.getElementById('flight-screen').hidden = next !== 'flight';
+        document.body.classList.toggle('flight-mode', next === 'flight');
+        input.log('visual_stimulus', 'screen_transition', { screen: next });
+        document.getElementById(next === 'flight' ? 'flight-screen' : 'calibration-screen').focus({ preventScroll: true });
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    /** Update accessible controls and guidance at 10 Hz, separately from rendering. */
+    function refresh(now) {
+        const busy = input.busy;
+        const locked = busy || flight.running;
+        document.getElementById('connect-device').disabled = input.connecting || input.streamer.connected;
+        document.querySelectorAll('[data-hand]').forEach((element) => {
+            element.disabled = locked;
+            element.setAttribute('aria-pressed', String(element.dataset.hand === input.hand));
+        });
+        document.getElementById('device-status').textContent = t(input.connecting ? 'game.connecting' :
+            input.streamer.connected ? 'health.streamer_ok' : 'health.streamer_fail');
+
+        for (const mode of ['movement', 'force']) {
+            const controller = input[mode];
+            const profile = controller.profiles[input.hand];
+            const stages = mode === 'force' ? profile.steps : profile.poses;
+            const available = input.fresh(controller, now);
+            const required = mode === 'force' ? ['rest', 'squeeze', 'hold'] : ['rest', 'up', 'down', 'left', 'right'];
+            document.querySelectorAll(`[data-mode="${mode}"]`).forEach((element) => {
+                const action = element.dataset.action;
+                element.disabled = locked || (action !== 'reset' && !available) ||
+                    (action === 'apply' && !required.every((step) => stages[step])) ||
+                    (!['rest', 'reset', 'apply'].includes(action) && !stages.rest);
+                element.classList.toggle('completed', Boolean(stages[action]));
+            });
+            let message;
+            if (controller.error) {
+                const prefix = mode === 'force' && ['hold_range', 'unstable', 'missing_steps'].includes(controller.error)
+                    ? 'flight.force_error' : `${mode}.error`;
+                message = t(`${prefix}.${controller.error}`, { finger: controller.errorFinger ? t(`finger.${controller.errorFinger}`) : '' });
+            } else if (controller.capture) {
+                const capture = controller.capture;
+                const seconds = Math.max(1, Math.ceil(((capture.duration || 3000) - now + capture.started) / 1000));
+                const key = mode === 'movement' ? `flight.instruction.${capture.step}` :
+                    capture.step === 'squeeze' ? 'flight.force_squeeze' : 'force.instruction.rest';
+                message = t(key, { seconds });
+            } else if (!available) message = t(mode === 'movement' ? 'movement.no_sensor' : 'force.error.no_data');
+            else if (profile.mapping) message = t(mode === 'movement' ? 'flight.applied' : 'force.applied');
+            else message = t(mode === 'force' ? 'flight.force_ready' : 'movement.ready', {
+                steps: Object.keys(stages).filter((step) => mode !== 'force' || step !== 'hold').map((step) => t(`movement.step.${step}`)).join(', ') || '—',
+            });
+            document.getElementById(mode === 'movement' ? 'movement-status' : 'force-calibration-status').textContent = message;
+        }
+        const ready = input.ready(now);
+        const blocker = input.blocker(now);
+        document.getElementById('continue-flight').disabled = !ready || document.hidden;
+        document.getElementById('calibration-status').textContent = t(ready ? 'flight.continue_ready' : `flight.blocker.${blocker}`);
+        document.getElementById('start-flight').disabled = !ready || flight.running || document.hidden;
+        document.getElementById('stop-flight').disabled = !flight.running;
+        const cueKey = !flight.running && blocker ? `flight.blocker.${blocker}` :
+            flight.running ? 'flight.state.flying' : 'flight.state.stopped';
+        const cue = t(cueKey);
+        document.getElementById('flight-status').textContent = cue;
+        if (input.events.active && cue !== lastCue) {
+            input.log('visual_stimulus', 'cue_instruction', { instruction: cueKey });
+            lastCue = cue;
+        }
+        const command = input.movement.command;
+        const directions = [];
+        if (command.x !== 0) directions.push(t(command.x > 0 ? 'movement.step.right' : 'movement.step.left'));
+        if (command.y !== 0) directions.push(t(command.y > 0 ? 'movement.step.down' : 'movement.step.up'));
+        document.getElementById('flight-direction').textContent = flight.running
+            ? t('flight.direction', { direction: directions.join(' + ') || t('flight.neutral') }) : '';
+        reading = input.force.reading(input.hand, now);
+        if (reading.kind === 'calibrated' && (lastForce === null || Math.abs(reading.value - lastForce) >= 5)) {
+            input.log('user_input', 'finger_force_change', { force_percent: reading.value, source: 'aggregate_grip' }, true);
+            lastForce = reading.value;
+        } else if (reading.kind !== 'calibrated') lastForce = null;
+        if (flight.running) {
+            const command = input.movement.command;
+            const neutral = command.x === 0 && command.y === 0;
+            if (!lastTilt || neutral !== lastTilt.neutral || Math.hypot(command.x - lastTilt.x, command.y - lastTilt.y) >= 0.05) {
+                input.log('user_input', neutral ? 'hand_stable' : 'hand_tilt', { x: command.x, y: command.y, neutral }, true);
+                lastTilt = { x: command.x, y: command.y, neutral };
+            }
+            if (!lastPosition || Math.hypot(flight.x - lastPosition.x, flight.y - lastPosition.y) >= 5) {
+                input.log('visual_stimulus', 'target_moved', { target: 'helicopter', x: flight.x, y: flight.y }, true);
+                lastPosition = { x: flight.x, y: flight.y };
+            }
+        } else lastTilt = null;
+    }
+
+    listen(document.getElementById('connect-device'), 'click', () => input.connect());
+    document.querySelectorAll('[data-hand]').forEach((element) => listen(element, 'click', () => {
+        input.selectHand(element.dataset.hand);
+        lastForce = null;
+        refresh(performance.now());
+    }));
+    document.querySelectorAll('[data-mode]').forEach((element) => listen(element, 'click', () => {
+        input.calibrate(element.dataset.mode, element.dataset.action, performance.now());
+        refresh(performance.now());
+    }));
+    listen(document.getElementById('continue-flight'), 'click', () => {
+        if (input.start(performance.now())) showScreen('flight');
+        refresh(performance.now());
+    });
+    listen(document.getElementById('back-calibration'), 'click', () => {
+        input.stop('setup');
+        showScreen('calibration');
+        refresh(performance.now());
+    });
+    listen(document.getElementById('start-flight'), 'click', () => {
+        input.start(performance.now());
+        refresh(performance.now());
+    });
+    listen(document.getElementById('stop-flight'), 'click', () => {
+        input.log('user_input', 'button_click', { button: 'stop_flight' });
+        input.stop('stopped');
+        refresh(performance.now());
+    });
+    listen(window, 'blur', () => input.loseFocus());
+    listen(document, 'visibilitychange', () => {
+        if (document.hidden) input.loseFocus();
+    });
+    const timer = setInterval(() => {
+        const now = performance.now();
+        input.tick(now);
+        if (now - lastRefresh >= 100) {
+            refresh(now);
+            lastRefresh = now;
+        }
+    }, 20);
+    let animationFrame;
+    function render() {
+        renderer.render(flight, reading, t(['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`));
+        animationFrame = requestAnimationFrame(render);
+    }
+    render();
+    refresh(performance.now());
+    listen(window, 'pagehide', () => {
+        clearInterval(timer);
+        cancelAnimationFrame(animationFrame);
+        input.dispose();
+        listeners.abort();
     });
 
     const button = document.getElementById('motion-toggle');
@@ -25,14 +193,14 @@ async function initializePreview() {
     };
     renderMotion();
     button.disabled = false;
-    button.addEventListener('click', () => {
+    listen(button, 'click', () => {
         paused = !paused;
         renderMotion();
     });
     document.querySelector('main').setAttribute('aria-busy', 'false');
 }
 
-initializePreview().catch((error) => {
+initializeFlight().catch((error) => {
     console.error('Unable to initialize scene preview:', error);
     const status = document.querySelector('.preview-status');
     status.setAttribute('role', 'alert');

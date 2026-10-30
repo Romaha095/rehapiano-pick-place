@@ -2,14 +2,14 @@
 
 ## Current agreements — 2026-10-30
 
-APP_DESCRIPTION.md is the current gameplay specification; game-config.yaml records agreed settings and planned results. This plan is not authorization: the user selects each implementation stage. The present task ends with documentation. No gameplay, scene, calibration or SDK implementation starts here.
+APP_DESCRIPTION.md is the current gameplay specification; game-config.yaml records agreed settings and planned results. This plan is not authorization: the user selects each implementation stage. The user has now authorized connecting existing device calibration and flight control to the scene, without pickup/delivery or manual simulation.
 
 This revision replaces the contradictory earlier plan rather than retaining obsolete instructions under an override notice.
 
 ## Current implementation
 
-- Main page: localized SK/EN scene preview, decorative animation and force placeholder; no attempt loop, device game input or metrics.
-- Existing movement/force calibration is separate in movement-test.html. Its behavior does not settle open product decisions.
+- Main page: sequential localized SK/EN calibration and flight screens, independent hand calibration and tilt-to-velocity flight check. Go to flight starts flight explicitly after both profiles are applied. Live calibrated grip is displayed; cargo remains unattached. No attempt loop, delivery or metrics.
+- Existing movement/force controllers are reused; movement-test.html remains compatible as a separate preview. Original images and scene artwork are retained.
 - Reference ../Rescue_Helicopter_Level_01 supplies requirements and graphics. Gameplay and metrics will be implemented from scratch, not imported.
 - SDK manifesto loading is not implemented; YAML and planned results still require integration.
 
@@ -18,7 +18,8 @@ This revision replaces the contradictory earlier plan rather than retaining obso
 - Primary input: one selected RehaPiano hand, left or right, for both velocity control and force. Keep profiles separate; ignore the other hand for gameplay.
 - Tilt controls velocity in all directions, including up/down and diagonals. Greater tilt outside neutral increases speed to a maximum. Neutral stops without inertia; altitude is retained. No automatic descent or separate thrust control.
 - Simulation remains a separate checking mode with arbitrary force units and separate results. Device input is required for the playable MVP; the earlier preview-only restriction is withdrawn.
-- Calibration discussion is deferred, including automatic versus captured Down. Device units and numerical settings remain open.
+- Movement gestures are agreed: tilt the device front upward/downward for Up/Down and onto its left/right side for Left/Right; translation alone does not command flight. Capture neutral, Up, Left and Right; retain automatic Down mirrored from Up.
+- Main-page force calibration is Rest → Squeeze → Apply: one three-second squeeze captures both peak signal and holding reference; no separate Hold step. Aggregate five fingers into an individual percentage relative to calibrated hold. Movement-calibration simplification through predefined device axes still requires hardware verification.
 - Pickup needs hook/attachment proximity and above-threshold force continuously for short confirmation. Fixed-length rope, no swinging. Out-of-band force reduces G without independently detaching cargo.
 - Release requires force below a separate lower threshold for short confirmation. Interrupted confirmations reset. Confirmed release ends the attempt; no reattachment.
 - Success requires the cargo center inside B at release after the first two-second stabilization window; W=100 is not required. The window never restarts.
@@ -41,12 +42,22 @@ Agreed rules are not complete numeric device settings. Resolve the explicit gate
 
 ### 2. Device and calibration
 
-- [ ] Revisit movement/force calibration and Down when the user selects this stage.
-- [ ] Define force representation/channels, action thresholds, target band and constraints without inventing clinical limits.
+- [x] Agree tilt gestures, neutral/Up/Left/Right captures and automatic Down mirrored from Up; retain the existing five-finger force-calibration basis.
+- [x] Connect calibration with explicit capture/apply controls and left/right selection; retain movement capture timing and validation.
+- [x] Separate calibration and flight into sequential screens; Go to flight starts flight, with visible blockers and detected direction feedback.
+- [x] Expand the flight map to the viewport with a small border; embed compact force/buttons overlays and remove long flight/focus-loss instructions while retaining the focus-loss stop.
+- [x] Zoom out to two thirds of the previous scale via the expanded SVG viewBox (-320, -180, 1920, 1080); extend background, ground and flight bounds while retaining artwork and A/B coordinates.
+- [x] Combine force peak/hold recording into one three-second squeeze, removing the separate Hold control on the main page. Preserve the legacy movement-test procedure.
+- [x] Implement isolated device flight check: 240 logical pixels/s maximum, capped diagonal speed, immediate neutral stop, aircraft/rope/hook bounds and separate SVG renderer.
+- [x] Increase flight sensitivity on user request: 2× command gain and 0.25× calibrated dead-zone width; retain legacy preview response, speed cap and immediate neutral stop. Log response settings at flight start.
+- [x] Stop on invalid input, 500 ms signal gap and focus loss; require explicit restart, and recalibration of the affected hand after signal loss.
+- [ ] Verify actual RehaPiano orientation scaling, both hands, calibration quality and flight comfort on hardware.
+- [ ] After hardware verification, discuss whether predefined device axes can simplify user calibration to neutral and individual ranges. Retain existing capture timing for now.
+- [ ] Define action thresholds, target band and constraints without inventing clinical limits.
 - [ ] Define neutral tolerance, input validity/gap handling, reconnect flow and independent hand profiles.
 - [ ] Expose required controls/status and verify SDK sample contracts before connecting device gameplay.
 
-Calibration is deferred for discussion, not excluded from the playable MVP.
+Calibration discussion is in progress. Gesture and force-basis agreements do not approve unresolved numerical settings or establish hardware validation.
 
 ### 3. Gameplay and separate simulation
 
@@ -84,6 +95,15 @@ Calibration is deferred for discussion, not excluded from the playable MVP.
 
 See APP_DESCRIPTION.md implementation gates and game-config.yaml unresolved settings. Calibration/device values, simulation presets and adaptation bounds are not agreed. Defer complex rope physics, obstacles, tremor assessment, route scoring and machine learning.
 
+## Flight-check verification
+
+- Automated: `node tests/helicopter.test.mjs` — logic checks with synthetic samples covering both hands, velocity/neutral, timing, bounds, invalid input, focus loss, event/frame correlation, combined peak/hold capture and legacy force calibration. `node tests/helicopter-ui.test.mjs` executes the real UI module in a DOM/event harness through calibration, screen transition, SVG movement and focus-loss stop; this is not a browser check.
+- Serve with `python3 -m http.server 8080`, open `http://localhost:8080?dev=true&game_id=test-game&lang=sk` (repeat with `lang=en`). Start the existing Streamer separately.
+- Connect RehaPiano and choose a hand on the calibration screen. Capture movement Rest → Up → Left → Right; Down is automatic. Apply movement calibration. Capture force Rest → Squeeze, holding a comfortable squeeze for the full three-second countdown, and apply force calibration. There must be no separate Hold control.
+- Return to neutral, then select Go to flight / Prejsť k letu. The calibration screen must disappear and flight must start. Check upward/downward front tilt and left/right side tilt; stronger tilt should increase speed, neutral should stop without drift. Grip should update the display without attaching cargo. If flight is unavailable, read the explicit blocker; during flight compare the detected direction feedback with your tilt.
+- Check all scene edges and diagonal motion. Stop/start explicitly. Switch windows: flight must stop and remain stopped after returning. Restore focus and start explicitly.
+- Interrupt the selected device signal: flight must stop; restore it, recalibrate and start explicitly. Repeat for the other hand and check that the unselected hand does not command flight.
+
 ## Verification boundary
 
-This documentation revision changes no implementation, graphics or SDK files. Document/YAML checks do not establish runtime, browser, hardware or deployment validation. Historical reference-test results are not evidence for the future implementation.
+Logic tests use synthetic input, not real hardware. No browser, hardware or deployment validation has been performed for this flight check. Shared SDK files are unchanged. Full recording, save/export, attempt lifecycle and results integration remain later work. Historical reference-test results are not evidence for this implementation.

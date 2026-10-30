@@ -7,8 +7,21 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; }
 button { font: inherit; }
+.device-panel { padding: 22px; margin-bottom: 20px; background: #fff; border: 1px solid #dfe5dc; border-radius: 20px; }
+.device-panel fieldset { margin: 16px 0; border: 1px solid #dfe5dc; border-radius: 12px; padding: 16px; }
+.device-panel p { font-size: 13px; line-height: 1.6; }
+.device-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.device-panel button, .flight-controls button { padding: 9px 13px; color: inherit; background: #f2f6f0; border: 1px solid #b9cbbf; border-radius: 8px; cursor: pointer; }
+.device-panel button:disabled, .flight-controls button:disabled { opacity: .5; cursor: default; }
+.device-panel button[aria-pressed="true"], .device-panel button.completed { background: #dce8df; border-color: #557762; }
+.device-panel button:focus-visible, .flight-controls button:focus-visible { outline: 3px solid #5288b8; outline-offset: 3px; }
+.flight-controls { margin: 0 0 16px; padding: 14px 18px; background: #fff; border: 1px solid #dfe5dc; border-radius: 12px; }
+#flight-status { font-weight: 600; line-height: 1.5; }
+#flight-direction { color: #65766c; font-size: 13px; }
+.force-target-band, .force-boundary { display: none; }
 .rescue-shell { max-width: 1360px; margin: 0 auto; padding: 30px 36px 20px; }
 .rescue-header, .brand, .header-actions { display: flex; align-items: center; }
 .rescue-header { justify-content: space-between; gap: 24px; margin-bottom: 28px; }
@@ -96,4 +109,41 @@ h2 { margin: 0 0 5px; font-size: 14px; font-weight: 650; }
 @media (max-width: 420px) {
     .brand p { max-width: 175px; line-height: 1.5; }
     .level-badge { display: none; }
+}
+
+/* The flight view fills the viewport; its controls sit over the uniformly scaled map. */
+body.flight-mode { overflow: hidden; }
+.flight-mode .rescue-header, .flight-mode .rescue-footer { display: none; }
+#flight-screen { position: fixed; inset: 12px; z-index: 10; outline: none; }
+#flight-screen .scene-card { position: absolute; inset: 0; border: 1px solid #c9d5cd; border-radius: 14px; background: #fbfcfa; }
+#flight-screen .rescue-scene { width: 100%; height: 100%; min-height: 0; max-height: none; }
+#flight-screen .force-panel, #flight-screen .flight-controls, .flight-feedback {
+    position: absolute;
+    z-index: 1;
+    border: 1px solid #d5dfd8;
+    border-radius: 12px;
+    background: #fffffff2;
+    box-shadow: 0 3px 14px #34495308;
+}
+#flight-screen .force-panel { top: 16px; left: 16px; width: 220px; margin: 0; padding: 14px 16px; }
+#flight-screen .force-heading-row { align-items: baseline; gap: 12px; margin-bottom: 14px; }
+#flight-screen .force-heading-row h2 { margin: 0; font-size: 10px; letter-spacing: 1px; }
+#flight-screen #force-value { font-size: 24px; }
+#flight-screen .force-track { height: 6px; }
+#flight-screen .force-marker { top: -5px; height: 16px; width: 3px; }
+#flight-screen .force-scale { margin-top: 9px; }
+#flight-screen .flight-controls { top: 16px; right: 16px; max-width: calc(100% - 276px); margin: 0; padding: 8px; }
+#flight-screen .flight-controls button { padding: 9px 12px; font-size: 13px; }
+.flight-feedback { bottom: 16px; left: 16px; max-width: min(420px, calc(100% - 32px)); padding: 10px 14px; }
+#flight-status { margin: 0; font-size: 12px; }
+#flight-direction { margin: 4px 0 0; font-size: 11px; }
+#flight-direction:empty { display: none; }
+@media (max-width: 700px) {
+    #flight-screen { inset: 6px; }
+    #flight-screen .force-panel { top: 10px; left: 10px; width: 160px; padding: 10px 12px; }
+    #flight-screen #force-value { font-size: 20px; }
+    #flight-screen .flight-controls { top: 10px; right: 10px; max-width: calc(100% - 192px); padding: 6px; }
+    #flight-screen .flight-controls .device-actions { gap: 5px; }
+    #flight-screen .flight-controls button { padding: 7px 9px; font-size: 12px; }
+    .flight-feedback { bottom: 10px; left: 10px; max-width: calc(100% - 20px); }
 }

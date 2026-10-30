@@ -59,12 +59,25 @@ function relative(neutral, q) {
 
 /** Game-specific orientation calibration; each hand owns an independent profile. */
 export class MovementController {
-    constructor() {
+    /**
+     * @param {Object} options
+     * @param {number} options.commandGain - Gain for flight commands; preview position is unchanged.
+     * @param {number} options.commandDeadzoneScale - Fraction of the calibrated dead zone for commands.
+     */
+    constructor({ commandGain = 1, commandDeadzoneScale = 1 } = {}) {
+        if (!Number.isFinite(commandGain) || commandGain <= 0 ||
+            !Number.isFinite(commandDeadzoneScale) || commandDeadzoneScale <= 0) {
+            throw new Error('Invalid movement response settings');
+        }
+        this.commandGain = commandGain;
+        this.commandDeadzoneScale = commandDeadzoneScale;
         this.profiles = { left: { poses: {} }, right: { poses: {} } };
         this.capture = null;
         this.lastSeen = { left: -Infinity, right: -Infinity };
         this.lastFrame = {};
         this.position = { x: 0, y: 0 };
+        // Unsmoothed calibrated tilt for velocity control; preview position stays compatible.
+        this.command = { x: 0, y: 0 };
         this.lastUpdate = null;
         this.error = null;
     }
@@ -73,6 +86,11 @@ export class MovementController {
     start(hand, step, now) {
         if (step === 'down') return;
         if (step !== 'rest' && !this.profiles[hand].poses.rest) throw new Error('rest_first');
+        if (step === 'rest') this.profiles[hand].poses = {};
+        else delete this.profiles[hand].poses[step];
+        if (step === 'up') delete this.profiles[hand].poses.down;
+        this.profiles[hand].mapping = null;
+        this.resetPosition();
         this.capture = { hand, step, started: now, samples: [], lastSample: -Infinity, invalid: false };
         this.error = null;
     }
@@ -93,6 +111,8 @@ export class MovementController {
         }
         if (sample.hand !== hand) return;
         if (!q) {
+            this.command.x = 0;
+            this.command.y = 0;
             this.lastSeen[hand] = -Infinity;
             this.lastUpdate = null;
             return;
@@ -108,6 +128,10 @@ export class MovementController {
         };
         const x = target(horizontal, mapping.right, mapping.left, mapping.deadzoneX);
         const y = target(vertical, mapping.down, mapping.up, mapping.deadzoneY);
+        const commandX = target(horizontal, mapping.right, mapping.left, mapping.deadzoneX * this.commandDeadzoneScale);
+        const commandY = target(vertical, mapping.down, mapping.up, mapping.deadzoneY * this.commandDeadzoneScale);
+        this.command.x = Math.max(-1, Math.min(1, commandX * this.commandGain));
+        this.command.y = Math.max(-1, Math.min(1, commandY * this.commandGain));
         const dt = this.lastUpdate === null ? 0 : Math.max(0, (now - this.lastUpdate) / 1000);
         const alpha = this.lastUpdate === null || dt > 0.5 ? 1 : 1 - Math.exp(-dt / 0.08);
         this.position.x += alpha * (x - this.position.x);
@@ -196,6 +220,8 @@ export class MovementController {
     }
 
     resetPosition() {
+        this.command.x = 0;
+        this.command.y = 0;
         this.position.x = 0;
         this.position.y = 0;
         this.lastUpdate = null;

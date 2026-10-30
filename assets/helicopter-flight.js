@@ -1,0 +1,61 @@
+/** Flight state in logical scene pixels; independent of SVG and rendering frequency. */
+export class HelicopterFlight {
+    constructor({ maxSpeed, staleMs }) {
+        if (!(maxSpeed > 0) || !(staleMs > 0)) throw new Error('Invalid flight settings');
+        this.maxSpeed = maxSpeed;
+        this.staleMs = staleMs;
+        this.x = 0;
+        this.y = 0;
+        this.vx = 0;
+        this.vy = 0;
+        this.running = false;
+        this.lastTime = null;
+        this.lastSample = -Infinity;
+        // Complete aircraft/rope/hook inside the expanded SVG viewBox (-320,-180,1920,1080).
+        this.bounds = { minX: -482, maxX: 1280, minY: -450.5, maxY: 447 };
+    }
+
+    /** Begin a flight check explicitly; no previous command is carried into a new run. */
+    start(now) {
+        this.running = true;
+        this.lastTime = now;
+        this.lastSample = now;
+        this.vx = 0;
+        this.vy = 0;
+    }
+
+    /** Integrate the previous command before replacing it with a new calibrated tilt. */
+    input(x, y, now) {
+        this.advance(now);
+        if (!this.running) return;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) {
+            this.stop();
+            return;
+        }
+        const scale = this.maxSpeed / Math.max(1, Math.hypot(x, y));
+        this.vx = x * scale;
+        this.vy = y * scale;
+        this.lastSample = now;
+    }
+
+    /** Advance using monotonic elapsed time. Never integrate across an expired input gap. */
+    advance(now) {
+        if (!this.running || this.lastTime === null) return;
+        if (!Number.isFinite(now) || now < this.lastTime || now - this.lastSample >= this.staleMs) {
+            this.stop();
+            return;
+        }
+        const dt = (now - this.lastTime) / 1000;
+        this.x = Math.max(this.bounds.minX, Math.min(this.bounds.maxX, this.x + this.vx * dt));
+        this.y = Math.max(this.bounds.minY, Math.min(this.bounds.maxY, this.y + this.vy * dt));
+        this.lastTime = now;
+    }
+
+    /** Freeze in place; restarting always requires an explicit action. */
+    stop() {
+        this.running = false;
+        this.vx = 0;
+        this.vy = 0;
+        this.lastTime = null;
+    }
+}

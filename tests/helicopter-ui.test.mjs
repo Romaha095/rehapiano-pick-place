@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+/** Small DOM/event harness: executes the real UI module, without claiming browser coverage. */
+class Element {
+    constructor(tag, attributes = {}) {
+        this.tag = tag;
+        this.attributes = attributes;
+        this.dataset = {};
+        for (const [key, value] of Object.entries(attributes)) {
+            if (key.startsWith('data-')) this.dataset[key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = value;
+        }
+        this.hidden = 'hidden' in attributes;
+        this.disabled = 'disabled' in attributes;
+        this.style = {};
+        this.textContent = '';
+        this.handlers = {};
+        this.classList = { toggle() {} };
+    }
+    addEventListener(type, listener) {
+        (this.handlers[type] ||= []).push(listener);
+    }
+    dispatch(type) {
+        for (const listener of this.handlers[type] || []) listener();
+    }
+    click() {
+        assert.equal(this.disabled, false, `Disabled button: ${this.attributes.id || JSON.stringify(this.dataset)}`);
+        this.dispatch('click');
+    }
+    setAttribute(key, value) { this.attributes[key] = value; }
+    focus() {}
+}
+
+test('real UI flow calibrates, opens flight, changes SVG transform and stops on focus loss', async (t) => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const elements = [...html.matchAll(/<([a-z][a-z0-9-]*)\b([^>]*)>/gi)].map((match) => {
+        const attrs = {};
+        for (const attr of match[2].matchAll(/([\w-]+)(?:="([^"]*)")?/g)) attrs[attr[1]] = attr[2] ?? '';
+        return new Element(match[1], attrs);
+    });
+    const get = (id) => elements.find((element) => element.attributes.id === id);
+    const queryAll = (selector) => {
+        const match = selector.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+        assert.ok(match, selector);
+        return elements.filter((element) => match[1] in element.attributes && (match[2] === undefined || element.attributes[match[1]] === match[2]));
+    };
+    const doc = new Element('document');
+    Object.assign(doc, {
+        documentElement: {}, hidden: false, hasFocus: () => false,
+        getElementById: get, querySelectorAll: queryAll,
+        querySelector: (selector) => elements.find((element) => selector.startsWith('.')
+            ? element.attributes.class?.split(' ').includes(selector.slice(1)) : element.tag === selector),
+        body: new Element('body'),
+    });
+    const win = new Element('window');
+    Object.assign(win, { location: { search: '?lang=en' }, matchMedia: () => ({ matches: false }), scrollTo() {} });
+    let now = 100;
+    let socket;
+    let render;
+    const intervals = new Set();
+    const locales = Object.fromEntries(['sk', 'en'].map((lang) => [lang,
+        JSON.parse(readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), 'utf8'))]));
+    const globals = {
+        window: win, document: doc, performance: { now: () => now },
+        fetch: async (url) => ({ ok: true, json: async () => locales[url.includes('/en.') ? 'en' : 'sk'] }),
+        requestAnimationFrame: (callback) => { render = callback; return 1; }, cancelAnimationFrame() {},
+        setInterval: (callback) => { intervals.add(callback); return callback; },
+        clearInterval: (callback) => intervals.delete(callback),
+        WebSocket: class {
+            static OPEN = 1;
+            constructor() { socket = this; this.readyState = 1; }
+            close() {}
+        },
+    };
+    const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+    for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+    t.after(() => {
+        for (const [key, descriptor] of Object.entries(previous)) {
+            if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+            else delete globalThis[key];
+        }
+    });
+    await import('../assets/helicopter-ui.js');
+    await new Promise(setImmediate);
+    assert.equal(doc.querySelector('main').attributes['aria-busy'], 'false');
+    assert.equal(get('flight-screen').hidden, true);
+    assert.equal(get('calibration-screen').hidden, false);
+    assert.equal(queryAll('[data-mode="force"]').some((element) => element.dataset.action === 'hold'), false);
+    get('connect-device').click();
+    socket.onopen();
+    await new Promise(setImmediate);
+
+    function send(axis = 'X', angle = 0, adc = 1000) {
+        now += 10;
+        const imu = { quatW: Math.cos(angle / 2), quatX: 0, quatY: 0, quatZ: 0 };
+        imu[`quat${axis}`] = Math.sin(angle / 2);
+        socket.onmessage({ data: JSON.stringify({ kind: 'sample', hand: 'left', port: 'left',
+            frame_id: now, sys_mono: now / 1000, adc: [0, adc, adc, adc, adc, adc], imu }) });
+        for (const tick of intervals) tick();
+        render();
+    }
+    const button = (mode, action) => queryAll(`[data-mode="${mode}"]`).find((element) => element.dataset.action === action);
+    send();
+    for (const [step, axis, angle] of [['rest', 'X', 0], ['up', 'X', 0.3], ['left', 'Y', -0.3], ['right', 'Y', 0.3]]) {
+        button('movement', step).click();
+        for (let i = 0; i < 300; i++) send(axis, angle);
+    }
+    button('movement', 'apply').click();
+    button('force', 'rest').click();
+    for (let i = 0; i < 400; i++) send();
+    button('force', 'squeeze').click();
+    for (let i = 0; i < 300; i++) send('X', 0, i < 150 ? 1400 : 1200);
+    button('force', 'apply').click();
+    assert.equal(get('continue-flight').disabled, false);
+    get('continue-flight').click();
+    assert.equal(get('flight-screen').hidden, false);
+    assert.equal(get('calibration-screen').hidden, true);
+    assert.equal(get('flight-status').textContent, 'Flying');
+    const initialTransform = get('aircraft').attributes.transform;
+    for (let i = 0; i < 30; i++) send('Y', 0.3, 1200);
+    assert.notEqual(get('aircraft').attributes.transform, initialTransform);
+    assert.match(get('flight-direction').textContent, /Right/);
+    assert.equal(get('force-value').textContent, '100%');
+    win.dispatch('blur');
+    render();
+    const stoppedTransform = get('aircraft').attributes.transform;
+    for (let i = 0; i < 30; i++) send('Y', 0.3, 1200);
+    assert.equal(get('aircraft').attributes.transform, stoppedTransform);
+    assert.equal(get('flight-status').textContent, 'Stopped');
+    get('back-calibration').click();
+    assert.equal(get('flight-screen').hidden, true);
+    assert.equal(get('calibration-screen').hidden, false);
+    win.dispatch('pagehide');
+    assert.equal(intervals.size, 0);
+});
