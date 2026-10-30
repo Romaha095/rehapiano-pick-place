@@ -185,5 +185,6 @@
     "flight.blocker.movement_calibration": "Kalibrácia pohybu nie je použitá. Na obrazovke kalibrácie zaznamenajte Pokoj, Hore, Vľavo a Vpravo a použite ju.",
     "flight.blocker.force_calibration": "Kalibrácia sily nie je použitá. Na obrazovke kalibrácie zaznamenajte Pokoj a Stlačenie a použite ju.",
     "flight.state.flying": "Let",
-    "flight.state.stopped": "Zastavené"
+    "flight.state.stopped": "Zastavené",
+    "flight.preview": "Náhľad mapy"
 }

@@ -32,14 +32,21 @@ async function initializeFlight() {
     let lastForce = null;
     let lastTilt = null;
     let lastPosition = null;
+    let preview = false;
+    const previewState = { x: 0, y: 0 };
+    const previewReading = { kind: 'missing', value: null };
 
     /** Switch views in place, retaining the live connection and per-hand profiles. */
     function showScreen(next) {
+        preview = next === 'preview';
+        const mapVisible = next !== 'calibration';
         document.getElementById('calibration-screen').hidden = next !== 'calibration';
-        document.getElementById('flight-screen').hidden = next !== 'flight';
-        document.body.classList.toggle('flight-mode', next === 'flight');
+        document.getElementById('flight-screen').hidden = !mapVisible;
+        document.body.classList.toggle('flight-mode', mapVisible);
+        document.getElementById('start-flight').hidden = preview;
+        document.getElementById('stop-flight').hidden = preview;
         input.log('visual_stimulus', 'screen_transition', { screen: next });
-        document.getElementById(next === 'flight' ? 'flight-screen' : 'calibration-screen').focus({ preventScroll: true });
+        document.getElementById(mapVisible ? 'flight-screen' : 'calibration-screen').focus({ preventScroll: true });
         window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
@@ -47,6 +54,7 @@ async function initializeFlight() {
     function refresh(now) {
         const busy = input.busy;
         const locked = busy || flight.running;
+        document.getElementById('preview-map').disabled = locked;
         document.getElementById('connect-device').disabled = input.connecting || input.streamer.connected;
         document.querySelectorAll('[data-hand]').forEach((element) => {
             element.disabled = locked;
@@ -92,7 +100,7 @@ async function initializeFlight() {
         document.getElementById('calibration-status').textContent = t(ready ? 'flight.continue_ready' : `flight.blocker.${blocker}`);
         document.getElementById('start-flight').disabled = !ready || flight.running || document.hidden;
         document.getElementById('stop-flight').disabled = !flight.running;
-        const cueKey = !flight.running && blocker ? `flight.blocker.${blocker}` :
+        const cueKey = preview ? 'flight.preview' : !flight.running && blocker ? `flight.blocker.${blocker}` :
             flight.running ? 'flight.state.flying' : 'flight.state.stopped';
         const cue = t(cueKey);
         document.getElementById('flight-status').textContent = cue;
@@ -126,6 +134,11 @@ async function initializeFlight() {
     }
 
     listen(document.getElementById('connect-device'), 'click', () => input.connect());
+    listen(document.getElementById('preview-map'), 'click', () => {
+        if (input.busy || flight.running) return;
+        showScreen('preview');
+        refresh(performance.now());
+    });
     document.querySelectorAll('[data-hand]').forEach((element) => listen(element, 'click', () => {
         input.selectHand(element.dataset.hand);
         lastForce = null;
@@ -145,6 +158,7 @@ async function initializeFlight() {
         refresh(performance.now());
     });
     listen(document.getElementById('start-flight'), 'click', () => {
+        if (preview) return;
         input.start(performance.now());
         refresh(performance.now());
     });
@@ -167,7 +181,8 @@ async function initializeFlight() {
     }, 20);
     let animationFrame;
     function render() {
-        renderer.render(flight, reading, t(['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`));
+        renderer.render(preview ? previewState : flight, preview ? previewReading : reading,
+            t(preview ? 'flight.preview' : ['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`));
         animationFrame = requestAnimationFrame(render);
     }
     render();
@@ -197,6 +212,10 @@ async function initializeFlight() {
         paused = !paused;
         renderMotion();
     });
+    if (new URLSearchParams(window.location.search).get('preview') === 'true') {
+        showScreen('preview');
+        refresh(performance.now());
+    }
     document.querySelector('main').setAttribute('aria-busy', 'false');
 }
 

@@ -30,6 +30,7 @@ Remove the central building in the later gameplay scene implementation; the flig
 
 ### Current device flight check
 
+- Map preview is available from the calibration screen or directly with `?preview=true`. It shows the existing map and decorative animation without connecting hardware or starting flight; force remains unavailable and flight Start/Stop controls are hidden. Back to calibration returns to the normal device setup. This is a visual preview, not input simulation or a scored attempt.
 - Explicit Connect, selected hand, capture/apply both calibrations, then Go to flight. Calibration and game occupy mutually exclusive screens, with a Back to calibration action that stops flight. No attempt countdown, timeout or scoring runs at this stage.
 - Movement remains 3 seconds per captured pose; force Rest remains 4 seconds and the combined Squeeze lasts 3 seconds. Record peak ADC across the whole squeeze; derive the holding reference from the final second, retaining existing per-finger noise, sign and holding-stability validation. Store the observed peak separately from the holding reference defining 100%. The legacy movement-test preview retains its original three-stage force procedure.
 - Show an explicit blocker when connection, valid input or applied calibration is missing. During flight show detected tilt direction/neutral next to the active/stopped status. The animation toggle is decorative and does not start flight. Button availability must not require document.hasFocus(); losing focus after starting still stops flight.

@@ -185,5 +185,6 @@
     "flight.blocker.movement_calibration": "Movement calibration is not applied. Record Rest, Up, Left and Right, then apply it on the calibration screen.",
     "flight.blocker.force_calibration": "Force calibration is not applied. Record Rest and Squeeze, then apply it on the calibration screen.",
     "flight.state.flying": "Flying",
-    "flight.state.stopped": "Stopped"
+    "flight.state.stopped": "Stopped",
+    "flight.preview": "Map preview"
 }

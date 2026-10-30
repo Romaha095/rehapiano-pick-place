@@ -54,7 +54,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
         body: new Element('body'),
     });
     const win = new Element('window');
-    Object.assign(win, { location: { search: '?lang=en' }, matchMedia: () => ({ matches: false }), scrollTo() {} });
+    Object.assign(win, { location: { search: '?lang=en&preview=true' }, matchMedia: () => ({ matches: false }), scrollTo() {} });
     let now = 100;
     let socket;
     let render;
@@ -84,8 +84,20 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     await import('../assets/helicopter-ui.js');
     await new Promise(setImmediate);
     assert.equal(doc.querySelector('main').attributes['aria-busy'], 'false');
+    assert.equal(get('flight-screen').hidden, false);
+    assert.equal(get('calibration-screen').hidden, true);
+    assert.equal(get('flight-status').textContent, 'Map preview');
+    assert.equal(get('start-flight').hidden, true);
+    assert.equal(get('stop-flight').hidden, true);
+    assert.equal(socket, undefined);
+    get('back-calibration').click();
     assert.equal(get('flight-screen').hidden, true);
     assert.equal(get('calibration-screen').hidden, false);
+    get('preview-map').click();
+    assert.equal(get('flight-screen').hidden, false);
+    assert.equal(get('flight-status').textContent, 'Map preview');
+    assert.equal(socket, undefined);
+    get('back-calibration').click();
     assert.equal(queryAll('[data-mode="force"]').some((element) => element.dataset.action === 'hold'), false);
     get('connect-device').click();
     socket.onopen();
@@ -116,6 +128,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     get('continue-flight').click();
     assert.equal(get('flight-screen').hidden, false);
     assert.equal(get('calibration-screen').hidden, true);
+    assert.equal(get('start-flight').hidden, false);
     assert.equal(get('flight-status').textContent, 'Flying');
     const initialTransform = get('aircraft').attributes.transform;
     for (let i = 0; i < 30; i++) send('Y', 0.3, 1200);

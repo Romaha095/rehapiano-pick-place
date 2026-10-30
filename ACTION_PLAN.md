@@ -47,6 +47,7 @@ Agreed rules are not complete numeric device settings. Resolve the explicit gate
 - [x] Separate calibration and flight into sequential screens; Go to flight starts flight, with visible blockers and detected direction feedback.
 - [x] Expand the flight map to the viewport with a small border; embed compact force/buttons overlays and remove long flight/focus-loss instructions while retaining the focus-loss stop.
 - [x] Zoom out to two thirds of the previous scale via the expanded SVG viewBox (-320, -180, 1920, 1080); extend background, ground and flight bounds while retaining artwork and A/B coordinates.
+- [x] Add a visual-only map preview button and `?preview=true` entry without device connection/calibration; retain Back to calibration and hide flight Start/Stop in preview.
 - [x] Combine force peak/hold recording into one three-second squeeze, removing the separate Hold control on the main page. Preserve the legacy movement-test procedure.
 - [x] Implement isolated device flight check: 240 logical pixels/s maximum, capped diagonal speed, immediate neutral stop, aircraft/rope/hook bounds and separate SVG renderer.
 - [x] Increase flight sensitivity on user request: 2× command gain and 0.25× calibrated dead-zone width; retain legacy preview response, speed cap and immediate neutral stop. Log response settings at flight start.
