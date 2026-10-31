@@ -1,13 +1,18 @@
 import { CargoPhysics } from './cargo-physics.js';
+import { AttemptMetrics } from './attempt-metrics.js';
 
 export const CARGO_RULES = Object.freeze({
     forceMin: 20, forceMax: 80, pickupThreshold: 30, releaseThreshold: 10,
-    confirmationMs: 200, pickupRadius: 24, stabilizationMs: 2000,
+    confirmationMs: 200, pickupRadius: 24, stabilizationMs: 2000, timeoutMs: 45000,
+    deliveryNeutralRadians: 3 * Math.PI / 180,
+    preparationMs: 500, neutralGraceMs: 150,
 });
 
 /** A single cargo attempt; coordinates and monotonic time are independent of SVG rendering. */
 export class HelicopterAttempt {
-    constructor(flight, emit = () => {}) {
+    constructor(flight, emit = () => {}, { timeoutMs = CARGO_RULES.timeoutMs } = {}) {
+        if (timeoutMs !== null && (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) throw new Error('Invalid attempt timeout');
+        this.timeoutMs = timeoutMs;
         this.flight = flight;
         this.emit = emit;
         this.id = 0;
@@ -21,6 +26,9 @@ export class HelicopterAttempt {
         this.lastNow = 0;
         this.force = null;
         this.neutral = true;
+        this.metrics = new AttemptMetrics(CARGO_RULES.stabilizationMs, {
+            preparationMs: CARGO_RULES.preparationMs, graceMs: CARGO_RULES.neutralGraceMs,
+        });
         this.result = null;
     }
 
@@ -29,14 +37,16 @@ export class HelicopterAttempt {
     }
 
     event(category, type, data = {}, sensor = false) {
-        this.emit(category, type, { attempt_id: this.id, attempt_time_ms: this.lastNow - this.startedAt, ...data }, sensor);
+        this.emit(category, type, { ...this.context, attempt_id: this.id, attempt_time_ms: this.lastNow - this.startedAt, ...data }, sensor);
     }
 
     /** Start a fresh setup; previous results remain in records, including temporary restarts. */
-    start(now) {
+    start(now, context = {}) {
         if (this.active) this.interrupt('restart', now);
         if (this.physics.mode === 'falling') this.event('visual_stimulus', 'animation_end', { target: 'cargo', animation: 'fall', reason: 'restart' });
         this.id++;
+        this.context = context;
+        if (context.zone) this.zone = Object.freeze({ ...context.zone });
         this.phase = 'pickup';
         this.startedAt = now;
         this.lastNow = now;
@@ -48,13 +58,16 @@ export class HelicopterAttempt {
         this.force = null;
         this.forceBand = null;
         this.neutral = true;
+        this.metrics = new AttemptMetrics(CARGO_RULES.stabilizationMs, {
+            preparationMs: CARGO_RULES.preparationMs, graceMs: CARGO_RULES.neutralGraceMs,
+        });
         this.cargo.x = -47;
         this.cargo.y = 490;
         this.physics.reset();
         this.flight.x = 0;
         this.flight.y = 0;
         this.flight.bounds.maxY = 447;
-        this.event('game_state', 'round_start', { rules: CARGO_RULES, timeout: null });
+        this.event('game_state', 'round_start', { rules: CARGO_RULES, timeout: this.timeoutMs });
         this.event('visual_stimulus', 'target_shown', { target: 'cargo_and_delivery_zone', zone: this.zone });
     }
 
@@ -67,13 +80,24 @@ export class HelicopterAttempt {
         return this.windowStartedAt === null ? 0 : Math.min(1, (this.lastNow - this.windowStartedAt) / CARGO_RULES.stabilizationMs);
     }
 
-    /** Update confirmations and the one fixed window from valid selected-hand input only. */
-    update(now, force, neutral) {
+    get remainingMs() {
+        return this.timeoutMs === null ? null : Math.max(0, this.timeoutMs - (this.lastNow - this.startedAt));
+    }
+
+    /** Update from valid input; choose zoneNeutral after cargo physics resolves current containment. */
+    update(now, force, neutral, zoneNeutral = neutral) {
         if (!this.active) return;
-        if (!Number.isFinite(now) || now < this.lastNow || !Number.isFinite(force)) {
+        if (!Number.isFinite(now) || now < this.lastNow || !Number.isFinite(force) ||
+            typeof neutral !== 'boolean' || typeof zoneNeutral !== 'boolean' ||
+            ![this.flight.x, this.flight.y, this.cargo.x, this.cargo.y].every(Number.isFinite)) {
             this.interrupt('invalid_input', this.lastNow);
             return;
         }
+        if (this.timeoutMs !== null && now >= this.startedAt + this.timeoutMs) {
+            this.timeout(this.startedAt + this.timeoutMs);
+            return;
+        }
+        this.metrics.advance(now);
         this.lastNow = now;
         this.force = force;
         this.neutral = neutral;
@@ -84,6 +108,7 @@ export class HelicopterAttempt {
                 { target: 'force_band', state: band, force_percent: force }, true);
         }
         if (this.phase === 'pickup') {
+            this.metrics.observe(now, { carrying: false, inBand: band === 'in', inside: false, neutral });
             const distance = Math.hypot(this.flight.x - 47 - this.cargo.x, this.flight.y + 453 - (this.cargo.y - 24));
             if (distance > CARGO_RULES.pickupRadius || force <= CARGO_RULES.pickupThreshold) {
                 this.pickupSince = null;
@@ -98,12 +123,13 @@ export class HelicopterAttempt {
             this.event('game_state', 'phase_change', { phase: 'carrying' }, true);
         }
         this.physics.carry(now, this.flight.x - 47, this.flight.y + 337);
-        if (this.windowStartedAt === null && this.inside()) {
-            this.windowStartedAt = now;
-            this.phase = 'stabilizing';
-            this.event('game_state', 'phase_change', { phase: 'stabilizing', window_ms: CARGO_RULES.stabilizationMs }, true);
-            this.event('visual_stimulus', 'progress_updated', { target: 'stabilization', progress: 0 }, true);
+        if (![this.cargo.x, this.cargo.y].every(Number.isFinite)) {
+            this.interrupt('invalid_input', now);
+            return;
         }
+        this.neutral = this.inside() ? zoneNeutral : neutral;
+        this.metrics.observe(now, { carrying: true, inBand: band === 'in', inside: this.inside(), neutral: this.neutral });
+        this.syncWindow(true);
         if (this.windowStartedAt !== null && !this.windowComplete && now - this.windowStartedAt >= CARGO_RULES.stabilizationMs) {
             this.windowComplete = true;
             this.phase = 'release';
@@ -123,8 +149,15 @@ export class HelicopterAttempt {
 
     finish(status, reason, sensor = false) {
         if (!this.active) return;
-        this.result = { attempt_id: this.id, status, reason, elapsed_ms: this.lastNow - this.startedAt,
-            cargo: { ...this.cargo }, window_started_at_ms: this.windowStartedAt, window_complete: this.windowComplete };
+        const metrics = this.metrics.result(status);
+        if (['success', 'failure'].includes(status) && metrics === null) {
+            status = 'invalid';
+            reason = 'invalid_measurement';
+        }
+        this.result = { ...this.context, attempt_id: this.id, status, reason, elapsed_ms: this.lastNow - this.startedAt,
+            started_at_ms: this.startedAt, ended_at_ms: this.lastNow,
+            cargo: { ...this.cargo }, window_started_at_ms: this.windowStartedAt, window_complete: this.windowComplete,
+            metrics };
         this.records.push(this.result);
         this.phase = 'result';
         this.flight.stop();
@@ -137,6 +170,16 @@ export class HelicopterAttempt {
         this.event('game_state', 'round_end', this.result, sensor);
     }
 
+    /** Mirror the accumulator's exact preparation-completion timestamp into the game lifecycle. */
+    syncWindow(sensor = false) {
+        if (this.windowStartedAt !== null || this.metrics.windowStart === null) return;
+        this.windowStartedAt = this.metrics.windowStart;
+        this.phase = 'stabilizing';
+        this.event('game_state', 'phase_change', { phase: 'stabilizing', window_ms: CARGO_RULES.stabilizationMs,
+            window_started_at_ms: this.windowStartedAt }, sensor);
+        this.event('visual_stimulus', 'progress_updated', { target: 'stabilization', progress: 0 }, sensor);
+    }
+
     advanceVisual(now) {
         if (this.physics.fall(now)) {
             this.event('visual_stimulus', 'animation_end', { target: 'cargo', animation: 'fall',
@@ -144,10 +187,26 @@ export class HelicopterAttempt {
         }
     }
 
+    /** Finish at the deadline using held valid observations, without counting scheduler overshoot. */
+    timeout(now) {
+        if (!this.active) return;
+        if (!Number.isFinite(now) || now < this.lastNow) {
+            this.interrupt('invalid_input');
+            return;
+        }
+        this.metrics.advance(now);
+        this.lastNow = now;
+        this.syncWindow();
+        if (this.windowStartedAt !== null && now >= this.windowStartedAt + CARGO_RULES.stabilizationMs) {
+            this.windowComplete = true;
+        }
+        this.finish('failure', 'timeout');
+    }
+
     /** Stops never turn missing input, focus loss or a manual restart into delivery failures. */
     interrupt(reason, now = this.lastNow) {
         if (!this.active) return;
         this.lastNow = Math.max(this.lastNow, now);
-        this.finish(['signal_lost', 'invalid_input'].includes(reason) ? 'invalid' : 'interrupted', reason);
+        this.finish(['signal_lost', 'invalid_input', 'configuration_changed'].includes(reason) ? 'invalid' : 'interrupted', reason);
     }
 }

@@ -89,10 +89,10 @@ test('leaving and re-entering never restarts the window; imperfect stability can
     enterZone(flight, attempt);
     flight.x = 0;
     attempt.update(1500, 50, false);
-    attempt.update(3000, 50, false);
+    attempt.update(3500, 50, false);
     assert.equal(attempt.windowComplete, true);
     enterZone(flight, attempt, 4000);
-    assert.equal(attempt.windowStartedAt, 1000);
+    assert.equal(attempt.windowStartedAt, 1500);
     attempt.update(4100, 0, false);
     attempt.update(4300, 0, false);
     assert.equal(attempt.result.status, 'success');
@@ -115,22 +115,24 @@ test('confirmed release position determines the result, including inclusive zone
     other.attempt.physics.attach(1000, other.flight.x - 47, other.flight.y + 337);
     other.attempt.update(1000, 50, true);
     assert.equal(other.attempt.inside(), true);
-    other.attempt.update(2800, 0, true);
-    other.attempt.update(3000, 0, true);
+    other.attempt.update(3300, 0, true);
+    other.attempt.update(3500, 0, true);
     assert.equal(other.attempt.result.status, 'success');
 });
 
-test('no timeout; restart resets geometry/window but retains prior result records', () => {
+test('45-second timeout; restart resets geometry/window but retains prior result records', () => {
     const { flight, attempt } = setup();
     pickup(attempt);
-    attempt.update(120000, 50, true);
+    attempt.update(44999, 50, true);
     assert.equal(attempt.active, true);
-    attempt.interrupt('restart', 120100);
+    attempt.update(45000, 50, true);
+    assert.equal(attempt.result.reason, 'timeout');
+    assert.equal(attempt.result.metrics.S, 0);
     attempt.start(120100);
     assert.deepEqual(attempt.cargo, { x: -47, y: 490 });
     assert.equal(attempt.windowStartedAt, null);
     assert.equal(flight.bounds.maxY, 447);
-    assert.equal(attempt.records[0].status, 'interrupted');
+    assert.equal(attempt.records[0].status, 'failure');
     assert.equal(attempt.id, 2);
 });
 
@@ -160,14 +162,14 @@ test('delivery is final immediately at release; later landing never changes its 
     const { flight, attempt, events } = setup();
     pickup(attempt);
     enterZone(flight, attempt);
-    attempt.update(3000, 50, true);
-    attempt.update(3100, 0, true);
-    attempt.update(3300, 0, true);
+    attempt.update(3500, 50, true);
+    attempt.update(3600, 0, true);
+    attempt.update(3800, 0, true);
     assert.equal(attempt.result.status, 'success');
     assert.equal(attempt.physics.mode, 'falling');
     assert.equal(flight.running, false);
     const releasePosition = { ...attempt.result.cargo };
-    for (let now = 3320; now < 7000; now += 20) attempt.advanceVisual(now);
+    for (let now = 3820; now < 7000; now += 20) attempt.advanceVisual(now);
     assert.equal(attempt.physics.mode, 'landed');
     assert.ok(attempt.cargo.y > releasePosition.y);
     assert.deepEqual(attempt.result.cargo, releasePosition);

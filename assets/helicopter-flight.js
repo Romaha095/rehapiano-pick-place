@@ -33,10 +33,19 @@ export class HelicopterFlight {
             this.stop();
             return;
         }
+        this.setCommand(x, y);
+        this.lastSample = now;
+    }
+
+    /** Change velocity after a zone transition without refreshing sensor freshness. */
+    setCommand(x, y) {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) {
+            this.stop();
+            return;
+        }
         const scale = this.maxSpeed / Math.max(1, Math.hypot(x, y));
         this.vx = x * scale;
         this.vy = y * scale;
-        this.lastSample = now;
     }
 
     /** Advance using monotonic elapsed time. Never integrate across an expired input gap. */

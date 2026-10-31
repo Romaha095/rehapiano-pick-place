@@ -3,6 +3,8 @@ import { HelicopterFlight } from './helicopter-flight.js';
 import { HelicopterInput } from './helicopter-input.js';
 import { HelicopterRenderer } from './helicopter-renderer.js';
 import { CARGO_RULES } from './helicopter-attempt.js';
+import { updateDeliveryCoach, renderDeliveryMotion } from './delivery-coach.js';
+import { SERIES_LENGTH } from './helicopter-session.js';
 
 /** Localize the device flight check; connection and flight both require explicit actions. */
 async function initializeFlight() {
@@ -31,12 +33,14 @@ async function initializeFlight() {
     const listen = (target, type, callback) => target.addEventListener(type, callback, { signal: listeners.signal });
     let lastRefresh = -Infinity;
     let lastCue = '';
+    let lastCoachStage = null;
     let lastForce = null;
     let lastTilt = null;
     let lastPosition = null;
     let preview = false;
     let profileLoading = false;
     let downloadUrl = null;
+    let resultsDownloadUrl = null;
     const previewState = { x: 0, y: 0 };
     const previewReading = { kind: 'missing', value: null };
 
@@ -50,6 +54,9 @@ async function initializeFlight() {
         document.getElementById('start-flight').hidden = preview;
         document.getElementById('stop-flight').hidden = preview;
         document.getElementById('restart-attempt').hidden = preview;
+        for (const id of ['next-series', 'end-session', 'new-session', 'save-results']) {
+            document.getElementById(id).hidden = preview;
+        }
         document.querySelectorAll('[data-center]').forEach((element) => { element.hidden = preview; });
         input.log('visual_stimulus', 'screen_transition', { screen: next });
         document.getElementById(mapVisible ? 'flight-screen' : 'calibration-screen').focus({ preventScroll: true });
@@ -60,7 +67,7 @@ async function initializeFlight() {
     function refresh(now) {
         const busy = input.busy;
         const locked = busy || flight.running || profileLoading;
-        document.getElementById('load-profile').disabled = locked;
+        document.getElementById('load-profile').disabled = locked || input.session.configurationLocked;
         document.getElementById('save-profile').disabled = locked ||
             !input.movement.profiles[input.hand].mapping || !input.force.profiles[input.hand].mapping;
         document.querySelectorAll('[data-center]').forEach((element) => {
@@ -69,7 +76,7 @@ async function initializeFlight() {
         document.getElementById('preview-map').disabled = locked;
         document.getElementById('connect-device').disabled = input.connecting || input.streamer.connected;
         document.querySelectorAll('[data-hand]').forEach((element) => {
-            element.disabled = locked;
+            element.disabled = locked || input.session.active;
             element.setAttribute('aria-pressed', String(element.dataset.hand === input.hand));
         });
         document.getElementById('device-status').textContent = t(input.connecting ? 'game.connecting' :
@@ -83,7 +90,7 @@ async function initializeFlight() {
             const required = mode === 'force' ? ['rest', 'squeeze', 'hold'] : ['rest', 'up', 'down', 'left', 'right'];
             document.querySelectorAll(`[data-mode="${mode}"]`).forEach((element) => {
                 const action = element.dataset.action;
-                element.disabled = locked || (action !== 'reset' && !available) ||
+                element.disabled = locked || input.session.configurationLocked || (action !== 'reset' && !available) ||
                     (action === 'apply' && !required.every((step) => stages[step])) ||
                     (!['rest', 'reset', 'apply'].includes(action) && !stages.rest);
                 element.classList.toggle('completed', Boolean(stages[action]));
@@ -113,28 +120,99 @@ async function initializeFlight() {
         document.getElementById('calibration-status').textContent = t(input.movement.capture?.step === 'neutral' ? 'profile.centering' :
             ready ? (input.movement.profiles[input.hand].mapping.neutral ? 'flight.continue_ready' : 'profile.start_ready') : `flight.blocker.${blocker}`);
         const attempt = input.attempt;
-        document.getElementById('start-flight').disabled = !ready || profileLoading || flight.running || document.hidden || attempt.phase === 'result';
-        document.getElementById('restart-attempt').disabled = !ready || profileLoading || document.hidden;
+        const session = input.session;
+        const currentSeries = session.series;
+        document.getElementById('session-calibration-status').hidden = !session.configurationLocked;
+        document.getElementById('calibration-end-session').hidden = !session.active;
+        document.getElementById('continue-flight').textContent = t(session.current?.status === 'ended' ? 'series.new_session' :
+            currentSeries?.status === 'complete' ? 'series.next_series' : session.current ? 'series.continue' : 'series.start_session');
+        document.getElementById('continue-flight').disabled ||= session.active && !session.canStartAttempt && currentSeries?.status !== 'complete';
+        const progressText = document.getElementById('session-progress');
+        progressText.hidden = preview || !session.current;
+        const progressLabel = t('series.progress', { series: currentSeries?.series_id || 1, count: session.validCount, total: SERIES_LENGTH });
+        if (progressText.textContent !== progressLabel) progressText.textContent = progressLabel;
+        const summary = document.getElementById('series-results');
+        summary.hidden = preview || !currentSeries || currentSeries.status === 'running';
+        summary.textContent = currentSeries?.metrics ? t('series.results', {
+            series: currentSeries.series_id, g: currentSeries.metrics.G.toFixed(1), w: currentSeries.metrics.W.toFixed(1),
+            s: currentSeries.metrics.S.toFixed(1), fit: currentSeries.metrics.FIT.toFixed(1),
+            successes: currentSeries.metrics.successful_deliveries, total: SERIES_LENGTH,
+        }) : '';
+        const neutralState = flight.running && !preview ? input.getNeutralState() : null;
+        const coachStage = updateDeliveryCoach(document, attempt, neutralState, t);
+        const coachVisible = Boolean(coachStage);
+        if (coachStage !== lastCoachStage) {
+            if (input.events.active && coachStage) input.log('visual_stimulus', 'cue_instruction', {
+                instruction: `cargo.coach.${coachStage}`, target: 'delivery_coach',
+            });
+            lastCoachStage = coachStage;
+        }
+        const timeText = document.getElementById('attempt-time');
+        timeText.hidden = preview || attempt.phase === 'idle' || attempt.remainingMs === null;
+        timeText.textContent = t('cargo.time_remaining', { seconds: Math.ceil(attempt.remainingMs / 1000) });
+        const metricText = document.getElementById('attempt-metrics');
+        const currentResult = attempt.result?.session_id === session.current?.session_id &&
+            attempt.result?.series_id === currentSeries?.series_id ? attempt.result : null;
+        metricText.hidden = !currentResult;
+        const scores = currentResult?.metrics;
+        metricText.textContent = scores ? t('cargo.metrics', {
+            g: scores.G.toFixed(1), w: scores.W.toFixed(1), s: scores.S.toFixed(0), fit: scores.FIT.toFixed(1),
+        }) : t('cargo.metrics_unavailable');
+        const wBreakdown = document.getElementById('w-breakdown');
+        wBreakdown.hidden = preview || !scores || attempt.windowStartedAt === null;
+        const measured = scores || attempt.metrics;
+        const goodMs = scores ? measured.inside_neutral_ms : measured.insideNeutralMs;
+        const tiltMs = scores ? measured.inside_not_neutral_ms : measured.insideNotNeutralMs;
+        const outsideMs = scores ? measured.outside_zone_ms : measured.outsideZoneMs;
+        wBreakdown.textContent = t('cargo.w_breakdown', {
+            good: (goodMs / 1000).toFixed(2), tilt: (tiltMs / 1000).toFixed(2),
+            outside: (outsideMs / 1000).toFixed(2),
+            unused: (Math.max(0, CARGO_RULES.stabilizationMs - goodMs - tiltMs - outsideMs) / 1000).toFixed(2),
+        });
+        const canAct = ready && !profileLoading && !document.hidden && !input.busy;
+        const showStart = !session.current || (session.canStartAttempt && !attempt.active && !currentResult);
+        document.getElementById('start-flight').hidden = preview || !showStart;
+        document.getElementById('start-flight').textContent = t(session.current ? 'series.continue' : 'series.start_session');
+        document.getElementById('start-flight').disabled = !canAct || flight.running || !showStart;
+        document.getElementById('restart-attempt').hidden = preview || !session.canStartAttempt || attempt.active || !currentResult || Boolean(input.pendingStart);
+        document.getElementById('restart-attempt').textContent = t(currentResult && ['success', 'failure'].includes(currentResult.status) ? 'series.next_attempt' : 'series.retry');
+        document.getElementById('restart-attempt').disabled = !canAct;
+        document.getElementById('next-series').hidden = preview || !session.active || currentSeries?.status !== 'complete';
+        document.getElementById('next-series').disabled = !canAct;
+        document.getElementById('end-session').hidden = preview || !session.active;
+        document.getElementById('new-session').hidden = preview || session.current?.status !== 'ended';
+        document.getElementById('new-session').disabled = !canAct;
+        document.getElementById('save-results').hidden = preview || session.sessions.length === 0 ||
+            (session.active && currentSeries?.status === 'running');
         document.getElementById('stop-flight').disabled = !flight.running && input.movement.capture?.step !== 'neutral';
         let cueKey = 'flight.state.stopped';
         if (preview) cueKey = 'flight.preview';
+        else if (input.reason === 'session_ended') cueKey = 'series.session_ended';
+        else if (session.current?.status === 'ended') cueKey = 'series.session_ended';
         else if (input.movement.capture?.step === 'neutral') cueKey = 'profile.centering';
         else if (input.movement.error && !input.movement.profiles[input.hand].mapping?.neutral) cueKey = `movement.error.${input.movement.error}`;
-        else if (attempt.result?.status === 'success' || attempt.result?.status === 'failure') cueKey = `cargo.result.${attempt.result.reason}`;
+        else if (input.reason === 'neutral_ready' && !attempt.active) cueKey = 'series.neutral_ready';
+        else if (currentSeries?.status === 'complete') cueKey = 'series.complete';
+        else if (currentResult?.status === 'success' || currentResult?.status === 'failure') cueKey = `cargo.result.${currentResult.reason}`;
         else if (blocker) cueKey = `flight.blocker.${blocker}`;
-        else if (attempt.result?.status === 'invalid') cueKey = 'cargo.result.invalid';
+        else if (currentResult?.status === 'invalid') cueKey = 'cargo.result.invalid';
+        else if (currentResult?.status === 'interrupted') cueKey = 'series.interrupted';
         else if (attempt.active) {
-            cueKey = attempt.phase === 'pickup' ? 'cargo.pickup' : attempt.windowStartedAt === null ? 'cargo.carry' :
+            cueKey = attempt.phase === 'pickup' ? 'cargo.pickup' : attempt.windowStartedAt === null
+                ? (attempt.inside() ? 'cargo.await_neutral' : 'cargo.carry') :
                 !attempt.inside() ? 'cargo.return_zone' : attempt.windowComplete ? 'cargo.release' :
                 attempt.neutral ? 'cargo.stabilize' : 'cargo.neutral';
         }
         const cue = t(cueKey);
         document.getElementById('flight-status').textContent = cue;
+        document.getElementById('flight-feedback').hidden = coachVisible;
+        document.getElementById('flight-status').hidden = coachVisible;
+        document.getElementById('flight-direction').hidden = coachVisible;
         if (input.events.active && cue !== lastCue) {
             input.log('visual_stimulus', 'cue_instruction', { instruction: cueKey });
             lastCue = cue;
         }
-        const command = input.movement.command;
+        const command = { x: flight.vx / flight.maxSpeed, y: flight.vy / flight.maxSpeed };
         const directions = [];
         if (command.x !== 0) directions.push(t(command.x > 0 ? 'movement.step.right' : 'movement.step.left'));
         if (command.y !== 0) directions.push(t(command.y > 0 ? 'movement.step.down' : 'movement.step.up'));
@@ -146,7 +224,7 @@ async function initializeFlight() {
             lastForce = reading.value;
         } else if (reading.kind !== 'calibrated') lastForce = null;
         if (flight.running) {
-            const command = input.movement.command;
+            const command = { x: flight.vx / flight.maxSpeed, y: flight.vy / flight.maxSpeed };
             const neutral = command.x === 0 && command.y === 0;
             if (!lastTilt || neutral !== lastTilt.neutral || Math.hypot(command.x - lastTilt.x, command.y - lastTilt.y) >= 0.05) {
                 input.log('user_input', neutral ? 'hand_stable' : 'hand_tilt', { x: command.x, y: command.y, neutral }, true);
@@ -214,7 +292,9 @@ async function initializeFlight() {
         refresh(performance.now());
     }));
     listen(document.getElementById('continue-flight'), 'click', () => {
-        if (input.start(performance.now())) showScreen('flight');
+        const started = input.session.current?.status === 'ended' ? input.newSession(performance.now()) :
+            input.session.series?.status === 'complete' ? input.nextSeries(performance.now()) : input.start(performance.now());
+        if (started) showScreen('flight');
         refresh(performance.now());
     });
     listen(document.getElementById('back-calibration'), 'click', () => {
@@ -231,6 +311,27 @@ async function initializeFlight() {
         if (preview) return;
         input.restart(performance.now());
         refresh(performance.now());
+    });
+    listen(document.getElementById('next-series'), 'click', () => {
+        if (!preview) input.nextSeries(performance.now());
+        refresh(performance.now());
+    });
+    listen(document.getElementById('new-session'), 'click', () => {
+        if (!preview) input.newSession(performance.now());
+        refresh(performance.now());
+    });
+    document.querySelectorAll('[data-end-session]').forEach((element) => listen(element, 'click', () => {
+        if (input.endSession(performance.now())) showScreen('flight');
+        refresh(performance.now());
+    }));
+    listen(document.getElementById('save-results'), 'click', () => {
+        if (resultsDownloadUrl) URL.revokeObjectURL(resultsDownloadUrl);
+        resultsDownloadUrl = URL.createObjectURL(new Blob([input.session.exportJson()], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = resultsDownloadUrl;
+        link.download = 'helicopter-sessions.json';
+        link.click();
+        input.log('user_input', 'button_click', { button: 'save_results' });
     });
     listen(document.getElementById('stop-flight'), 'click', () => {
         input.log('user_input', 'button_click', { button: 'stop_flight' });
@@ -251,6 +352,7 @@ async function initializeFlight() {
     }, 20);
     let animationFrame;
     function render() {
+        renderDeliveryMotion(document, input.attempt, flight.running && !preview ? input.getNeutralState() : null);
         const reading = input.force.reading(input.hand, performance.now());
         renderer.render(preview ? previewState : flight, preview ? previewReading : reading,
             t(preview ? 'flight.preview' : ['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`),
@@ -265,6 +367,8 @@ async function initializeFlight() {
     refresh(performance.now());
     listen(window, 'pagehide', () => {
         if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+        if (resultsDownloadUrl) URL.revokeObjectURL(resultsDownloadUrl);
+        input.endSession(performance.now(), 'page_closed');
         clearInterval(timer);
         cancelAnimationFrame(animationFrame);
         input.dispose();

@@ -49,6 +49,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     Object.assign(doc, {
         documentElement: {}, hidden: false, hasFocus: () => false,
         getElementById: get, querySelectorAll: queryAll,
+        createElement: (tag) => new Element(tag),
         querySelector: (selector) => elements.find((element) => selector.startsWith('.')
             ? element.attributes.class?.split(' ').includes(selector.slice(1)) : element.tag === selector),
         body: new Element('body'),
@@ -106,13 +107,13 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     socket.onopen();
     await new Promise(setImmediate);
 
-    function send(axis = 'X', angle = 0, adc = 1000) {
+    function send(axis = 'X', angle = 0, adc = 1000, runScheduler = true) {
         now += 10;
         const imu = { quatW: Math.cos(angle / 2), quatX: 0, quatY: 0, quatZ: 0 };
         imu[`quat${axis}`] = Math.sin(angle / 2);
         socket.onmessage({ data: JSON.stringify({ kind: 'sample', hand: 'left', port: 'left',
             frame_id: now, sys_mono: now / 1000, adc: [0, adc, adc, adc, adc, adc], imu }) });
-        for (const tick of intervals) tick();
+        if (runScheduler) for (const tick of intervals) tick();
         render();
     }
     const button = (mode, action) => queryAll(`[data-mode="${mode}"]`).find((element) => element.dataset.action === action);
@@ -150,25 +151,60 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.match(get('flight-status').textContent, /Setting neutral/);
     assert.equal(get('stop-flight').disabled, false);
     for (let i = 0; i < 150; i++) send();
+    assert.equal(get('attempt-time').hidden, false);
+    assert.match(get('attempt-time').textContent, /Time remaining: 4[0-5] s/);
     assert.match(get('flight-status').textContent, /squeeze above 30%/);
     for (let i = 0; i < 60; i++) send('X', 0, 1100);
     assert.match(get('flight-status').textContent, /Cargo attached/);
+    assert.equal(get('neutral-indicator').hidden, false);
+    assert.equal(get('neutral-indicator').attributes['data-neutral'], 'true');
+    assert.equal(get('neutral-dot').style.left, '50%');
     const initialTransform = get('aircraft').attributes.transform;
     for (let i = 0; i < 30; i++) send('Y', 0.3, 1200);
     assert.notEqual(get('aircraft').attributes.transform, initialTransform);
     const movingTilt = Number(get('aircraft-body').attributes.transform.match(/^rotate\(([^ ]+)/)[1]);
     assert.ok(movingTilt > 0 && movingTilt <= 8);
     assert.match(get('flight-direction').textContent, /Right/);
+    assert.equal(get('neutral-indicator').attributes['data-neutral'], 'false');
+    assert.match(get('neutral-status').textContent, /Beyond the chart/);
     // Complete a real UI/input delivery, including the fixed window and filtered release.
     let frames = 0;
     const flightX = () => Number(get('aircraft').attributes.transform.match(/^translate\(([^ ]+)/)[1]);
     while (flightX() < 1402 && frames++ < 700) send('Y', 0.3, 1100);
     assert.ok(frames < 700);
-    for (let i = 0; i < 250; i++) send('X', 0, 1100);
+    for (let i = 0; i < 10; i++) send('Y', 0.3, 1100);
+    assert.match(get('flight-status').textContent, /Centre your hand and hold briefly/);
+    assert.equal(get('stabilization-window').hidden, true);
+    assert.equal(get('delivery-coach').hidden, false);
+    assert.equal(get('flight-feedback').hidden, true);
+    assert.equal(get('delivery-coach').attributes['data-stage'], 'centre');
+    assert.equal(get('neutral-arrow').hidden, false);
+    for (let i = 0; i < 250 && get('delivery-coach').attributes['data-stage'] !== 'prepare'; i++) send('X', 0, 1100);
+    assert.equal(get('delivery-coach').attributes['data-stage'], 'prepare');
+    assert.match(get('coach-title').textContent, /Good, keep holding/);
+    assert.ok(Number(get('coach-ring').attributes['aria-valuenow']) > 0);
+    const markerBefore = get('neutral-dot').style.left;
+    const titleBefore = get('coach-title').textContent;
+    send('Y', 0.01, 1100, false);
+    assert.notEqual(get('neutral-dot').style.left, markerBefore, 'Animation must read new pose before the 100 ms text refresh');
+    assert.equal(get('coach-title').textContent, titleBefore);
+    send('X', 0, 1100, false);
+    assert.equal(get('neutral-dot').style.left, markerBefore);
+    for (let i = 0; i < 250 && get('delivery-coach').attributes['data-stage'] !== 'measure'; i++) send('X', 0, 1100);
+    assert.equal(get('delivery-coach').attributes['data-stage'], 'measure');
+    for (let i = 0; i < 300 && get('delivery-coach').attributes['data-stage'] !== 'release'; i++) send('X', 0, 1100);
+    assert.equal(get('delivery-coach').attributes['data-stage'], 'release');
     assert.match(get('flight-status').textContent, /Release below 10%/);
+    assert.match(get('neutral-limits').textContent, /In B.*±3.00°/);
     assert.equal(get('stabilization-progress').attributes['aria-valuenow'], '100');
+    assert.equal(get('w-breakdown').hidden, true);
+    assert.match(get('w-breakdown').textContent, /Later holding does not change W/);
     for (let i = 0; i < 70; i++) send('X', 0, 1000);
     assert.equal(get('flight-status').textContent, 'Delivered successfully.');
+    assert.equal(get('delivery-coach').hidden, true);
+    assert.equal(get('flight-feedback').hidden, false);
+    assert.equal(get('w-breakdown').hidden, false);
+    assert.match(get('attempt-metrics').textContent, /G: [\d.]+% · W: [\d.]+% · S: 100% · FIT: [\d.]+ \/ 100/);
     assert.equal(get('start-flight').disabled, true);
     get('restart-attempt').click();
     render();
@@ -182,10 +218,77 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('aircraft').attributes.transform, stoppedTransform);
     const stoppedTilt = Number(get('aircraft-body').attributes.transform.match(/^rotate\(([^ ]+)/)[1]);
     assert.ok(Math.abs(stoppedTilt) < Math.abs(movingTilt));
-    assert.equal(get('flight-status').textContent, 'Stopped');
+    assert.match(get('flight-status').textContent, /Attempt interrupted/);
+    assert.equal(get('neutral-indicator').hidden, true);
+    assert.equal(get('attempt-metrics').textContent, 'G / W / S / FIT: unavailable');
+    assert.equal(get('w-breakdown').hidden, true);
+    get('restart-attempt').click();
+    for (let i = 0; i < 4510; i++) send('X', 0, 1000);
+    assert.equal(get('flight-status').textContent, 'Delivery failed: time limit reached.');
+    assert.equal(get('attempt-time').textContent, 'Time remaining: 0 s');
+    assert.equal(get('attempt-metrics').textContent, 'G: 0.0% · W: 0.0% · S: 0% · FIT: 0.0 / 100');
+    assert.match(get('session-progress').textContent, /Series 1 · valid attempts: 2 \/ 3/);
+    // First series: one real delivery, two real timeouts, and one excluded focus interruption.
+    for (let i = 0; i < 1; i++) {
+        get('restart-attempt').click();
+        for (let frame = 0; frame < 4510; frame++) send('X', 0, 1000);
+    }
+    assert.match(get('flight-status').textContent, /Series complete/);
+    assert.match(get('session-progress').textContent, /3 \/ 3/);
+    assert.match(get('series-results').textContent, /S 33.3%.*Delivered: 1 \/ 3/);
+    assert.equal(get('restart-attempt').hidden, true);
+    assert.equal(get('next-series').hidden, false);
+    get('save-results').click();
+    const completeHistory = JSON.parse(await savedProfile.text());
+    assert.equal(completeHistory.sessions[0].series[0].valid_attempts.length, 3);
+    assert.equal(completeHistory.sessions[0].series[0].interrupted_attempts.length, 1);
+    assert.equal(completeHistory.sessions[0].series[0].metrics.S, 100 / 3);
+    const zones = completeHistory.sessions[0].series[0].valid_attempts.map((a) => a.zone.x);
+    assert.deepEqual(zones, [1295, 1255, 1335]);
+    get('next-series').click();
+    for (let i = 0; i < 10; i++) send('X', 0, 1000);
+    assert.match(get('session-progress').textContent, /Series 2 · valid attempts: 0 \/ 3/);
+    assert.equal(get('delivery-zone').attributes.x, '1295');
+    get('end-session').click();
+    assert.match(get('flight-status').textContent, /Session ended/);
+    assert.match(get('series-results').textContent, /Delivered: 1 \/ 3/);
+    get('save-results').click();
+    const endedHistory = JSON.parse(await savedProfile.text());
+    assert.equal(endedHistory.sessions[0].series[0].status, 'complete');
+    assert.equal(endedHistory.sessions[0].series.length, 1);
+    assert.equal(endedHistory.sessions[0].attempts.length, 4);
+    get('new-session').click();
+    for (let i = 0; i < 10; i++) send('X', 0, 1000);
+    assert.match(get('session-progress').textContent, /Series 1 · valid attempts: 0 \/ 3/);
     get('back-calibration').click();
     assert.equal(get('flight-screen').hidden, true);
     assert.equal(get('calibration-screen').hidden, false);
     win.dispatch('pagehide');
     assert.equal(intervals.size, 0);
+});
+
+test('SK/EN metric and timeout copy retains matching interpolation parameters', () => {
+    const read = (lang) => JSON.parse(readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), 'utf8'));
+    const en = read('en');
+    const sk = read('sk');
+    for (const key of ['cargo.metrics', 'cargo.metrics_unavailable', 'cargo.time_remaining', 'cargo.result.timeout', 'cargo.window', 'cargo.w_breakdown',
+        'cargo.neutral_title', 'cargo.neutral_help', 'cargo.neutral_inside', 'cargo.neutral_outside', 'cargo.neutral_offscale',
+        'cargo.neutral_zone_limits', 'cargo.neutral_flight_limits', 'cargo.await_neutral',
+        ...Object.keys(en).filter((key) => key.startsWith('cargo.coach.') || key.startsWith('series.')),
+        'flight.blocker.series_configuration']) {
+        assert.ok(en[key] && sk[key]);
+        assert.deepEqual(en[key].match(/\{\w+\}/g), sk[key].match(/\{\w+\}/g));
+    }
+});
+
+test('original force/timer and action groups remain in the full map layout without a sidebar', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    assert.doesNotMatch(html, /id="flight-sidebar"|class="flight-guidance"/);
+    const scene = html.slice(html.indexOf('<section class="scene-card">'));
+    const force = scene.slice(scene.indexOf('<section class="force-panel"'), scene.indexOf('<div class="flight-controls">'));
+    assert.match(force, /id="attempt-time"/);
+    assert.match(force, /id="force-value"/);
+    for (const id of ['start-flight', 'stop-flight', 'restart-attempt', 'back-calibration']) {
+        assert.match(scene, new RegExp(`<button id="${id}" type="button"`));
+    }
 });

@@ -75,10 +75,14 @@
                 <button id="continue-flight" type="button" disabled data-i18n="flight.continue"></button>
             </div>
             <p id="calibration-status" role="status" aria-live="polite"></p>
+            <p id="session-calibration-status" hidden data-i18n="series.calibration_locked"></p>
+            <button id="calibration-end-session" type="button" hidden data-end-session data-i18n="series.end_session"></button>
         </section>
         <section id="flight-screen" hidden tabindex="-1" data-i18n-label="helicopter.title">
             <section class="scene-card">
                 <section class="force-panel" aria-labelledby="force-heading" aria-describedby="force-status">
+                    <p id="attempt-time" hidden role="timer"></p>
+                    <p id="session-progress" hidden role="status" aria-live="polite"></p>
                     <div class="force-heading-row">
                         <h2 id="force-heading" class="eyebrow" data-i18n="helicopter.force_title"></h2>
                         <span id="force-value">—</span>
@@ -97,18 +101,43 @@
                         <button id="start-flight" type="button" data-i18n="start"></button>
                         <button id="stop-flight" type="button" data-i18n="stop"></button>
                         <button id="restart-attempt" type="button" data-i18n="cargo.restart"></button>
+                        <button id="next-series" type="button" hidden data-i18n="series.next_series"></button>
+                        <button id="end-session" type="button" hidden data-end-session data-i18n="series.end_session"></button>
+                        <button id="new-session" type="button" hidden data-i18n="series.new_session"></button>
+                        <button id="save-results" type="button" hidden data-i18n="series.save_results"></button>
                         <button type="button" data-center data-i18n="profile.center"></button>
                         <button id="back-calibration" type="button" data-i18n="flight.back_calibration"></button>
                     </div>
                 </div>
-                <div class="flight-feedback">
+                <div id="flight-feedback" class="flight-feedback">
                     <p id="flight-status" role="status" aria-live="polite"></p>
                     <p id="flight-direction"></p>
+                    <p id="attempt-metrics" hidden></p>
+                    <p id="w-breakdown" hidden></p>
+                    <p id="series-results" hidden></p>
                     <div id="stabilization-window" hidden>
                         <span data-i18n="cargo.window"></span>
                         <div id="stabilization-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-i18n-label="cargo.window"><span id="stabilization-fill"></span></div>
                     </div>
                 </div>
+                <section id="delivery-coach" hidden aria-labelledby="coach-title">
+                    <p id="coach-step" class="sr-only"></p>
+                    <h2 id="coach-title" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></h2>
+                    <div id="neutral-indicator" hidden>
+                        <div id="coach-ring" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                            <div class="neutral-chart" aria-hidden="true">
+                                <span class="neutral-target"></span>
+                                <span class="neutral-cross neutral-cross-x"></span>
+                                <span class="neutral-cross neutral-cross-y"></span>
+                                <span id="neutral-dot"></span>
+                                <span id="neutral-arrow"></span>
+                            </div>
+                        </div>
+                        <p id="neutral-status" class="sr-only"></p>
+                        <p id="neutral-limits" hidden></p>
+                    </div>
+                    <p id="coach-hint" class="sr-only"></p>
+                </section>
                 <svg id="rescue-scene" class="rescue-scene" viewBox="-560 -180 2400 1080" role="img" data-i18n-label="helicopter.scene">
                     <g aria-hidden="true">
                         <rect x="-560" y="-180" width="2400" height="1080" fill="#fbfcfa"/>
@@ -122,13 +151,13 @@
                         <image href="assets/images/helicopter/building-low.svg" x="-170" y="508" width="250" height="154" preserveAspectRatio="none"/>
                         <image href="assets/images/helicopter/building-tall.svg" x="515" y="340" width="250" height="322"/>
                         <image href="assets/images/helicopter/building-low.svg" x="1230" y="508" width="250" height="154" preserveAspectRatio="none"/>
-                        <image href="assets/images/helicopter/platform.svg" x="1299" y="474" width="112" height="37"/>
+                        <image id="delivery-platform" href="assets/images/helicopter/platform.svg" x="1299" y="474" width="112" height="37"/>
                         <rect class="pickup-zone" x="-109" y="425" width="124" height="98"/>
                         <rect id="delivery-zone" class="delivery-zone" x="1295" y="408" width="120" height="120"/>
                         <text class="zone-letter pickup-letter" x="-103" y="410">A</text>
-                        <text class="zone-letter delivery-letter" x="1301" y="393">B</text>
+                        <text id="delivery-letter" class="zone-letter delivery-letter" x="1301" y="393">B</text>
                         <text class="zone-caption" x="-45" y="696" data-i18n="helicopter.pickup_zone"></text>
-                        <text class="zone-caption" x="1355" y="696" data-i18n="helicopter.delivery_zone"></text>
+                        <text id="delivery-caption" class="zone-caption" x="1355" y="696" data-i18n="helicopter.delivery_zone"></text>
                         <image id="cargo" href="assets/images/helicopter/cargo.svg" x="-71" y="466" width="48" height="48"/>
                         <g id="aircraft">
                             <path id="cargo-rope" d="M-47 337V435" stroke="#53636a" stroke-width="2.3"/>

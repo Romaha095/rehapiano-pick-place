@@ -1,8 +1,6 @@
-const ropeLength = 116;
-const gravity = 1000;
-const damping = 2;
-const maximumAngle = Math.PI / 9;
-const stepSeconds = 1 / 120;
+export const CARGO_PHYSICS_RULES = Object.freeze({ ropeLength: 116, gravity: 1000, damping: 2,
+    maximumAngle: Math.PI / 9, stepSeconds: 1 / 120 });
+const { ropeLength, gravity, damping, maximumAngle, stepSeconds } = CARGO_PHYSICS_RULES;
 const surfaces = [
     { left: -170, right: 80, y: 508 },
     { left: 515, right: 765, y: 340 },

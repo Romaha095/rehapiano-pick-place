@@ -114,7 +114,7 @@ h2 { margin: 0 0 5px; font-size: 14px; font-weight: 650; }
     .level-badge { display: none; }
 }
 
-/* The flight view fills the viewport; its controls sit over the uniformly scaled map. */
+/* The flight view fills the viewport; existing controls keep their original overlay positions. */
 body.flight-mode { overflow: hidden; }
 .flight-mode .rescue-header, .flight-mode .rescue-footer { display: none; }
 #flight-screen { position: fixed; inset: 12px; z-index: 10; outline: none; }
@@ -141,9 +141,28 @@ body.flight-mode { overflow: hidden; }
 #flight-status { margin: 0; font-size: 12px; }
 #flight-direction { margin: 4px 0 0; font-size: 11px; }
 #flight-direction:empty { display: none; }
+#delivery-coach { position: absolute; z-index: 2; bottom: 16px; left: 16px; width: 188px; padding: 0; border: 0; background: transparent; pointer-events: none; }
+#delivery-coach[hidden], #neutral-indicator[hidden] { display: none; }
+#coach-ring { display: grid; place-items: center; width: 188px; height: 188px; margin: 0; border-radius: 50%; background: #dde6df; }
+.neutral-chart { position: relative; width: 164px; height: 164px; border-radius: 50%; background: #f5f7f5; }
+.neutral-target { position: absolute; inset: 25%; border: 3px solid #467b54; border-radius: 12px; background: #659a7520; }
+.neutral-cross { position: absolute; background: #9cad9f; }
+.neutral-cross-x { top: 50%; left: 8%; width: 84%; height: 1px; }
+.neutral-cross-y { left: 50%; top: 8%; height: 84%; width: 1px; }
+#neutral-dot { position: absolute; z-index: 1; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; background: #ad562e; box-shadow: 0 1px 4px #0004; transform: translate(-50%, -50%); }
+#neutral-arrow { position: absolute; bottom: 8px; right: 8px; font-size: 30px; line-height: 1; color: #8e4b29; }
+#neutral-indicator[data-neutral="true"] #neutral-dot { background: #356a42; }
+#delivery-coach[data-stage="release"] .neutral-chart { background: #e4efe5; }
+@media (max-height: 650px), (max-width: 700px) {
+    #delivery-coach { bottom: 10px; left: 10px; width: 144px; }
+    #coach-ring { width: 144px; height: 144px; margin: 0; }
+    .neutral-chart { width: 120px; height: 120px; }
+}
 .cargo-force-band { position: absolute; left: 20%; width: 60%; height: 100%; border: 1px solid #659a75; border-radius: 4px; background: #bcd9c4; }
 .cargo-band-label { margin: 9px 0 0; font-size: 11px; color: #557762; }
 #force-guidance { margin: 4px 0 0; font-size: 11px; }
+#session-progress { margin: 0 0 8px; font-size: 12px; font-weight: 650; }
+#series-results { padding-top: 8px; border-top: 1px solid #d5dfd8; font-size: 13px; }
 #force-guidance[data-band="low"], #force-guidance[data-band="high"] { color: #9b582c; }
 #stabilization-window { margin-top: 8px; font-size: 11px; }
 #stabilization-progress { margin-top: 6px; height: 6px; overflow: hidden; border-radius: 4px; background: #e2e9e4; }

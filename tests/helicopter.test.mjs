@@ -23,8 +23,8 @@ function calibratedInput(hand = 'left') {
     input.streamer.connected = true;
     input.events.start();
     let now = 100;
-    const send = (q = quaternion('X', 0), adc = 1000, selected = hand) => {
-        now += 10;
+    const send = (q = quaternion('X', 0), adc = 1000, selected = hand, intervalMs = 10) => {
+        now += intervalMs;
         input.sample({ hand: selected, port: selected, sys_mono: now / 1000, frame_id: now,
             adc: [0, adc, adc, adc, adc, adc], imu: q }, now);
         input.tick(now);
@@ -49,6 +49,106 @@ function calibratedInput(hand = 'left') {
     return { input, send, now: () => now };
 }
 
+test('three actual attempt results advance slots once, preserve zone/config snapshots and wait for Next series', () => {
+    const { input, send, now } = calibratedInput();
+    input.start(now());
+    const configuration = structuredClone(input.session.series.configuration);
+    assert.equal(input.restart(now()), false, 'Active restart must not replace a running attempt');
+    for (let i = 0; i < 3; i++) {
+        assert.equal(input.attempt.zone.x, [1295, 1255, 1335][i]);
+        send();
+        input.attempt.timeout(now());
+        assert.equal(input.session.validCount, i + 1);
+        assert.deepEqual(input.session.current.attempts[i].configuration, configuration);
+        assert.equal(input.session.current.attempts[i].attempt_number, i + 1);
+        assert.equal(input.session.current.attempts[i].mode, 'device');
+        if (i < 2) assert.equal(input.restart(now()), true);
+    }
+    assert.equal(input.session.series.status, 'complete');
+    assert.equal(input.restart(now()), false);
+    assert.equal(input.start(now()), false);
+    assert.equal(input.session.current.attempts.length, 3);
+    assert.equal(input.nextSeries(now()), true);
+    assert.equal(input.session.series.series_id, 2);
+    assert.equal(input.attempt.zone.x, 1295);
+    assert.equal(input.session.current.series[0].valid_attempts.length, 3);
+});
+
+for (const hand of ['left', 'right']) {
+    test(`${hand}: invalid input retains the slot and configuration through signal recovery and neutral recapture`, () => {
+        const { input, send, now } = calibratedInput(hand);
+        input.start(now());
+        send();
+        const context = input.attempt.context;
+        input.loseHand(hand);
+        assert.equal(input.session.validCount, 0);
+        assert.equal(input.session.current.invalid_attempts.length, 1);
+        assert.equal(input.session.current.invalid_attempts[0].reason, 'signal_lost');
+        send();
+        assert.equal(input.restart(now()), true);
+        for (let i = 0; i < 151; i++) send();
+        assert.equal(input.attempt.context.attempt_number, context.attempt_number);
+        assert.equal(input.attempt.context.try_number, 2);
+        assert.deepEqual(input.attempt.zone, context.zone);
+        assert.deepEqual(input.attempt.context.configuration, context.configuration);
+        assert.equal(input.attempt.context.selected_hand, hand);
+        input.attempt.timeout(now());
+        assert.equal(input.session.validCount, 1);
+        assert.equal(input.session.current.attempts.length, 2);
+        assert.equal(input.session.current.attempts[0].metrics, null);
+    });
+}
+
+test('series locks hand/profile/response settings while allowing explicit interruption and retry', () => {
+    const { input, send, now } = calibratedInput();
+    const profile = input.exportProfile();
+    input.start(now());
+    send();
+    input.stop('stopped', now());
+    assert.equal(input.session.current.interrupted_attempts[0].reason, 'stopped');
+    assert.equal(input.session.validCount, 0);
+    const mapping = input.movement.profiles.left.mapping;
+    input.selectHand('right');
+    assert.equal(input.hand, 'left');
+    assert.throws(() => input.loadProfile(profile), /profile_busy/);
+    input.calibrate('movement', 'reset', now());
+    assert.equal(input.movement.profiles.left.mapping, mapping);
+    const gain = input.movement.commandGain;
+    input.movement.commandGain += 1;
+    assert.equal(input.blocker(now()), 'series_configuration');
+    assert.equal(input.restart(now()), false);
+    input.movement.commandGain = gain;
+    assert.equal(input.restart(now()), true);
+    assert.equal(input.attempt.context.attempt_number, 1);
+    assert.equal(input.attempt.context.try_number, 2);
+});
+
+test('ending active or pending unfinished play deletes it and cancels pending start', () => {
+    const { input, send, now } = calibratedInput();
+    input.start(now());
+    send();
+    input.attempt.timeout(now());
+    input.restart(now());
+    send();
+    assert.equal(input.endSession(now()), true);
+    assert.equal(input.session.series, null);
+    assert.equal(input.session.current, null);
+    assert.equal(input.session.sessions.length, 0);
+    assert.equal(input.newSession(now()), true);
+    assert.equal(input.session.sessions.length, 1);
+    input.endSession(now());
+    input.loadProfile(input.exportProfile());
+    send();
+    assert.equal(input.newSession(now()), true);
+    assert.ok(input.pendingStart);
+    input.endSession(now());
+    for (let i = 0; i < 160; i++) send();
+    assert.equal(input.flight.running, false);
+    assert.equal(input.session.current, null);
+    assert.equal(input.session.sessions.length, 0);
+    assert.equal(input.session.series, null);
+});
+
 test('flight displacement depends on elapsed time, not scheduler/render count', () => {
     const run = (step) => {
         const flight = newFlight();
@@ -59,6 +159,103 @@ test('flight displacement depends on elapsed time, not scheduler/render count', 
     };
     assert.ok(Math.abs(run(10) - 48) < 1e-9);
     assert.ok(Math.abs(run(100) - 48) < 1e-9);
+});
+
+test('W neutral uses both calibrated flight dead zones independently for either hand', () => {
+    for (const hand of ['left', 'right']) {
+        const { input, send, now } = calibratedInput(hand);
+        send();
+        input.start(now());
+        const mapping = input.movement.profiles[hand].mapping;
+        for (const [axis, tolerance] of [['Y', mapping.deadzoneX * 0.25], ['X', mapping.deadzoneY * 0.25]]) {
+            send(quaternion(axis, tolerance * 0.99), 1100);
+            assert.equal(input.attempt.neutral, true);
+            send(quaternion(axis, tolerance * 1.01), 1100);
+            assert.equal(input.attempt.neutral, false);
+            send(quaternion(axis, -tolerance * 1.01), 1100);
+            assert.equal(input.attempt.neutral, false);
+            send(quaternion(axis, 0), 1100);
+            assert.equal(input.attempt.neutral, true);
+        }
+        const before = input.attempt.lastNow;
+        send(quaternion('X', 0.3), 1100, hand === 'left' ? 'right' : 'left');
+        assert.equal(input.attempt.neutral, true);
+        assert.ok(input.attempt.lastNow >= before);
+        input.handlers.disconnect();
+        assert.equal(input.attempt.result.status, 'invalid');
+        assert.equal(input.attempt.result.metrics, null);
+    }
+});
+
+test('delivery tolerance accepts the small tilt that previously produced W=3.8', () => {
+    const { input, send, now } = calibratedInput();
+    send();
+    input.start(now());
+    for (let i = 0; i < 40; i++) send(quaternion('X', 0), 1100);
+    assert.equal(input.attempt.phase, 'carrying');
+    input.flight.x = 1402;
+    input.attempt.physics.attach(now(), input.flight.x - 47, input.flight.y + 337);
+    send(quaternion('X', 0), 1100);
+    const entry = now();
+    assert.equal(input.attempt.windowStartedAt, null);
+    send(quaternion('X', 0.01), 1100, 'left', 76); // 0.57 degrees is now neutral inside B.
+    assert.equal(input.attempt.neutral, true);
+    assert.notEqual(input.movement.command.y, 0);
+    assert.equal(input.flight.vy, 0);
+    for (let i = 0; i < 192; i++) send(quaternion('X', 0.01), 1100);
+    send(quaternion('X', 0), 1100, 'left', 4);
+    assert.equal(now() - entry, 2000);
+    assert.equal(input.attempt.windowStartedAt, entry + 500);
+    for (let i = 0; i < 300; i++) send(quaternion('X', 0), 1100);
+    for (let i = 0; i < 70; i++) send(quaternion('X', 0), 1000);
+    assert.equal(input.attempt.result.status, 'success');
+    assert.equal(input.attempt.result.metrics.W, 100);
+    assert.equal(input.attempt.result.metrics.inside_neutral_ms, 2000);
+    assert.equal(input.attempt.result.metrics.inside_not_neutral_ms, 0);
+    assert.equal(input.attempt.result.metrics.outside_zone_ms, 0);
+});
+
+test('expanded neutral applies only to carried cargo in B and uses both inclusive axes for either hand', () => {
+    for (const hand of ['left', 'right']) {
+        const { input, send, now } = calibratedInput(hand);
+        send();
+        input.start(now());
+        for (let i = 0; i < 40; i++) send(quaternion('X', 0), 1100);
+        send(quaternion('Y', 0.01), 1100);
+        assert.equal(input.getNeutralState().neutral, false);
+        assert.notEqual(input.flight.vx, 0);
+        input.flight.x = 1402;
+        input.attempt.physics.attach(now(), input.flight.x - 47, input.flight.y + 337);
+        send(quaternion('Y', 0.01), 1100);
+        assert.equal(input.getNeutralState().inZone, true);
+        assert.equal(input.getNeutralState().neutral, true);
+        assert.equal(input.attempt.neutral, true);
+        assert.equal(input.flight.vx, 0);
+        const tolerance = 3 * Math.PI / 180;
+        for (const axis of ['x', 'y']) {
+            for (const sign of [-1, 1]) {
+                input.movement.tilt = { x: 0, y: 0, [axis]: sign * tolerance };
+                assert.equal(input.getNeutralState().neutral, true);
+                input.movement.tilt[axis] *= 1.001;
+                assert.equal(input.getNeutralState().neutral, false);
+            }
+        }
+        send(quaternion('Y', 0.01), 1100);
+        input.flight.x = 0;
+        input.attempt.physics.attach(now(), input.flight.x - 47, input.flight.y + 337);
+        input.updateAttempt(now());
+        assert.equal(input.attempt.neutral, false);
+        assert.equal(input.getNeutralState().inZone, false);
+        assert.notEqual(input.flight.vx, 0);
+        assert.equal(input.attempt.windowStartedAt, null);
+        assert.equal(input.attempt.metrics.preparedMs, 0);
+        const lastSample = input.flight.lastSample;
+        input.tick(now() + 100);
+        assert.equal(input.flight.lastSample, lastSample, 'Zone updates must not extend sensor freshness');
+        input.loseHand(hand);
+        assert.equal(input.getNeutralState(), null);
+        assert.equal(input.attempt.result.metrics, null);
+    }
 });
 
 test('neutral stops immediately; greater tilt increases speed and diagonal speed is capped', () => {
@@ -352,7 +549,20 @@ for (const heading of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     });
 }
 
-test('neutral accepts quaternion sign flips; manual centering stops without auto restart', () => {
+test('menu neutral capture followed by Start produces actual movement', () => {
+    const { input, send, now } = calibratedInput();
+    input.center(now());
+    for (let i = 0; i < 150; i++) send(quaternion('Y', 0.1));
+    assert.equal(input.flight.running, false);
+    assert.equal(input.reason, 'neutral_ready');
+    assert.equal(input.start(now()), true);
+    for (let i = 0; i < 20; i++) send(quaternion('Y', 0.25));
+    assert.equal(input.flight.running, true);
+    assert.ok(input.flight.x > 0);
+    assert.equal(input.attempt.active, true);
+});
+
+test('in-flight neutral capture automatically restarts the same slot and movement works', () => {
     const { input, send, now } = calibratedInput();
     input.start(now());
     assert.equal(input.center(now()), true);
@@ -363,11 +573,17 @@ test('neutral accepts quaternion sign flips; manual centering stops without auto
         send(q);
     }
     assert.equal(input.movement.error, null);
-    assert.equal(input.flight.running, false);
-    assert.equal(input.movement.capture, null);
-    assert.ok(input.movement.profiles.left.mapping.neutral);
-    input.start(now());
     assert.equal(input.flight.running, true);
+    assert.equal(input.movement.capture, null);
+    assert.equal(input.attempt.context.try_number, 2);
+    assert.equal(input.session.validCount, 0);
+    const z = 0.9 / 2;
+    const y = 0.2 / 2;
+    const tilt = { quatW: Math.cos(z) * Math.cos(y), quatX: -Math.sin(z) * Math.sin(y),
+        quatY: Math.cos(z) * Math.sin(y), quatZ: Math.sin(z) * Math.cos(y) };
+    for (let i = 0; i < 20; i++) send(tilt);
+    assert.ok(input.flight.x > 0);
+    assert.equal(input.reason, 'flying');
 });
 
 test('moving during neutral capture fails without starting an attempt; retry succeeds', () => {

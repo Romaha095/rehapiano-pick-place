@@ -13,6 +13,9 @@ export class HelicopterRenderer {
         this.rope = root.getElementById('cargo-rope');
         this.hook = root.getElementById('cargo-hook');
         this.zone = root.getElementById('delivery-zone');
+        this.deliveryLetter = root.getElementById('delivery-letter');
+        this.deliveryCaption = root.getElementById('delivery-caption');
+        this.deliveryPlatform = root.getElementById('delivery-platform');
         this.window = root.getElementById('stabilization-window');
         this.progress = root.getElementById('stabilization-progress');
         this.progressFill = root.getElementById('stabilization-fill');
@@ -43,8 +46,16 @@ export class HelicopterRenderer {
         this.hook.setAttribute('x', String(hookX - 7));
         this.hook.setAttribute('y', String(hookY - 21));
         this.zone.setAttribute('data-state', attempt?.result?.status || (attempt?.inside() ? 'inside' : 'waiting'));
+        if (attempt) {
+            const zone = attempt.zone;
+            for (const key of ['x', 'y', 'width', 'height']) this.zone.setAttribute(key, String(zone[key]));
+            this.deliveryLetter.setAttribute('x', String(zone.x + 6));
+            this.deliveryLetter.setAttribute('y', String(zone.y - 15));
+            this.deliveryCaption.setAttribute('x', String(zone.x + zone.width / 2));
+            this.deliveryPlatform.setAttribute('x', String(zone.x + zone.width / 2 - 56));
+        }
         const progress = attempt ? attempt.progress * 100 : 0;
-        this.window.hidden = !attempt || attempt.windowStartedAt === null;
+        this.window.hidden = true; // The large coach ring now presents preparation and measured-window progress.
         this.progress.setAttribute('aria-valuenow', String(Math.round(progress)));
         this.progressFill.style.width = `${progress}%`;
     }

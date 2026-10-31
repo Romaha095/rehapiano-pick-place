@@ -78,6 +78,8 @@ export class MovementController {
         this.position = { x: 0, y: 0 };
         // Unsmoothed calibrated tilt for velocity control; preview position stays compatible.
         this.command = { x: 0, y: 0 };
+        // Current unsmoothed projections in radians; null means no measured pose.
+        this.tilt = null;
         this.lastUpdate = null;
         this.error = null;
     }
@@ -129,6 +131,7 @@ export class MovementController {
         }
         if (sample.hand !== hand) return;
         if (!q) {
+            this.tilt = null;
             this.command.x = 0;
             this.command.y = 0;
             this.lastSeen[hand] = -Infinity;
@@ -139,6 +142,9 @@ export class MovementController {
         if (!mapping?.neutral || capture) return;
         const v = relative(mapping.neutral, q);
         const [horizontal, vertical] = this.project(v, mapping);
+        this.tilt ??= { x: 0, y: 0 };
+        this.tilt.x = horizontal;
+        this.tilt.y = vertical;
         const target = (value, positive, negative, deadzone) => {
             const magnitude = Math.abs(value);
             if (magnitude <= deadzone) return 0;
@@ -245,6 +251,7 @@ export class MovementController {
     }
 
     resetPosition() {
+        this.tilt = null;
         this.command.x = 0;
         this.command.y = 0;
         this.position.x = 0;

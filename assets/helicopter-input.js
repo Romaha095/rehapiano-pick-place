@@ -3,8 +3,10 @@ import { SensorSample } from '../js/data-model.js';
 import { GameEventsLogger } from '../js/game-events.js';
 import { MovementController } from './movement.js';
 import { ForceController } from './force.js';
-import { HelicopterAttempt } from './helicopter-attempt.js';
+import { HelicopterAttempt, CARGO_RULES } from './helicopter-attempt.js';
 import { parseCalibrationProfile, serializeCalibrationProfile } from './calibration-profile.js';
+import { HelicopterSession } from './helicopter-session.js';
+import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
 
 /** Device input and calibration lifecycle, independent of the SVG scene. */
 export class HelicopterInput {
@@ -13,7 +15,15 @@ export class HelicopterInput {
         this.hand = hand;
         this.streamer = new StreamerClient();
         this.events = new GameEventsLogger();
-        this.attempt = new HelicopterAttempt(flight, (...args) => this.log(...args));
+        this.session = new HelicopterSession((type, data) => this.log('game_state', type, data));
+        this.attempt = new HelicopterAttempt(flight, (category, type, data, sensor) => {
+            this.log(category, type, data, sensor);
+            if (category === 'game_state' && type === 'round_end') {
+                this.session.recordAttempt(data, this.attempt.lastNow, sensor ? this.frames[this.hand] : null);
+            }
+        });
+        this.baseZone = { ...this.attempt.zone };
+        this.baseBounds = { ...flight.bounds };
         this.movement = new MovementController({ commandGain: 2, commandDeadzoneScale: 0.25 });
         this.force = new ForceController({ combinedCapture: true, retainCalibrationOnReconnect: true });
         this.pendingStart = null;
@@ -44,7 +54,8 @@ export class HelicopterInput {
     /** Use only real source frames; UI-only events deliberately have no sensor correlation. */
     log(category, type, data = {}, sensor = false, hand = this.hand) {
         const frameId = sensor ? this.frames[hand] : null;
-        const event = this.events.log(category, type, { mode: 'device', context: 'single_attempt', hand, ...data });
+        const event = this.events.log(category, type, { mode: 'device', context: 'session', hand,
+            session_id: this.session.current?.session_id ?? null, series_id: this.session.series?.series_id ?? null, ...data });
         if (event) event.frame_id = Number.isFinite(frameId) ? frameId : null;
         return event;
     }
@@ -88,11 +99,14 @@ export class HelicopterInput {
         if (!this.fresh(this.force, now)) return 'force_signal';
         if (!this.movement.profiles[this.hand].mapping) return 'movement_calibration';
         if (!this.force.profiles[this.hand].mapping) return 'force_calibration';
+        if (this.session.configurationLocked) {
+            if (!this.configurationMatches()) return 'series_configuration';
+        }
         return null;
     }
 
     selectHand(hand) {
-        if (this.busy || !['left', 'right'].includes(hand)) return;
+        if (this.busy || this.session.active || !['left', 'right'].includes(hand)) return;
         this.stop('hand_changed');
         this.hand = hand;
         this.movement.resetPosition();
@@ -110,8 +124,9 @@ export class HelicopterInput {
 
     /** Load both calibrations atomically; sensor freshness and session neutral are not restored. */
     loadProfile(json) {
-        if (this.busy || this.flight.running) throw new Error('profile_busy');
+        if (this.busy || this.flight.running || this.session.configurationLocked) throw new Error('profile_busy');
         const profile = parseCalibrationProfile(json);
+        if (this.session.active && !profile.hands[this.hand]) throw new Error('profile_busy');
         if (!this.events.active) {
             this.events.start();
             this.events.events.at(-1).frame_id = null;
@@ -139,11 +154,14 @@ export class HelicopterInput {
         this.log('user_input', 'button_click', { button: 'load_profile' });
     }
 
-    /** Explicitly stop before acquiring a new reference; holding a command never recenters it. */
+    /** Capture neutral; an explicit in-flight request restarts the same slot after successful capture. */
     center(now) {
         if (this.busy || !this.fresh(this.movement, now) || !this.movement.profiles[this.hand].mapping) return false;
-        this.stop('stopped');
+        const restartAfterCapture = this.flight.running;
+        this.stop('recenter', now);
         this.movement.startNeutral(this.hand, now);
+        this.pendingStart = restartAfterCapture ? 'recenter_flight' : null;
+        this.reason = 'centering';
         this.log('game_state', 'calibration_start', { calibration: 'movement', step: 'neutral' }, true);
         this.log('visual_stimulus', 'cue_instruction', { calibration: 'movement', step: 'neutral', duration_ms: 1500 }, true);
         return true;
@@ -151,7 +169,7 @@ export class HelicopterInput {
 
     /** Capture calibrated directions and the combined three-second squeeze/hold response. */
     calibrate(mode, action, now) {
-        if (this.busy || this.flight.running) return;
+        if (this.busy || this.flight.running || this.session.configurationLocked) return;
         const controller = mode === 'force' ? this.force : this.movement;
         this.log('user_input', 'button_click', { button: action, calibration: mode });
         try {
@@ -177,44 +195,106 @@ export class HelicopterInput {
     }
 
     start(now, button = 'start_flight') {
-        if (!this.ready(now)) return false;
+        if (!this.ready(now) || this.flight.running || this.session.current?.status === 'ended') return false;
+        if (!this.session.current && !this.session.start(now, this.sessionConfiguration())) return false;
+        if (!this.session.canStartAttempt) return false;
         this.log('user_input', 'button_click', { button });
         if (!this.movement.profiles[this.hand].mapping.neutral) {
             if (!this.center(now)) return false;
             this.pendingStart = button;
             return true;
         }
-        this.beginFlight(now);
-        return true;
+        return this.beginFlight(now);
     }
 
     /** Activate an explicitly requested attempt only after calibration and neutral are valid. */
     beginFlight(now) {
+        const context = this.session.beginAttempt(now, this.attempt.id + 1, this.sessionConfiguration(), this.frames[this.hand]);
+        if (!context) return false;
         this.movement.resetPosition();
-        this.attempt.start(now);
+        this.attempt.start(now, context);
         this.flight.start(now);
         this.reason = 'flying';
         this.lastLogged = null;
         this.log('game_state', 'phase_change', { phase: 'flight_check',
-            command_gain: this.movement.commandGain, command_deadzone_scale: this.movement.commandDeadzoneScale });
+            command_gain: this.movement.commandGain, command_deadzone_scale: this.movement.commandDeadzoneScale,
+            delivery_neutral_degrees: CARGO_RULES.deliveryNeutralRadians * 180 / Math.PI });
+        return true;
     }
 
-    stop(reason) {
+    stop(reason, now = performance.now()) {
         this.pendingStart = null;
         if (this.movement.capture?.step === 'neutral') this.movement.capture = null;
         const wasRunning = this.flight.running;
-        this.attempt.interrupt(reason, performance.now());
+        this.attempt.interrupt(reason, now);
         this.flight.stop();
         this.movement.resetPosition();
         this.reason = reason;
         if (wasRunning) this.log('game_state', 'phase_change', { phase: 'stopped', reason });
     }
 
-    /** Temporary restart keeps calibration and retains the previous outcome/interruption record. */
+    /** Continue after a result: valid outcomes advance, excluded outcomes retry the same setup. */
     restart(now) {
-        if (!this.ready(now)) return false;
-        this.attempt.interrupt('restart', now);
-        return this.start(now, 'restart');
+        if (this.attempt.active || !this.attempt.result) return false;
+        return this.start(now, 'continue_attempt');
+    }
+
+    /** Snapshot actual game settings and selected-hand calibration, excluding absolute session neutral. */
+    sessionConfiguration() {
+        const calibration = JSON.parse(serializeCalibrationProfile(this.movement, this.force));
+        return { mode: 'device', hand: this.hand, rules: { ...CARGO_RULES }, physics: { ...CARGO_PHYSICS_RULES }, timeout_ms: this.attempt.timeoutMs,
+            zone: { ...this.baseZone }, flight: { max_speed: this.flight.maxSpeed, stale_ms: this.flight.staleMs,
+                bounds: { ...this.baseBounds }, command_gain: this.movement.commandGain,
+                command_deadzone_scale: this.movement.commandDeadzoneScale }, calibration: calibration.hands[this.hand] };
+    }
+
+    /** A recovery-neutral capture may change its reference, but never the frozen calibrated mapping. */
+    configurationMatches() {
+        try { return this.session.matches(this.sessionConfiguration()); }
+        catch { return false; }
+    }
+
+    /** Explicitly begin the next series; no automatic configuration mutation is performed. */
+    nextSeries(now) {
+        if (!this.ready(now) || !this.session.nextSeries(now, this.sessionConfiguration())) return false;
+        return this.start(now, 'next_series');
+    }
+
+    /** Begin a fresh session while retaining older immutable histories. */
+    newSession(now) {
+        if (this.session.active || !this.ready(now) || !this.session.start(now, this.sessionConfiguration())) return false;
+        return this.start(now, 'new_session');
+    }
+
+    /** End explicitly and remove unfinished play from both session and attempt histories. */
+    endSession(now, reason = 'user_end') {
+        this.stop('session_ended', now);
+        const ended = this.session.end(now, reason);
+        if (ended) {
+            const retained = new Set(this.session.sessions.flatMap((s) => s.attempts.map((a) => a.attempt_id)));
+            this.attempt.records = this.attempt.records.filter((a) => retained.has(a.attempt_id));
+            if (this.attempt.result && !retained.has(this.attempt.result.attempt_id)) {
+                this.attempt.result = null;
+                this.attempt.context = {};
+                this.attempt.phase = 'idle';
+                this.attempt.physics.reset();
+            }
+        }
+        return ended;
+    }
+
+    /** Calibrated two-axis pose and active tolerances shared by W and its visual indicator. */
+    getNeutralState() {
+        const mapping = this.movement.profiles[this.hand].mapping;
+        const tilt = this.movement.tilt;
+        if (!mapping?.neutral || !tilt || ![tilt.x, tilt.y].every(Number.isFinite)) return null;
+        const inZone = this.attempt.active && this.attempt.phase !== 'pickup' && this.attempt.inside();
+        const toleranceX = Math.max(mapping.deadzoneX * this.movement.commandDeadzoneScale,
+            inZone ? CARGO_RULES.deliveryNeutralRadians : 0);
+        const toleranceY = Math.max(mapping.deadzoneY * this.movement.commandDeadzoneScale,
+            inZone ? CARGO_RULES.deliveryNeutralRadians : 0);
+        return { x: tilt.x, y: tilt.y, toleranceX, toleranceY, inZone,
+            neutral: Math.abs(tilt.x) <= toleranceX && Math.abs(tilt.y) <= toleranceY };
     }
 
     updateAttempt(now) {
@@ -224,7 +304,20 @@ export class HelicopterInput {
             this.stop('signal_lost');
             return;
         }
-        this.attempt.update(now, reading.value, this.movement.command.x === 0 && this.movement.command.y === 0);
+        const state = this.getNeutralState();
+        if (!state) return; // Await a measured pose after start/reset, never synthesize a neutral pose.
+        const mapping = this.movement.profiles[this.hand].mapping;
+        const flightNeutral = this.movement.command.x === 0 && this.movement.command.y === 0;
+        const zoneNeutral = Math.abs(state.x) <= Math.max(mapping.deadzoneX * this.movement.commandDeadzoneScale, CARGO_RULES.deliveryNeutralRadians) &&
+            Math.abs(state.y) <= Math.max(mapping.deadzoneY * this.movement.commandDeadzoneScale, CARGO_RULES.deliveryNeutralRadians);
+        // Select the tolerance after physics has placed the cargo, including entry/exit at this instant.
+        this.attempt.update(now, reading.value, flightNeutral, zoneNeutral);
+        if (this.flight.running) {
+            const current = this.getNeutralState();
+            const command = this.movement.command;
+            this.flight.setCommand(current.inZone && Math.abs(current.x) <= current.toleranceX ? 0 : command.x,
+                current.inZone && Math.abs(current.y) <= current.toleranceY ? 0 : command.y);
+        }
     }
 
     /** Retain applied calibration, invalidate the session reference and discard partial captures. */
@@ -305,6 +398,8 @@ export class HelicopterInput {
                     if (mode === 'movement' && result.step === 'neutral' && this.pendingStart) {
                         this.pendingStart = null;
                         if (this.ready(now)) this.beginFlight(now);
+                    } else if (mode === 'movement' && result.step === 'neutral') {
+                        this.reason = 'neutral_ready';
                     }
                 }
             } catch (error) {
@@ -333,6 +428,7 @@ export class HelicopterInput {
     }
 
     dispose() {
+        this.endSession(performance.now(), 'page_closed');
         this.stop('closed');
         Object.entries(this.handlers).forEach(([type, handler]) => this.streamer.off(type, handler));
         this.streamer.disconnect();
