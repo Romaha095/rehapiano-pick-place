@@ -14,6 +14,9 @@ button { font: inherit; }
 .device-panel fieldset { margin: 16px 0; border: 1px solid #dfe5dc; border-radius: 12px; padding: 16px; }
 .device-panel p { font-size: 13px; line-height: 1.6; }
 .device-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.device-actions label { align-self: center; font-size: 13px; }
+.device-actions input[type="file"] { max-width: 100%; align-self: center; font: inherit; font-size: 13px; }
+.device-actions input:focus-visible { outline: 3px solid #5288b8; outline-offset: 3px; }
 .device-panel button, .flight-controls button { padding: 9px 13px; color: inherit; background: #f2f6f0; border: 1px solid #b9cbbf; border-radius: 8px; cursor: pointer; }
 .device-panel button:disabled, .flight-controls button:disabled { opacity: .5; cursor: default; }
 .device-panel button[aria-pressed="true"], .device-panel button.completed { background: #dce8df; border-color: #557762; }

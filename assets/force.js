@@ -7,8 +7,9 @@ const newProfile = () => ({ steps: {}, mapping: null });
 
 /** Calibrate signed ADC changes independently for each hand and finger. */
 export class ForceController {
-    constructor({ combinedCapture = false } = {}) {
+    constructor({ combinedCapture = false, retainCalibrationOnReconnect = false } = {}) {
         this.combinedCapture = combinedCapture;
+        this.retainCalibrationOnReconnect = retainCalibrationOnReconnect;
         this.profiles = { left: newProfile(), right: newProfile() };
         this.lastSeen = { left: -Infinity, right: -Infinity };
         this.lastFrame = {};
@@ -58,7 +59,7 @@ export class ForceController {
             this.lastSeen[hand] = -Infinity;
             return;
         }
-        if (now - this.lastSeen[hand] > 500 && Object.keys(this.profiles[hand].steps).length && !capture) {
+        if (!this.retainCalibrationOnReconnect && now - this.lastSeen[hand] > 500 && Object.keys(this.profiles[hand].steps).length && !capture) {
             this.reset(hand, 'reconnect');
             this.lostHands.add(hand);
         }

@@ -35,6 +35,8 @@ async function initializeFlight() {
     let lastTilt = null;
     let lastPosition = null;
     let preview = false;
+    let profileLoading = false;
+    let downloadUrl = null;
     const previewState = { x: 0, y: 0 };
     const previewReading = { kind: 'missing', value: null };
 
@@ -48,6 +50,7 @@ async function initializeFlight() {
         document.getElementById('start-flight').hidden = preview;
         document.getElementById('stop-flight').hidden = preview;
         document.getElementById('restart-attempt').hidden = preview;
+        document.querySelectorAll('[data-center]').forEach((element) => { element.hidden = preview; });
         input.log('visual_stimulus', 'screen_transition', { screen: next });
         document.getElementById(mapVisible ? 'flight-screen' : 'calibration-screen').focus({ preventScroll: true });
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -56,7 +59,13 @@ async function initializeFlight() {
     /** Update accessible controls and guidance at 10 Hz, separately from rendering. */
     function refresh(now) {
         const busy = input.busy;
-        const locked = busy || flight.running;
+        const locked = busy || flight.running || profileLoading;
+        document.getElementById('load-profile').disabled = locked;
+        document.getElementById('save-profile').disabled = locked ||
+            !input.movement.profiles[input.hand].mapping || !input.force.profiles[input.hand].mapping;
+        document.querySelectorAll('[data-center]').forEach((element) => {
+            element.disabled = busy || profileLoading || !input.fresh(input.movement, now) || !input.movement.profiles[input.hand].mapping;
+        });
         document.getElementById('preview-map').disabled = locked;
         document.getElementById('connect-device').disabled = input.connecting || input.streamer.connected;
         document.querySelectorAll('[data-hand]').forEach((element) => {
@@ -91,7 +100,8 @@ async function initializeFlight() {
                     capture.step === 'squeeze' ? 'flight.force_squeeze' : 'force.instruction.rest';
                 message = t(key, { seconds });
             } else if (!available) message = t(mode === 'movement' ? 'movement.no_sensor' : 'force.error.no_data');
-            else if (profile.mapping) message = t(mode === 'movement' ? 'flight.applied' : 'force.applied');
+            else if (profile.mapping) message = t(mode === 'movement'
+                ? (profile.mapping.neutral ? 'flight.applied' : 'profile.start_ready') : 'force.applied');
             else message = t(mode === 'force' ? 'flight.force_ready' : 'movement.ready', {
                 steps: Object.keys(stages).filter((step) => mode !== 'force' || step !== 'hold').map((step) => t(`movement.step.${step}`)).join(', ') || '—',
             });
@@ -99,14 +109,17 @@ async function initializeFlight() {
         }
         const ready = input.ready(now);
         const blocker = input.blocker(now);
-        document.getElementById('continue-flight').disabled = !ready || document.hidden;
-        document.getElementById('calibration-status').textContent = t(ready ? 'flight.continue_ready' : `flight.blocker.${blocker}`);
+        document.getElementById('continue-flight').disabled = !ready || profileLoading || document.hidden;
+        document.getElementById('calibration-status').textContent = t(input.movement.capture?.step === 'neutral' ? 'profile.centering' :
+            ready ? (input.movement.profiles[input.hand].mapping.neutral ? 'flight.continue_ready' : 'profile.start_ready') : `flight.blocker.${blocker}`);
         const attempt = input.attempt;
-        document.getElementById('start-flight').disabled = !ready || flight.running || document.hidden || attempt.phase === 'result';
-        document.getElementById('restart-attempt').disabled = !ready || document.hidden;
-        document.getElementById('stop-flight').disabled = !flight.running;
+        document.getElementById('start-flight').disabled = !ready || profileLoading || flight.running || document.hidden || attempt.phase === 'result';
+        document.getElementById('restart-attempt').disabled = !ready || profileLoading || document.hidden;
+        document.getElementById('stop-flight').disabled = !flight.running && input.movement.capture?.step !== 'neutral';
         let cueKey = 'flight.state.stopped';
         if (preview) cueKey = 'flight.preview';
+        else if (input.movement.capture?.step === 'neutral') cueKey = 'profile.centering';
+        else if (input.movement.error && !input.movement.profiles[input.hand].mapping?.neutral) cueKey = `movement.error.${input.movement.error}`;
         else if (attempt.result?.status === 'success' || attempt.result?.status === 'failure') cueKey = `cargo.result.${attempt.result.reason}`;
         else if (blocker) cueKey = `flight.blocker.${blocker}`;
         else if (attempt.result?.status === 'invalid') cueKey = 'cargo.result.invalid';
@@ -147,6 +160,45 @@ async function initializeFlight() {
     }
 
     listen(document.getElementById('connect-device'), 'click', () => input.connect());
+    listen(document.getElementById('save-profile'), 'click', () => {
+        const status = document.getElementById('profile-status');
+        try {
+            const json = input.exportProfile();
+            if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+            downloadUrl = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+            const link = document.getElementById('profile-download');
+            link.href = downloadUrl;
+            link.click();
+            status.textContent = t('profile.saved');
+        } catch {
+            status.textContent = t('profile.save_error');
+        }
+    });
+    listen(document.getElementById('load-profile'), 'change', async () => {
+        const element = document.getElementById('load-profile');
+        const file = element.files?.[0];
+        if (!file) return;
+        profileLoading = true;
+        refresh(performance.now());
+        try {
+            if (file.size > 65536) throw new Error('invalid_profile');
+            const json = await file.text();
+            input.loadProfile(json);
+            document.getElementById('profile-status').textContent = t('profile.loaded');
+        } catch {
+            document.getElementById('profile-status').textContent = t('profile.load_error');
+            input.log('game_state', 'calibration_failed', { calibration: 'profile', reason: 'invalid_profile' });
+        } finally {
+            element.value = '';
+            profileLoading = false;
+            refresh(performance.now());
+        }
+    });
+    document.querySelectorAll('[data-center]').forEach((element) => listen(element, 'click', () => {
+        input.log('user_input', 'button_click', { button: 'center_neutral' });
+        input.center(performance.now());
+        refresh(performance.now());
+    }));
     listen(document.getElementById('preview-map'), 'click', () => {
         if (input.busy || flight.running) return;
         showScreen('preview');
@@ -212,6 +264,7 @@ async function initializeFlight() {
     render();
     refresh(performance.now());
     listen(window, 'pagehide', () => {
+        if (downloadUrl) URL.revokeObjectURL(downloadUrl);
         clearInterval(timer);
         cancelAnimationFrame(animationFrame);
         input.dispose();

@@ -149,7 +149,21 @@ device:
   grip_controls_altitude: false
   force_representation: individual_percent_relative_to_calibrated_hold
   force_channels: all_five_fingers
-  calibration_status: movement_retained_force_combined_hardware_verification_pending
+  calibration_status: movement_and_force_json_profile_session_neutral_hardware_verification_pending
+  calibration_profile:
+    storage: downloaded_json_file
+    version: 1
+    hands: independent_complete_movement_and_force_mappings
+    neutral_persisted: false
+    firmware_fusion_changed: false
+  session_neutral:
+    required_after: [profile_load, signal_loss]
+    settle_seconds: 0.5
+    capture_seconds: 1
+    minimum_samples: 80
+    maximum_dispersion_and_endpoint_drift_radians: 0.035
+    automatic_in_flight_recentering: false
+    manual_recentering: stop_attempt_capture_then_explicit_restart
   force_calibration:
     stages: [rest, squeeze, apply]
     rest_seconds: 4
@@ -167,7 +181,7 @@ device:
     neutral: immediate_stop
     input_gap_ms: 500
     bounds: complete_helicopter_rotors_rope_and_hook
-    signal_loss: stop_recalibrate_affected_hand_explicit_restart
+    signal_loss: stop_retain_applied_profiles_invalidate_neutral_explicit_restart
     focus_loss: stop_explicit_restart
     recording_and_results: deferred
     screen_flow: calibration_then_explicit_go_to_flight

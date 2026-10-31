@@ -95,14 +95,32 @@ export class MovementController {
         this.error = null;
     }
 
+    /** Capture session neutral without changing the learned local axes or ranges. */
+    startNeutral(hand, now) {
+        if (!this.profiles[hand].mapping) throw new Error('missing_steps');
+        this.invalidateNeutral(hand);
+        this.capture = { hand, step: 'neutral', started: now, duration: 1500,
+            settleMs: 500, samples: [], lastSample: -Infinity, invalid: false };
+        this.error = null;
+    }
+
+    /** A disconnected device must establish a new reference before commanding flight. */
+    invalidateNeutral(hand) {
+        const mapping = this.profiles[hand].mapping;
+        if (mapping) mapping.neutral = null;
+        if (this.capture?.hand === hand) this.capture = null;
+        if (hand === this.activeHand) this.resetPosition();
+    }
+
     /** Process a sample with bounded calibration storage and constant runtime work. */
     sample(sample, hand, now) {
+        this.activeHand = hand;
         if (!(sample.hand in this.profiles)) return;
         const q = readQuaternion(sample);
         this.lastFrame[sample.hand] = sample.frameId;
         if (q) this.lastSeen[sample.hand] = now;
         const capture = this.capture;
-        if (capture && sample.hand === capture.hand && now - capture.started >= 1000 && now - capture.started <= 3000) {
+        if (capture && sample.hand === capture.hand && now - capture.started >= (capture.settleMs ?? 1000) && now - capture.started <= (capture.duration || 3000)) {
             if (!q) capture.invalid = true;
             else if (now - capture.lastSample >= 10 && capture.samples.length < 220) {
                 capture.samples.push(q);
@@ -118,7 +136,7 @@ export class MovementController {
             return;
         }
         const mapping = this.profiles[hand].mapping;
-        if (!mapping || capture) return;
+        if (!mapping?.neutral || capture) return;
         const v = relative(mapping.neutral, q);
         const [horizontal, vertical] = this.project(v, mapping);
         const target = (value, positive, negative, deadzone) => {
@@ -142,10 +160,10 @@ export class MovementController {
     /** Finish capture only when the orientation remained stable and samples arrived. */
     finish(now) {
         const capture = this.capture;
-        if (!capture || now - capture.started < 3000) return null;
+        if (!capture || now - capture.started < (capture.duration || 3000)) return null;
         this.capture = null;
         const { hand, step, samples } = capture;
-        if (capture.invalid || samples.length < 80 || now - this.lastSeen[hand] > 500 || capture.lastSample - capture.started < 2800) {
+        if (capture.invalid || samples.length < 80 || now - this.lastSeen[hand] > 500 || capture.lastSample - capture.started < (capture.duration || 3000) - 200) {
             throw new Error('no_data');
         }
         const q = average(samples);
@@ -154,6 +172,13 @@ export class MovementController {
         // Technical stability limit, not a prescribed patient range of motion.
         if (noise > 0.035) throw new Error('unstable');
         const profile = this.profiles[hand];
+        if (step === 'neutral') {
+            // Reject slow drift too: low instantaneous motion alone is not a stable pose.
+            if (length(relative(samples[0], samples.at(-1))) > 0.035) throw new Error('unstable');
+            profile.mapping.neutral = q;
+            this.resetPosition();
+            return { hand, step, samples: samples.length, noise, neutral: q, frame_id: this.lastFrame[hand] };
+        }
         if (step === 'rest') profile.poses = {};
         profile.poses[step] = { q, noise };
         if (step === 'up') {

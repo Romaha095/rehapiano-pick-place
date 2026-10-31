@@ -35,6 +35,17 @@
             </div>
             <p id="device-status" role="status" aria-live="polite"></p>
             <fieldset>
+                <legend data-i18n="profile.title"></legend>
+                <p data-i18n="profile.help"></p>
+                <div class="device-actions">
+                    <button id="save-profile" type="button" disabled data-i18n="profile.save"></button>
+                    <label for="load-profile" data-i18n="profile.load"></label>
+                    <input id="load-profile" type="file" accept=".json,application/json" aria-describedby="profile-status">
+                    <a id="profile-download" hidden download="rehapiano-calibration.json"></a>
+                </div>
+                <p id="profile-status" role="status" aria-live="polite"></p>
+            </fieldset>
+            <fieldset>
                 <legend data-i18n="movement.movement_calibration"></legend>
                 <p data-i18n="flight.movement_help"></p>
                 <div class="device-actions">
@@ -47,6 +58,8 @@
                     <button type="button" data-mode="movement" data-action="reset" data-i18n="movement.reset"></button>
                 </div>
                 <p id="movement-status" role="status" aria-live="polite"></p>
+                <button type="button" data-center data-i18n="profile.center"></button>
+                <p data-i18n="profile.neutral_help"></p>
             </fieldset>
             <fieldset>
                 <legend data-i18n="movement.force_calibration"></legend>
@@ -84,6 +97,7 @@
                         <button id="start-flight" type="button" data-i18n="start"></button>
                         <button id="stop-flight" type="button" data-i18n="stop"></button>
                         <button id="restart-attempt" type="button" data-i18n="cargo.restart"></button>
+                        <button type="button" data-center data-i18n="profile.center"></button>
                         <button id="back-calibration" type="button" data-i18n="flight.back_calibration"></button>
                     </div>
                 </div>

@@ -58,6 +58,9 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     let now = 100;
     let socket;
     let render;
+    let savedProfile;
+    t.mock.method(URL, 'createObjectURL', (blob) => { savedProfile = blob; return 'blob:calibration-test'; });
+    t.mock.method(URL, 'revokeObjectURL', () => {});
     const intervals = new Set();
     const locales = Object.fromEntries(['sk', 'en'].map((lang) => [lang,
         JSON.parse(readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), 'utf8'))]));
@@ -125,10 +128,28 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     for (let i = 0; i < 300; i++) send('X', 0, i < 150 ? 1400 : 1200);
     button('force', 'apply').click();
     assert.equal(get('continue-flight').disabled, false);
+    get('save-profile').click();
+    assert.equal(get('profile-download').href, 'blob:calibration-test');
+    const profileJson = await savedProfile.text();
+    assert.equal(JSON.parse(profileJson).hands.left.force.length, 5);
+    const upload = get('load-profile');
+    upload.files = [{ size: 7, text: async () => '{broken' }];
+    upload.dispatch('change');
+    await new Promise(setImmediate);
+    assert.match(get('profile-status').textContent, /Unable to load/);
+    assert.equal(get('continue-flight').disabled, false);
+    upload.files = [{ size: profileJson.length, text: async () => profileJson }];
+    upload.dispatch('change');
+    await new Promise(setImmediate);
+    assert.match(get('profile-status').textContent, /Movement and force profile loaded/);
+    for (let i = 0; i < 10; i++) send();
     get('continue-flight').click();
     assert.equal(get('flight-screen').hidden, false);
     assert.equal(get('calibration-screen').hidden, true);
     assert.equal(get('start-flight').hidden, false);
+    assert.match(get('flight-status').textContent, /Setting neutral/);
+    assert.equal(get('stop-flight').disabled, false);
+    for (let i = 0; i < 150; i++) send();
     assert.match(get('flight-status').textContent, /squeeze above 30%/);
     for (let i = 0; i < 60; i++) send('X', 0, 1100);
     assert.match(get('flight-status').textContent, /Cargo attached/);

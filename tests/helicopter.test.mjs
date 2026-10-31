@@ -131,15 +131,15 @@ test('other hand input and signal loss do not command or stop the selected hand'
     assert.ok(input.ready(now()));
 });
 
-test('missing selected-hand ADC invalidates profiles; recovery does not resume flight', () => {
+test('missing selected-hand ADC retains both mappings, invalidates neutral and never resumes flight', () => {
     const { input, send, now } = calibratedInput();
     input.start(now());
     input.sample({ hand: 'left', sys_mono: (now() + 10) / 1000, frame_id: 90000,
         imu: quaternion('X', 0), adc: [0, 1000] }, now() + 10);
     assert.equal(input.flight.running, false);
     assert.equal(input.reason, 'signal_lost');
-    assert.equal(input.force.profiles.left.mapping, null);
-    assert.equal(input.movement.profiles.left.mapping, undefined);
+    assert.ok(input.force.profiles.left.mapping);
+    assert.equal(input.movement.profiles.left.mapping.neutral, null);
     send();
     input.start(now());
     assert.equal(input.flight.running, false);
@@ -181,14 +181,14 @@ test('duplicate/out-of-order source samples are ignored without changing calibra
     assert.ok(input.flight.vx > 0);
 });
 
-test('selected-hand silence invalidates calibration after 500 ms', () => {
+test('selected-hand silence retains calibration and invalidates neutral after 500 ms', () => {
     const { input, now } = calibratedInput();
     input.start(now());
     input.tick(now() + 500);
     assert.equal(input.flight.running, false);
     assert.equal(input.reason, 'signal_lost');
-    assert.equal(input.movement.profiles.left.mapping, undefined);
-    assert.equal(input.force.profiles.left.mapping, null);
+    assert.equal(input.movement.profiles.left.mapping.neutral, null);
+    assert.ok(input.force.profiles.left.mapping);
 });
 
 test('device removal by port immediately stops the selected hand', () => {
@@ -292,4 +292,195 @@ test('increased sensitivity retains the speed cap and records response settings'
     const start = input.events.events.find((event) => event.type === 'phase_change' && event.data.phase === 'flight_check');
     assert.equal(start.data.command_gain, 2);
     assert.equal(start.data.command_deadzone_scale, 0.25);
+});
+
+for (const hand of ['left', 'right']) {
+    test(`${hand}: JSON restores movement and force but requires fresh input and neutral`, () => {
+        const { input, send, now } = calibratedInput(hand);
+        const json = input.exportProfile();
+        const data = JSON.parse(json);
+        assert.deepEqual(Object.keys(data.hands), [hand]);
+        assert.equal('neutral' in data.hands[hand].movement, false);
+        assert.equal('poses' in data.hands[hand], false);
+        const force = structuredClone(input.force.profiles[hand].mapping);
+        input.loadProfile(json);
+        assert.deepEqual(input.force.profiles[hand].mapping, force);
+        assert.equal(input.movement.profiles[hand].mapping.neutral, null);
+        assert.equal(input.start(now()), false);
+        send(quaternion('Z', 1.7), 1100);
+        assert.equal(input.force.reading(hand, now()).value, 50);
+        assert.equal(input.start(now()), true);
+        assert.equal(input.flight.running, false);
+        assert.equal(input.attempt.active, false);
+        for (let i = 0; i < 150; i++) send(quaternion('Z', 1.7), 1100);
+        assert.equal(input.flight.running, true);
+        assert.equal(input.movement.command.x, 0);
+        assert.equal(input.movement.command.y, 0);
+        assert.deepEqual(input.force.profiles[hand].mapping, force);
+        assert.ok(input.events.events.some((event) => event.type === 'calibration_complete' && event.data.step === 'neutral' && event.frame_id === input.frames[hand]));
+        const loaded = input.events.events.find((event) => event.type === 'calibration_complete' &&
+            event.data.calibration === 'movement' && event.data.source === 'json_profile');
+        assert.equal(loaded.data.mapping.neutral, null);
+    });
+}
+
+const multiplyQuaternion = (q, r) => ({
+    quatW: q.quatW * r.quatW - q.quatX * r.quatX - q.quatY * r.quatY - q.quatZ * r.quatZ,
+    quatX: q.quatW * r.quatX + q.quatX * r.quatW + q.quatY * r.quatZ - q.quatZ * r.quatY,
+    quatY: q.quatW * r.quatY - q.quatX * r.quatZ + q.quatY * r.quatW + q.quatZ * r.quatX,
+    quatZ: q.quatW * r.quatZ + q.quatX * r.quatY - q.quatY * r.quatX + q.quatZ * r.quatW,
+});
+
+for (const heading of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    test(`loaded profile preserves held/diagonal commands at world heading ${heading}`, () => {
+        const { input, send, now } = calibratedInput();
+        input.loadProfile(input.exportProfile());
+        const neutral = multiplyQuaternion(quaternion('Z', heading), quaternion('X', -0.4));
+        send(neutral);
+        input.start(now());
+        for (let i = 0; i < 150; i++) send(neutral);
+        const diagonal = multiplyQuaternion(neutral,
+            multiplyQuaternion(quaternion('Y', 0.1), quaternion('X', 0.1)));
+        for (let i = 0; i < 300; i++) send(diagonal);
+        assert.ok(input.flight.vx > 0 && input.flight.vy < 0);
+        assert.ok(Math.abs(input.movement.command.x + input.movement.command.y) < 0.001);
+        assert.deepEqual(input.movement.profiles.left.mapping.neutral.map((value) => Math.round(value * 1e8)),
+            Object.values(neutral).map((value) => Math.round(value * 1e8)));
+        send(neutral);
+        assert.equal(input.flight.vx, 0);
+        assert.equal(input.flight.vy, 0);
+    });
+}
+
+test('neutral accepts quaternion sign flips; manual centering stops without auto restart', () => {
+    const { input, send, now } = calibratedInput();
+    input.start(now());
+    assert.equal(input.center(now()), true);
+    assert.equal(input.flight.running, false);
+    for (let i = 0; i < 150; i++) {
+        const q = quaternion('Z', 0.9);
+        if (i % 2) for (const key of Object.keys(q)) q[key] *= -1;
+        send(q);
+    }
+    assert.equal(input.movement.error, null);
+    assert.equal(input.flight.running, false);
+    assert.equal(input.movement.capture, null);
+    assert.ok(input.movement.profiles.left.mapping.neutral);
+    input.start(now());
+    assert.equal(input.flight.running, true);
+});
+
+test('moving during neutral capture fails without starting an attempt; retry succeeds', () => {
+    const { input, send, now } = calibratedInput();
+    input.loadProfile(input.exportProfile());
+    send();
+    input.start(now());
+    for (let i = 0; i < 150; i++) send(quaternion('Z', i * 0.003));
+    assert.equal(input.movement.error, 'unstable');
+    assert.equal(input.movement.profiles.left.mapping.neutral, null);
+    assert.equal(input.pendingStart, null);
+    assert.equal(input.flight.running, false);
+    assert.equal(input.attempt.active, false);
+    input.start(now());
+    for (let i = 0; i < 150; i++) send();
+    assert.equal(input.flight.running, true);
+});
+
+for (const interruption of ['stop', 'focus', 'disconnect', 'gap']) {
+    test(`pending neutral capture is canceled by ${interruption}`, () => {
+        const { input, send, now } = calibratedInput();
+        input.loadProfile(input.exportProfile());
+        send();
+        input.start(now());
+        for (let i = 0; i < 70; i++) send();
+        if (interruption === 'stop') input.stop('stopped');
+        if (interruption === 'focus') input.loseFocus();
+        if (interruption === 'disconnect') input.handlers.disconnect();
+        if (interruption === 'gap') input.tick(now() + 500);
+        assert.equal(input.pendingStart, null);
+        assert.equal(input.movement.capture, null);
+        assert.equal(input.movement.profiles.left.mapping.neutral, null);
+        for (let i = 0; i < 200; i++) send();
+        assert.equal(input.flight.running, false);
+        assert.ok(input.force.profiles.left.mapping);
+    });
+}
+
+test('JSON validation is atomic for malformed versions, axes, ranges and force channels', () => {
+    const { input } = calibratedInput();
+    const original = input.movement.profiles.left.mapping;
+    const force = input.force.profiles.left.mapping;
+    const json = input.exportProfile();
+    for (const mutate of [
+        (p) => { p.version = 2; },
+        (p) => { p.hands = {}; },
+        (p) => { p.hands.both = p.hands.left; },
+        (p) => { p.hands.left.movement.xBasis = [0, 0, 0]; },
+        (p) => { p.hands.left.movement.yBasis = p.hands.left.movement.xBasis; },
+        (p) => { p.hands.left.movement.left = null; },
+        (p) => { p.hands.left.movement.deadzoneX = 1; },
+        (p) => { p.response.commandDeadzoneScale = 0; },
+        (p) => { p.hands.left.force.pop(); },
+        (p) => { p.hands.left.force[0].finger = 'thumb'; },
+        (p) => { p.hands.left.force[0].direction = 0; },
+        (p) => { p.hands.left.force[0].span = 0; },
+        (p) => { p.hands.left.force[0].zero = null; },
+        (p) => { p.hands.left.force[0].peakResponse = -10; },
+        (p) => { p.hands.right = structuredClone(p.hands.left); p.hands.right.force = []; },
+    ]) {
+        const value = JSON.parse(json);
+        mutate(value);
+        assert.throws(() => input.loadProfile(JSON.stringify(value)), /invalid_profile/);
+        assert.equal(input.movement.profiles.left.mapping, original);
+        assert.equal(input.force.profiles.left.mapping, force);
+        assert.equal(input.movement.profiles.right.mapping, undefined);
+    }
+    assert.throws(() => input.loadProfile('{broken'), /invalid_profile/);
+});
+
+test('both hands round-trip independently and loaded negative ADC response stays calibrated', () => {
+    const left = calibratedInput();
+    const right = calibratedInput('right');
+    left.input.movement.profiles.right = right.input.movement.profiles.right;
+    left.input.force.profiles.right = right.input.force.profiles.right;
+    const json = JSON.parse(left.input.exportProfile());
+    for (const channel of json.hands.right.force) {
+        channel.direction = -1;
+        channel.peakAdc = channel.zero - channel.peakResponse;
+    }
+    left.input.loadProfile(JSON.stringify(json));
+    assert.ok(left.input.movement.profiles.left.mapping);
+    assert.ok(left.input.movement.profiles.right.mapping);
+    left.input.selectHand('right');
+    left.send(quaternion('X', 0), 900, 'right');
+    assert.equal(left.input.force.reading('right', left.now()).value, 50);
+    assert.equal(left.input.hand, 'right');
+});
+
+test('repeated invalid samples do not flood calibration failure events', () => {
+    const { input, now } = calibratedInput();
+    const raw = { hand: 'left', imu: quaternion('X', 0), adc: [] };
+    for (let i = 1; i <= 100; i++) input.sample(raw, now() + i * 10);
+    assert.equal(input.events.events.filter((event) => event.type === 'calibration_failed' && event.data.reason === 'signal_lost').length, 2);
+});
+
+test('neutral rejects slow endpoint drift even when dispersion is below the limit', () => {
+    const { input, send, now } = calibratedInput();
+    input.loadProfile(input.exportProfile());
+    send();
+    input.start(now());
+    for (let i = 0; i < 150; i++) send(quaternion('Z', Math.max(0, i - 49) * 0.0004));
+    assert.equal(input.movement.error, 'unstable');
+    assert.equal(input.flight.running, false);
+    assert.equal(input.pendingStart, null);
+});
+
+test('loading a single opposite-hand profile selects that hand without reusing old input', () => {
+    const left = calibratedInput();
+    const right = calibratedInput('right');
+    left.input.loadProfile(right.input.exportProfile());
+    assert.equal(left.input.hand, 'right');
+    assert.equal(left.input.ready(left.now()), false);
+    assert.equal(left.input.movement.profiles.right.mapping.neutral, null);
+    assert.ok(left.input.force.profiles.right.mapping);
 });

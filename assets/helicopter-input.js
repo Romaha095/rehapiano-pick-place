@@ -4,6 +4,7 @@ import { GameEventsLogger } from '../js/game-events.js';
 import { MovementController } from './movement.js';
 import { ForceController } from './force.js';
 import { HelicopterAttempt } from './helicopter-attempt.js';
+import { parseCalibrationProfile, serializeCalibrationProfile } from './calibration-profile.js';
 
 /** Device input and calibration lifecycle, independent of the SVG scene. */
 export class HelicopterInput {
@@ -14,7 +15,8 @@ export class HelicopterInput {
         this.events = new GameEventsLogger();
         this.attempt = new HelicopterAttempt(flight, (...args) => this.log(...args));
         this.movement = new MovementController({ commandGain: 2, commandDeadzoneScale: 0.25 });
-        this.force = new ForceController({ combinedCapture: true });
+        this.force = new ForceController({ combinedCapture: true, retainCalibrationOnReconnect: true });
+        this.pendingStart = null;
         this.connecting = false;
         this.reason = 'setup';
         this.frames = { left: null, right: null };
@@ -98,6 +100,55 @@ export class HelicopterInput {
         this.log('user_input', 'button_click', { button: 'select_hand' });
     }
 
+    /** Export all complete hands; a profile contains no session neutral or personal data. */
+    exportProfile() {
+        if (this.busy || this.flight.running) throw new Error('profile_busy');
+        const json = serializeCalibrationProfile(this.movement, this.force);
+        this.log('user_input', 'button_click', { button: 'save_profile' });
+        return json;
+    }
+
+    /** Load both calibrations atomically; sensor freshness and session neutral are not restored. */
+    loadProfile(json) {
+        if (this.busy || this.flight.running) throw new Error('profile_busy');
+        const profile = parseCalibrationProfile(json);
+        if (!this.events.active) {
+            this.events.start();
+            this.events.events.at(-1).frame_id = null;
+        }
+        this.stop('setup');
+        for (const [hand, entry] of Object.entries(profile.hands)) {
+            this.movement.profiles[hand] = { poses: {}, mapping: entry.movement };
+            this.force.profiles[hand] = { steps: {}, mapping: entry.force };
+            delete this.force.filtered[hand];
+            delete this.force.latest[hand];
+            this.force.lastSeen[hand] = -Infinity;
+            this.movement.lastSeen[hand] = -Infinity;
+            this.lastSeen[hand] = -Infinity;
+            this.lastSourceTime[hand] = null;
+            for (const mode of ['movement', 'force']) {
+                this.log('game_state', 'calibration_complete', { calibration: mode, source: 'json_profile', mapping: structuredClone(entry[mode]) }, false, hand);
+            }
+        }
+        this.movement.commandGain = profile.response.commandGain;
+        this.movement.commandDeadzoneScale = profile.response.commandDeadzoneScale;
+        if (!profile.hands[this.hand]) this.hand = Object.keys(profile.hands)[0];
+        this.movement.error = null;
+        this.force.error = null;
+        this.force.errorFinger = null;
+        this.log('user_input', 'button_click', { button: 'load_profile' });
+    }
+
+    /** Explicitly stop before acquiring a new reference; holding a command never recenters it. */
+    center(now) {
+        if (this.busy || !this.fresh(this.movement, now) || !this.movement.profiles[this.hand].mapping) return false;
+        this.stop('stopped');
+        this.movement.startNeutral(this.hand, now);
+        this.log('game_state', 'calibration_start', { calibration: 'movement', step: 'neutral' }, true);
+        this.log('visual_stimulus', 'cue_instruction', { calibration: 'movement', step: 'neutral', duration_ms: 1500 }, true);
+        return true;
+    }
+
     /** Capture calibrated directions and the combined three-second squeeze/hold response. */
     calibrate(mode, action, now) {
         if (this.busy || this.flight.running) return;
@@ -111,7 +162,7 @@ export class HelicopterInput {
             } else if (action === 'apply') {
                 if (!this.fresh(controller, now)) throw new Error('no_data');
                 const mapping = controller.apply(this.hand);
-                this.log('game_state', 'calibration_complete', { calibration: mode, mapping }, true);
+                this.log('game_state', 'calibration_complete', { calibration: mode, mapping: structuredClone(mapping) }, true);
             } else {
                 if (!this.fresh(controller, now)) throw new Error('no_data');
                 controller.start(this.hand, action, now);
@@ -127,18 +178,30 @@ export class HelicopterInput {
 
     start(now, button = 'start_flight') {
         if (!this.ready(now)) return false;
+        this.log('user_input', 'button_click', { button });
+        if (!this.movement.profiles[this.hand].mapping.neutral) {
+            if (!this.center(now)) return false;
+            this.pendingStart = button;
+            return true;
+        }
+        this.beginFlight(now);
+        return true;
+    }
+
+    /** Activate an explicitly requested attempt only after calibration and neutral are valid. */
+    beginFlight(now) {
         this.movement.resetPosition();
         this.attempt.start(now);
         this.flight.start(now);
         this.reason = 'flying';
         this.lastLogged = null;
-        this.log('user_input', 'button_click', { button });
         this.log('game_state', 'phase_change', { phase: 'flight_check',
             command_gain: this.movement.commandGain, command_deadzone_scale: this.movement.commandDeadzoneScale });
-        return true;
     }
 
     stop(reason) {
+        this.pendingStart = null;
+        if (this.movement.capture?.step === 'neutral') this.movement.capture = null;
         const wasRunning = this.flight.running;
         this.attempt.interrupt(reason, performance.now());
         this.flight.stop();
@@ -164,7 +227,7 @@ export class HelicopterInput {
         this.attempt.update(now, reading.value, this.movement.command.x === 0 && this.movement.command.y === 0);
     }
 
-    /** Discard interrupted profiles independently; recovery never resumes flight automatically. */
+    /** Retain applied calibration, invalidate the session reference and discard partial captures. */
     loseHand(hand) {
         const hadData = Number.isFinite(this.lastSeen[hand]);
         const controllers = { movement: this.movement, force: this.force };
@@ -174,10 +237,17 @@ export class HelicopterInput {
             const hasProfile = Boolean(profile.mapping || Object.keys(profile.poses || profile.steps).length);
             if (captured) controller.capture = null;
             if (hasProfile || captured) {
-                if (mode === 'movement' && hand !== this.hand) controller.profiles[hand] = { poses: {} };
-                else controller.reset(hand);
+                if (mode === 'movement') controller.invalidateNeutral(hand);
+                else {
+                    delete controller.filtered[hand];
+                    delete controller.latest[hand];
+                }
+                if (!profile.mapping) {
+                    if (mode === 'movement') controller.profiles[hand] = { poses: {} };
+                    else controller.profiles[hand] = { steps: {}, mapping: null };
+                }
                 if (hand === this.hand) controller.error = 'no_data';
-                this.log('game_state', 'calibration_failed', { calibration: mode, reason: 'signal_lost' }, true, hand);
+                if (hadData || captured) this.log('game_state', 'calibration_failed', { calibration: mode, reason: 'signal_lost' }, true, hand);
             }
             controller.lastSeen[hand] = -Infinity;
         }
@@ -212,6 +282,8 @@ export class HelicopterInput {
             return;
         }
         this.lastSeen[hand] = now;
+        if (this.movement.profiles[hand].mapping && this.movement.error === 'no_data') this.movement.error = null;
+        if (this.force.profiles[hand].mapping && this.force.error === 'no_data') this.force.error = null;
         if (hand === this.hand && this.flight.running) {
             this.flight.input(this.movement.command.x, this.movement.command.y, now);
             if (!this.flight.running) this.stop('signal_lost');
@@ -227,8 +299,16 @@ export class HelicopterInput {
         for (const [mode, controller] of [['movement', this.movement], ['force', this.force]]) {
             try {
                 const result = controller.finish(now);
-                if (result) this.log('game_state', 'calibration_step', { calibration: mode, ...result }, true, result.hand);
+                if (result) {
+                    this.log('game_state', result.step === 'neutral' ? 'calibration_complete' : 'calibration_step',
+                        { calibration: mode, ...result }, true, result.hand);
+                    if (mode === 'movement' && result.step === 'neutral' && this.pendingStart) {
+                        this.pendingStart = null;
+                        if (this.ready(now)) this.beginFlight(now);
+                    }
+                }
             } catch (error) {
+                if (mode === 'movement') this.pendingStart = null;
                 controller.error = error.message;
                 this.log('game_state', 'calibration_failed', { calibration: mode, reason: error.message }, true);
             }
