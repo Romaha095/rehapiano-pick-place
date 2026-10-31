@@ -8,6 +8,7 @@ const { HelicopterInput } = await import('../assets/helicopter-input.js');
 const { EventTypes } = await import('../js/game-events.js');
 const { ForceController } = await import('../assets/force.js');
 const { MovementController } = await import('../assets/movement.js');
+const { ADAPTATION_OPTIONS } = await import('../assets/adaptation-settings.js');
 const { SensorSample } = await import('../js/data-model.js');
 
 const newFlight = () => new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
@@ -18,8 +19,8 @@ const quaternion = (axis, angle) => {
 };
 
 /** Drive the real controllers through all captures with deterministic synthetic samples. */
-function calibratedInput(hand = 'left') {
-    const input = new HelicopterInput(newFlight(), hand);
+function calibratedInput(hand = 'left', adaptationOptions = {}) {
+    const input = new HelicopterInput(newFlight(), hand, adaptationOptions);
     input.streamer.connected = true;
     input.events.start();
     let now = 100;
@@ -699,4 +700,81 @@ test('loading a single opposite-hand profile selects that hand without reusing o
     assert.equal(left.input.ready(left.now()), false);
     assert.equal(left.input.movement.profiles.right.mapping.neutral, null);
     assert.ok(left.input.force.profiles.right.mapping);
+});
+
+for (const hand of ['left', 'right']) {
+    test(`${hand}: real timeout series proposes one mutation, evaluates three attempts and immediately reproposes after a tie`, () => {
+        const { input, send, now } = calibratedInput(hand, { ...ADAPTATION_OPTIONS, seed: 1 });
+        input.start(now());
+        const parent = structuredClone(input.session.series.configuration);
+        const completeTimeouts = () => {
+            for (let i = 0; i < 3; i++) {
+                send();
+                input.attempt.timeout(now());
+                if (i < 2) assert.equal(input.restart(now()), true);
+            }
+        };
+        completeTimeouts();
+        assert.equal(input.adaptation.last.decision, 'propose');
+        assert.equal(input.runtimeRules.forceMin, 20, 'No live mutation before explicit Next series');
+        assert.equal(input.nextSeries(now()), true);
+        assert.equal(input.attempt.rules.forceMin, 15);
+        assert.equal(input.attempt.rules.forceMax, 85);
+        const mapping = input.force.profiles[hand].mapping;
+        input.calibrate('force', 'reset', now());
+        assert.equal(input.force.profiles[hand].mapping, mapping, 'Calibration locked during candidate comparison');
+        completeTimeouts();
+        assert.equal(input.adaptation.lastDecision.decision, 'rollback');
+        assert.equal(input.adaptation.last.decision, 'propose');
+        assert.equal(input.adaptation.lastDecision.reason, 'tie');
+        assert.equal(input.nextSeries(now()), true);
+        assert.deepEqual(input.adaptation.pending.parent.configuration, parent);
+        assert.deepEqual(input.session.series.configuration, input.adaptation.pending.candidate_configuration);
+        assert.equal(input.attempt.rules.forceMin, 15);
+        assert.equal(input.attempt.rules.forceMax, 85);
+        assert.equal(input.session.current.adaptation_history.length, 3);
+        const history = JSON.parse(input.session.exportJson()).sessions[0].adaptation_history;
+        assert.equal(history[1].candidate.valid_attempts.length, 3);
+        assert.equal(history[2].parent.series_id, 1);
+        assert.equal(input.session.series.series_id, 3);
+        input.endSession(now());
+        assert.equal(input.runtimeRules.forceMin, 20);
+        assert.equal(input.runtimeRules.forceMax, 80);
+        assert.ok(input.events.events.some((e) => e.type === 'difficulty_changed'));
+    });
+}
+
+test('session starts draw and export their own seed; retries and next series retain the generator', (t) => {
+    let draws = 0;
+    const seeds = [1, 1000, 1001];
+    t.mock.method(globalThis.crypto, 'getRandomValues', (values) => {
+        values[0] = seeds[draws++];
+        return values;
+    });
+    const { input, send, now } = calibratedInput('left', ADAPTATION_OPTIONS);
+    assert.equal(draws, 0, 'Calibration/setup must not consume a session seed');
+    input.start(now());
+    const firstController = input.adaptation;
+    assert.equal(input.session.current.adaptation_seed, 1);
+    for (let i = 0; i < 3; i++) {
+        send();
+        input.attempt.timeout(now());
+        if (i < 2) input.restart(now());
+    }
+    assert.equal(input.adaptation, firstController);
+    assert.equal(input.session.current.adaptation_history[0].initial_seed, 1);
+    input.nextSeries(now());
+    assert.equal(input.adaptation, firstController);
+    assert.equal(draws, 1);
+    input.endSession(now());
+    input.newSession(now());
+    assert.equal(draws, 2);
+    assert.equal(input.session.current.adaptation_seed, 1000);
+    const exported = JSON.parse(input.session.exportJson());
+    assert.deepEqual(exported.sessions.map((s) => s.adaptation_seed), [1, 1000]);
+    input.endSession(now()); // Discard empty unfinished session, then use the ordinary Start path.
+    input.start(now());
+    assert.equal(draws, 3);
+    assert.equal(input.session.current.adaptation_seed, 1001);
+    assert.equal(input.adaptation.initialSeed, 1001);
 });

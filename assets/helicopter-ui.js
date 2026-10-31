@@ -4,6 +4,7 @@ import { HelicopterInput } from './helicopter-input.js';
 import { HelicopterRenderer } from './helicopter-renderer.js';
 import { CARGO_RULES } from './helicopter-attempt.js';
 import { updateDeliveryCoach, renderDeliveryMotion } from './delivery-coach.js';
+import { ADAPTATION_OPTIONS } from './adaptation-settings.js';
 import { SERIES_LENGTH } from './helicopter-session.js';
 
 /** Localize the device flight check; connection and flight both require explicit actions. */
@@ -25,7 +26,7 @@ async function initializeFlight() {
 
     const flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
     const hand = new URLSearchParams(window.location.search).get('hand') === 'right' ? 'right' : 'left';
-    const input = new HelicopterInput(flight, hand);
+    const input = new HelicopterInput(flight, hand, ADAPTATION_OPTIONS);
     const renderer = new HelicopterRenderer(document, {
         reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
@@ -33,6 +34,7 @@ async function initializeFlight() {
     const listen = (target, type, callback) => target.addEventListener(type, callback, { signal: listeners.signal });
     let lastRefresh = -Infinity;
     let lastCue = '';
+    let lastAdaptation = '';
     let lastCoachStage = null;
     let lastForce = null;
     let lastTilt = null;
@@ -67,7 +69,7 @@ async function initializeFlight() {
     function refresh(now) {
         const busy = input.busy;
         const locked = busy || flight.running || profileLoading;
-        document.getElementById('load-profile').disabled = locked || input.session.configurationLocked;
+        document.getElementById('load-profile').disabled = locked || (input.session.configurationLocked || Boolean(input.adaptation.pending));
         document.getElementById('save-profile').disabled = locked ||
             !input.movement.profiles[input.hand].mapping || !input.force.profiles[input.hand].mapping;
         document.querySelectorAll('[data-center]').forEach((element) => {
@@ -90,7 +92,7 @@ async function initializeFlight() {
             const required = mode === 'force' ? ['rest', 'squeeze', 'hold'] : ['rest', 'up', 'down', 'left', 'right'];
             document.querySelectorAll(`[data-mode="${mode}"]`).forEach((element) => {
                 const action = element.dataset.action;
-                element.disabled = locked || input.session.configurationLocked || (action !== 'reset' && !available) ||
+                element.disabled = locked || (input.session.configurationLocked || Boolean(input.adaptation.pending)) || (action !== 'reset' && !available) ||
                     (action === 'apply' && !required.every((step) => stages[step])) ||
                     (!['rest', 'reset', 'apply'].includes(action) && !stages.rest);
                 element.classList.toggle('completed', Boolean(stages[action]));
@@ -122,7 +124,7 @@ async function initializeFlight() {
         const attempt = input.attempt;
         const session = input.session;
         const currentSeries = session.series;
-        document.getElementById('session-calibration-status').hidden = !session.configurationLocked;
+        document.getElementById('session-calibration-status').hidden = !(session.configurationLocked || input.adaptation.pending);
         document.getElementById('calibration-end-session').hidden = !session.active;
         document.getElementById('continue-flight').textContent = t(session.current?.status === 'ended' ? 'series.new_session' :
             currentSeries?.status === 'complete' ? 'series.next_series' : session.current ? 'series.continue' : 'series.start_session');
@@ -138,6 +140,33 @@ async function initializeFlight() {
             s: currentSeries.metrics.S.toFixed(1), fit: currentSeries.metrics.FIT.toFixed(1),
             successes: currentSeries.metrics.successful_deliveries, total: SERIES_LENGTH,
         }) : '';
+        const adaptationStatus = document.getElementById('adaptation-status');
+        const change = input.adaptation.last;
+        adaptationStatus.hidden = preview || !change;
+        if (change) adaptationStatus.textContent = [input.adaptation.lastDecision, change].filter(Boolean).map((change) => {
+            const restoring = ['rollback', 'cancel'].includes(change.decision);
+            const before = restoring ? change.candidate_configuration : change.parent.configuration;
+            const after = restoring ? change.parent.configuration : change.candidate_configuration || before;
+            const details = change.component === 'force'
+                ? t('adaptation.force_change', { fromMin: before.rules.forceMin, fromMax: before.rules.forceMax,
+                    toMin: after.rules.forceMin, toMax: after.rules.forceMax })
+                : change.component === 'zone' ? t('adaptation.zone_change', { from: before.zone.width, to: after.zone.width }) : '';
+            return t('adaptation.summary', {
+                decision: t(`adaptation.decision.${change.decision}`),
+                direction: change.component ? t(`adaptation.direction.${restoring ? 'restore' : change.direction}`) : '',
+                details, reason: t(`adaptation.reason.${change.reason}`, { fit: change.parent.metrics.FIT.toFixed(1) }),
+            });
+        }).join(' ');
+        if (!adaptationStatus.hidden && adaptationStatus.textContent !== lastAdaptation) {
+            input.log('visual_stimulus', 'feedback_neutral', { target: 'adaptation',
+                decision: change.decision, reason: change.reason, text: adaptationStatus.textContent });
+            lastAdaptation = adaptationStatus.textContent;
+        }
+        const activeRules = currentSeries?.configuration.rules || input.runtimeRules;
+        document.getElementById('force-band-label').textContent = t('cargo.band', { min: activeRules.forceMin, max: activeRules.forceMax });
+        const forceBand = document.getElementById('force-band');
+        forceBand.style.left = `${activeRules.forceMin}%`;
+        forceBand.style.width = `${activeRules.forceMax - activeRules.forceMin}%`;
         const neutralState = flight.running && !preview ? input.getNeutralState() : null;
         const coachStage = updateDeliveryCoach(document, attempt, neutralState, t);
         const coachVisible = Boolean(coachStage);
@@ -357,7 +386,7 @@ async function initializeFlight() {
         renderer.render(preview ? previewState : flight, preview ? previewReading : reading,
             t(preview ? 'flight.preview' : ['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`),
             performance.now(), preview ? null : input.attempt);
-        const band = preview || reading.kind !== 'calibrated' ? 'missing' : reading.value < CARGO_RULES.forceMin ? 'low' : reading.value > CARGO_RULES.forceMax ? 'high' : 'in';
+        const band = preview || reading.kind !== 'calibrated' ? 'missing' : reading.value < input.attempt.rules.forceMin ? 'low' : reading.value > input.attempt.rules.forceMax ? 'high' : 'in';
         const forceGuidance = document.getElementById('force-guidance');
         forceGuidance.textContent = t(`cargo.force.${band}`);
         forceGuidance.setAttribute('data-band', band);

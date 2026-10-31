@@ -2,13 +2,13 @@
 
 ## Current agreements — 2026-10-31
 
-APP_DESCRIPTION.md is the current gameplay specification; game-config.yaml records agreed settings and planned results. This plan is not authorization: the user selects each implementation stage. The user has authorized single-attempt G/W/S/FIT, verification, a 45-second timeout from Start attempt and a remaining-time display at the top. W and stopping inside B use inclusive ±3° per calibrated axis, retaining the original tolerance if wider. Outside B retains 0.25 calibrated dead-zone width. A live two-axis neutral indicator shows the active tolerances. The user has now authorized three-valid-attempt series, explicit session lifecycle, reproducible positions and history/configuration snapshots. Automatic mutations and manual simulation remain deferred.
+APP_DESCRIPTION.md is the current gameplay specification; game-config.yaml records agreed settings and planned results. This plan is not authorization: the user selects each implementation stage. The user has authorized single-attempt G/W/S/FIT, verification, a 45-second timeout from Start attempt and a remaining-time display at the top. W and stopping inside B use inclusive ±3° per calibrated axis, retaining the original tolerance if wider. Outside B retains 0.25 calibrated dead-zone width. A live two-axis neutral indicator shows the active tolerances. The user has now authorized three-valid-attempt series, explicit session lifecycle, reproducible positions and history/configuration snapshots. Automatic force-band/zone-size mutations are now authorized with the device game bounds recorded below; manual simulation remains deferred.
 
 This revision replaces the contradictory earlier plan rather than retaining obsolete instructions under an override notice.
 
 ## Current implementation
 
-- Main page: separate calibration and map/attempt screens, one selected hand, force target 20–80%, confirmed pickup/release, one fixed stabilization window, results and explicit Next attempt/Retry/Next series/End session. Attempt and completed-series G/W/S/FIT, frozen configurations and a 45-second per-attempt timeout are implemented; adaptation remains deferred.
+- Main page: separate calibration and map/attempt screens, one selected hand, force target 20–80%, confirmed pickup/release, one fixed stabilization window, results and explicit Next attempt/Retry/Next series/End session. Attempt and completed-series G/W/S/FIT, frozen configurations and a 45-second per-attempt timeout are implemented; boundary-only adaptation is now implemented.
 - Existing movement/force controllers are reused; movement-test.html remains compatible as a separate preview. Original images and scene artwork are retained.
 - Reference ../Rescue_Helicopter_Level_01 supplies requirements and graphics. Gameplay and metrics will be implemented from scratch, not imported.
 - SDK manifesto loading is not implemented; YAML and planned results still require integration.
@@ -26,7 +26,7 @@ This revision replaces the contradictory earlier plan rather than retaining obso
 - Timeout is 45 seconds from Start attempt, including pickup; show remaining time at the top. Pickup: >30% for 200 ms within 24 units of cargo attachment; release: <10% for 200 ms. Force target: 20–80%, inclusive. Single-attempt metrics are implemented; zero measurable carrying duration after pickup is invalid, reliable no-pickup timeout gives G=W=0.
 - Input loss/invalidity stops and invalidates: retain reason, exclude from three, do not assign zero scores. Explicit Retry after recovery restarts the same setup.
 - No pause/resume. Stop/focus loss interrupts and excludes an attempt; explicit Retry repeats its slot. Valid outcomes advance only via Next attempt; three valid results wait for Next series or End session. Earlier records and calibration are retained.
-- Five valid attempts per series, including failures. Afterward show results and wait for Next Series or End Session. Early ending discards unfinished series and their attempts, retaining completed series only; if none completed, delete the session.
+- Three valid attempts per series, including failures. Afterward show results and wait for Next Series or End Session. Early ending discards unfinished series and their attempts, retaining completed series only; if none completed, delete the session.
 - G/W are time-weighted per attempt, with series arithmetic means. Attempt S is 0 or 100; series S is delivery success percentage. FIT = 0.4 × G + 0.4 × W + 0.2 × S.
 - Retain initial A/B positions and 120 × 120 B zone. Start over A without attaching cargo. Remove the central building in later scene work. Other buildings are passable scenery; flight is bounded by the scene.
 - Show force/band, mode/phase, progress, time, stabilization and corrective/release guidance, then result/reason and G/W/S/FIT; series aggregation is implemented only for three valid outcomes. Use text plus graphics and SK/EN parity.
@@ -75,20 +75,23 @@ Calibration discussion is in progress. Gesture and force-basis agreements do not
 ### 4. Metrics and results
 
 - [x] Implement single-attempt G/W/S and a reusable FIT function, retaining G/W on valid failures and null scores on invalid/interrupted attempts.
-- [x] Implement exactly three valid attempts per series, explicit lifecycle and reproducible positions; no automatic mutations.
+- [x] Implement exactly three valid attempts per series, explicit lifecycle and reproducible positions; boundary-only adaptation is implemented in stage 5.
 - [x] Verify 8/10 force seconds → G=80; 1.5/2 window seconds → W=75; G=80/W=75/S=100 → FIT=82.
 - [x] Preserve attempt/series/session histories, mode/hand, immutable runtime configuration and zone snapshots, timings/frame correlation and exclusion reasons; expose a page-local JSON download.
 - [x] Document elapsed-time half-open intervals, inclusive force/neutral/zone boundaries, fixed W clipping, timeout precedence, no-pickup and zero-duration cases, full-precision storage and display rounding. Missing data never becomes zero performance.
 
-### 5. Adaptation — provisionally retained algorithm
+### 5. Adaptation — implemented (1+1) ES
 
-- [ ] Resolve steps, bounds and explicit discomfort/fatigue control before automatic changes. Reported discomfort/fatigue prevents increases; do not infer it from FIT.
-- [ ] Parent FIT >85: harder; <70: easier; otherwise keep. Target interval: 70–80.
-- [ ] Mutate one parameter: force-band width around unchanged target, or zone width/height together around unchanged center. Position is variety, not ranked difficulty.
-- [ ] For |G−W| ≥10 choose stronger for harder, weaker for easier; otherwise reproducible random selection. At bounds try the other parameter, then retain if neither can change.
-- [ ] Evaluate a candidate via a separate three-valid-attempt series using the same position sequence and mode. Never mutate inside a series.
-- [ ] Accept only strict improvement in distance to [70,80]; ties/worse retain parent. Reject harder candidates below 70. No decisions from incomplete series.
-- [ ] Save parent/candidate configurations, metrics, decision and reason.
+- [x] User agreed device settings: force midpoint 50%, initial full width 60, width step 10 and bounds [20,80]; square zone initially 120, side step 10 and bounds [80,160]. These are game settings, not clinical limits.
+- [x] Parent FIT >85: harder; <70: easier; 70–85 inclusive: keep. Target interval for D: 70–80.
+- [x] Mutate exactly one parameter: force-band width around unchanged midpoint, or zone width/height together around unchanged center. Position is variety.
+- [x] For |G−W| ≥10 choose stronger for harder, weaker for easier; otherwise seeded LCG selection. At a bound try the other parameter; retain if both exhausted.
+- [x] Three-valid-attempt parent and separate real three-valid-attempt candidate, including valid failures; identical position centers and order (horizontal-v2: [0,-40,40]). Invalid/interrupted retries retain the slot.
+- [x] Recompute and validate completed series before decisions. Harder candidates with FIT>=70 are accepted; FIT<70 rolls back. Easier candidates require strict D improvement. Immediately propose from the winning completed measurement when its FIT is >85/<70.
+- [x] Preserve parent/candidate snapshots/results, settings, RNG states, decision/time/reason in immutable session history and JSON. Apply changes only at explicit Next series; lock calibration during pending comparison.
+- [x] SK/EN UI reports numeric changes, decisions and reasons; rendered force band, feedback and scoring use actual series settings. Shared SDK files unchanged.
+- [x] Cancel a pending proposal on session end, restore parent, record cancellation without scoring incomplete attempts. The winning completed series supplies the next parent measurement immediately, without a replay.
+- Discomfort/fatigue control explicitly deferred by the user's later instruction; no control or automatic block is included. Simulation remains deferred, without invented simulation presets.
 
 ### 6. SDK/platform integration and verification
 
@@ -99,7 +102,7 @@ Calibration discussion is in progress. Gesture and force-basis agreements do not
 
 ## Remaining questions
 
-See APP_DESCRIPTION.md implementation gates and game-config.yaml unresolved settings. Calibration/device values, simulation presets and adaptation bounds are not agreed. Defer stretchable/multisegment rope physics, obstacles, tremor assessment, route scoring and machine learning.
+See APP_DESCRIPTION.md implementation gates and game-config.yaml unresolved settings. Simulation presets and platform mapping remain open; device adaptation game bounds are agreed in stage 5. Defer stretchable/multisegment rope physics, obstacles, tremor assessment, route scoring and machine learning.
 
 ## Flight-check verification
 
@@ -212,3 +215,33 @@ Final verification for series/session stage: **97 automated checks passed** (8 s
 - User requested G to stop changing at the same deadline as W. Clip both in-band time and the G denominator at the exact W-window end, including an update that crosses preparation completion and/or window expiry. Later force drops during release no longer lower G; later in-band holding cannot raise it. S remains determined at actual release/timeout; invalid input still invalidates the attempt.
 - Early release/timeout retains accumulated G; if the window never starts, accumulate G until release/timeout as before. The carrying_ms result field now describes the scored carrying interval, excluding post-window time.
 - Updated metric implementation, affected expectations, specification and configuration. Only two focused checks run: deadline clipping/frozen values after later force changes; confirmed release after the deadline retaining G/W. Both passed. `git diff --check` passed; no full-suite, browser or hardware check.
+
+## (1+1) ES mutations and acceptance — 2026-10-31
+
+- Added assets/evolution-strategy.js and explicit user-approved device settings in assets/adaptation-settings.js. The UI enables adaptation for device gameplay; no simulation input/preset was added. Series now use five valid attempts for both parent and candidate, superseding the earlier three-attempt stage.
+- Parent boundary proposes one force-band or zone-size mutation. Candidate acceptance requires strictly smaller distance to [70,80]; ties/worse and harder FIT<70 roll back. A fresh unchanged parent series follows evaluation before another proposal. Changes apply on explicit Next series. Incomplete/unreliable/comparison-incompatible data cannot consume a proposal. Session end cancels unevaluated proposals and restores the parent without comparing incomplete results.
+- Runtime force scoring, warnings, range marker/label and zone rendering use recorded candidate settings. SK/EN status displays proposal, acceptance, rollback/cancellation and reasons. JSON history includes settings, configurations, completed parent/candidate records, selection state, distances and decision times. Supported difficulty_changed/feedback_neutral events retain existing source-frame/UI-only conventions.
+- Per the user's subsequent explicit instruction, discomfort/fatigue controls and their automatic block are deferred, superseding the initial stage-5 request. No such control is claimed as implemented or tested.
+- Verification: 110 automated checks passed across nine files (8 adaptation, 48 input/flight, 8 session, 11 attempt, 3 UI/locale/layout, 15 metrics, 8 preparation, 5 coach, 4 physics). Coverage includes exact proposal boundaries 70/85, distance boundaries 70/80, G/W difference 10, reproducible random selection below 10, both mutation bounds/fallback, strict acceptance/equality/worsening, harder FIT<70 rejection, invalid/partial series, center/order parity, retry, both-hand real-controller timeout/candidate/rollback flows, candidate band scoring/endpoints, SK/EN UI and cancellation/export. These use synthetic input; there was no browser or physical-device validation.
+- HTML unique IDs/static locale references, complete SK/EN key/placeholder parity, YAML parsing/agreed settings and git diff --check passed. Shared SDK files are unchanged.
+
+## Restore three-attempt series — 2026-10-31
+
+- User requested three valid attempts again for both parent and candidate. SERIES_LENGTH=3 and horizontal-v2 offsets [0,-40,40] now govern series completion, aggregate denominators and adaptation reliability checks.
+- Updated current specification/configuration, SK/EN candidate text and related expectations. Adaptation thresholds, mutation bounds and acceptance rules remain unchanged. This supersedes the five-attempt length in the preceding adaptation-stage history.
+- Verification: 67 focused checks passed (8 session, 8 adaptation, 48 input/flight, 3 UI); YAML three-attempt settings and SK/EN key/placeholder parity passed. git diff --check passed. No browser or physical-device validation.
+
+## Continuous mutation without a parent replay — 2026-10-31
+
+- User requested immediate further mutation when FIT remains too high. Preserve the existing >85 threshold and inclusive 70–85 hold interval; series remain three valid attempts.
+- Harder candidates with FIT>=70 now become the parent even if D is equal or larger (97→100 is accepted). FIT<70 rejects them. Easier candidates retain strict-D acceptance. This supersedes the earlier universal strict-D rule.
+- After acceptance/rejection, immediately prepare a new candidate from the winner's existing completed series when its FIT is >85/<70; no additional parent-only series is required. With in-range FIT or exhausted bounds, retain settings. Each candidate still changes one parameter and evaluates three real valid attempts with matching centers/order; no live series mutations occur.
+- Save evaluation and next proposal/retention as separate immutable history/events, with the just-completed series decision time. SK/EN UI displays both. Pending-proposal cancellation after acceptance restores the new accepted parent.
+- Verification: 70 focused checks passed (11 adaptation, 48 input/flight, 8 session, 3 UI). Includes 97→100 acceptance with immediate mutation, exact 70/85 boundaries, consecutive candidates, rejection followed by immediate reproposal, bounds, preservation of the new parent on cancellation and actual SK/EN-ready UI decision/proposal flow. YAML contract, full SK/EN key/placeholder parity and git diff --check passed. Synthetic input only; no browser or hardware validation.
+
+## Random seed per session — 2026-10-31
+
+- User approved independent 50/50 selection for |G−W|<10 with a fresh random seed per session, rather than restarting seed=1. Keep the >=10 stronger/weaker rule and parameter-bound fallback unchanged; repeated component choices remain allowed.
+- Runtime uses crypto.getRandomValues for the 32-bit initial seed on explicit session creation; setup/calibration does not consume a seed. Retries and next candidate series keep the generator. New session and Start after discarding an empty session each draw a fresh seed. Explicit seeds remain supported for deterministic replay/tests.
+- Persist adaptation_seed in session JSON before the first result, initial_seed in each adaptation record, and seed/state/decisions in history/events. Update assets/adaptation-settings.js, assets/evolution-strategy.js, assets/helicopter-input.js, specification/configuration and relevant tests.
+- Verification: 64 focused checks passed (12 adaptation, 49 input/flight, 3 UI). Mocked entropy verifies new-session seed draws, no reseed on retry/next series, seed=0 support, deterministic replay and JSON/history seed retention. Synthetic input only; no browser or physical-device validation.

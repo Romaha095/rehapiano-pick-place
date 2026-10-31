@@ -88,15 +88,16 @@
                         <span id="force-value">—</span>
                     </div>
                     <div class="force-track" aria-hidden="true">
-                        <span class="cargo-force-band"></span>
+                        <span id="force-band" class="cargo-force-band"></span>
                         <span id="force-marker" class="force-marker" hidden></span>
                     </div>
                     <div class="force-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
                     <p id="force-status" class="sr-only"></p>
-                    <p class="cargo-band-label" data-i18n="cargo.band"></p>
+                    <p id="force-band-label" class="cargo-band-label"></p>
                     <p id="force-guidance"></p>
                 </section>
                 <div class="flight-controls">
+                    <p id="adaptation-status" hidden role="status" aria-live="polite"></p>
                     <div class="device-actions">
                         <button id="start-flight" type="button" data-i18n="start"></button>
                         <button id="stop-flight" type="button" data-i18n="stop"></button>

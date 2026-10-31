@@ -179,3 +179,24 @@ test('delivery is final immediately at release; later landing never changes its 
     assert.equal(attempt.physics.mode, 'idle');
     assert.deepEqual(attempt.cargo, { x: -47, y: 490 });
 });
+
+test('candidate force band drives actual G, inclusive endpoints, feedback and recorded runtime rules', () => {
+    const { flight, attempt, events } = setup();
+    const rules = { forceMin: 25, forceMax: 75 };
+    attempt.start(0, { configuration: { rules }, zone: { x: 1300, y: 413, width: 110, height: 110 } });
+    flight.start(0);
+    pickup(attempt);
+    attempt.update(200, 25, true);
+    attempt.update(1200, 24, true);
+    attempt.update(2200, 75, true);
+    attempt.update(3200, 76, true);
+    attempt.timeout(4200);
+    assert.equal(attempt.result.metrics.G, 50);
+    assert.equal(attempt.result.metrics.carrying_ms, 4000);
+    assert.deepEqual(events.filter((e) => e.type === 'round_start').at(-1).data.rules, attempt.rules);
+    assert.equal(attempt.rules.pickupThreshold, 30);
+    assert.equal(attempt.rules.releaseThreshold, 10);
+    const feedback = events.filter((e) => e.data.target === 'force_band');
+    assert.deepEqual(feedback.slice(-3).map((e) => e.data.state), ['low', 'in', 'high']);
+    assert.deepEqual(attempt.zone, { x: 1300, y: 413, width: 110, height: 110 });
+});

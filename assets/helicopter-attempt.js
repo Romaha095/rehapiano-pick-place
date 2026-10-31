@@ -12,6 +12,7 @@ export const CARGO_RULES = Object.freeze({
 export class HelicopterAttempt {
     constructor(flight, emit = () => {}, { timeoutMs = CARGO_RULES.timeoutMs } = {}) {
         if (timeoutMs !== null && (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) throw new Error('Invalid attempt timeout');
+        this.rules = { ...CARGO_RULES };
         this.timeoutMs = timeoutMs;
         this.flight = flight;
         this.emit = emit;
@@ -46,6 +47,7 @@ export class HelicopterAttempt {
         if (this.physics.mode === 'falling') this.event('visual_stimulus', 'animation_end', { target: 'cargo', animation: 'fall', reason: 'restart' });
         this.id++;
         this.context = context;
+        this.rules = { ...CARGO_RULES, ...context.configuration?.rules };
         if (context.zone) this.zone = Object.freeze({ ...context.zone });
         this.phase = 'pickup';
         this.startedAt = now;
@@ -67,7 +69,7 @@ export class HelicopterAttempt {
         this.flight.x = 0;
         this.flight.y = 0;
         this.flight.bounds.maxY = 447;
-        this.event('game_state', 'round_start', { rules: CARGO_RULES, timeout: this.timeoutMs });
+        this.event('game_state', 'round_start', { rules: this.rules, timeout: this.timeoutMs });
         this.event('visual_stimulus', 'target_shown', { target: 'cargo_and_delivery_zone', zone: this.zone });
     }
 
@@ -101,7 +103,7 @@ export class HelicopterAttempt {
         this.lastNow = now;
         this.force = force;
         this.neutral = neutral;
-        const band = force < CARGO_RULES.forceMin ? 'low' : force > CARGO_RULES.forceMax ? 'high' : 'in';
+        const band = force < this.rules.forceMin ? 'low' : force > this.rules.forceMax ? 'high' : 'in';
         if (band !== this.forceBand) {
             this.forceBand = band;
             this.event('visual_stimulus', band === 'in' ? 'progress_updated' : 'feedback_warning',

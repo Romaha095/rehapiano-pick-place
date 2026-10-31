@@ -30,7 +30,7 @@ specification:
   updated: "2026-10-31"
   status: agreed_rules_with_open_settings
   implementation_authorized: true
-  authorized_scope: device_series_and_session_without_mutations
+  authorized_scope: device_series_session_and_evolution_strategy
   runtime_manifest_loading_implemented: false
   primary_input: device
   pause_supported: false
@@ -249,10 +249,10 @@ series:
   transitions: explicit_next_attempt_retry_next_series_end_session
   unfinished_series_on_end: discard_with_its_attempts
   session_without_completed_series_on_end: delete
-  adaptation_implemented: false
+  adaptation_implemented: true
 
 adaptation:
-  status: provisionally_agreed_algorithm_steps_and_bounds_open
+  status: implemented_with_agreed_device_game_bounds
   target_fit_interval: [70, 80]
   propose_easier_below: 70
   propose_harder_above: 85
@@ -262,11 +262,40 @@ adaptation:
   component_selection_difference_points: 10
   candidate_evaluation_valid_attempts: 3
   same_parent_candidate_position_sequence: true
-  acceptance: strictly_smaller_distance_to_target_interval
+  acceptance:
+    harder: fit_at_least_70_regardless_of_distance
+    easier: strictly_smaller_distance_to_target_interval
   harder_candidate_minimum_fit: 70
-  tie: retain_parent
-  reported_discomfort_fatigue_blocks_increase: true
-  discomfort_fatigue_control_status: unresolved
+  tie: harder_accept_easier_retain_parent
+  discomfort_fatigue_control_status: deferred_by_user
+  runtime_settings_module: assets/adaptation-settings.js
+  runtime_manifest_loading: false
+  mode: device
+  force_band:
+    unchanged_target_percent: 50
+    initial_width: 60
+    width_step: 10
+    width_bounds: [20, 80]
+  zone:
+    initial_size: [120, 120]
+    side_step: 10
+    side_bounds: [80, 160]
+    unchanged_center: true
+  random_selection:
+    algorithm: LCG_32bit
+    seed_per_session: random_uint32_from_crypto_getRandomValues
+    persist_seed: session_adaptation_seed_and_record_initial_seed
+    explicit_seed_override: deterministic_replay_and_tests
+    reseed_within_session: false
+    repeated_component_allowed: true
+    multiplier: 1664525
+    increment: 1013904223
+    force_when_state_below: 2147483648
+  application: explicit_next_series_only
+  candidate_end_before_completion: cancel_restore_parent_without_comparison
+  next_parent: winning_completed_series_without_replay
+  followup_proposal: immediate_from_winner_after_evaluation
+  calibration_change: blocked_while_proposal_pending
 
 # No defaults until the corresponding stage is discussed.
 # Names are documentation keys, not new SDK input fields.
@@ -277,10 +306,6 @@ unresolved_settings:
   simulation:
     - keyboard_mapping_and_force_behavior
     - numeric_checking_preset
-  adaptation:
-    - force_and_zone_bounds_and_mutation_steps
-    - reproducible_selection_details
-    - explicit_discomfort_fatigue_control
   integration:
     - sdk_platform_result_mapping_including_final_score
     - event_payloads_save_export_and_recording_lifecycle
@@ -316,7 +341,7 @@ result_schema:
   - name: adaptation_history
     type: array
     required: true
-    description: "Parent/candidate configurations and series, decisions and reasons; empty until adaptation occurs"
+    description: "Parent/candidate configurations and series, decisions, RNG states, reasons and proposal cancellations"
 
 localization:
   game_title:

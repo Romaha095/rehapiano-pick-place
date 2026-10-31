@@ -66,6 +66,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     const locales = Object.fromEntries(['sk', 'en'].map((lang) => [lang,
         JSON.parse(readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), 'utf8'))]));
     const globals = {
+        crypto: { getRandomValues: (values) => { values[0] = 1; return values; } },
         window: win, document: doc, performance: { now: () => now },
         fetch: async (url) => ({ ok: true, json: async () => locales[url.includes('/en.') ? 'en' : 'sk'] }),
         requestAnimationFrame: (callback) => { render = callback; return 1; }, cancelAnimationFrame() {},
@@ -240,12 +241,18 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('next-series').hidden, false);
     get('save-results').click();
     const completeHistory = JSON.parse(await savedProfile.text());
+    assert.equal(completeHistory.sessions[0].adaptation_seed, 1);
+    assert.equal(completeHistory.sessions[0].adaptation_history[0].initial_seed, 1);
     assert.equal(completeHistory.sessions[0].series[0].valid_attempts.length, 3);
     assert.equal(completeHistory.sessions[0].series[0].interrupted_attempts.length, 1);
     assert.equal(completeHistory.sessions[0].series[0].metrics.S, 100 / 3);
     const zones = completeHistory.sessions[0].series[0].valid_attempts.map((a) => a.zone.x);
     assert.deepEqual(zones, [1295, 1255, 1335]);
+    assert.match(get('adaptation-status').textContent, /Candidate.*Easier.*Force band 20–80% → 15–85%/);
     get('next-series').click();
+    assert.equal(get('force-band-label').textContent, 'Target: 15–85%');
+    assert.equal(get('force-band').style.left, '15%');
+    assert.equal(get('force-band').style.width, '70%');
     for (let i = 0; i < 10; i++) send('X', 0, 1000);
     assert.match(get('session-progress').textContent, /Series 2 · valid attempts: 0 \/ 3/);
     assert.equal(get('delivery-zone').attributes.x, '1295');
@@ -257,9 +264,23 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(endedHistory.sessions[0].series[0].status, 'complete');
     assert.equal(endedHistory.sessions[0].series.length, 1);
     assert.equal(endedHistory.sessions[0].attempts.length, 4);
+    assert.equal(endedHistory.sessions[0].adaptation_history.at(-1).decision, 'cancel');
+    assert.equal(endedHistory.sessions[0].adaptation_history.at(-1).candidate, null);
     get('new-session').click();
     for (let i = 0; i < 10; i++) send('X', 0, 1000);
     assert.match(get('session-progress').textContent, /Series 1 · valid attempts: 0 \/ 3/);
+    // Complete a parent and its easier candidate; the third series must immediately be a new candidate.
+    for (let series = 0; series < 2; series++) {
+        for (let slot = 0; slot < 3; slot++) {
+            if (slot) get('restart-attempt').click();
+            for (let frame = 0; frame < 4510; frame++) send('X', 0, 1000);
+        }
+        if (series === 0) get('next-series').click();
+    }
+    assert.match(get('adaptation-status').textContent, /Candidate rejected; parent retained:.*Candidate for the next three-attempt series:/);
+    get('next-series').click();
+    assert.match(get('session-progress').textContent, /Series 3 · valid attempts: 0 \/ 3/);
+    assert.equal(get('force-band-label').textContent, 'Target: 15–85%');
     get('back-calibration').click();
     assert.equal(get('flight-screen').hidden, true);
     assert.equal(get('calibration-screen').hidden, false);

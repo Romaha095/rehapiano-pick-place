@@ -6,11 +6,16 @@ import { ForceController } from './force.js';
 import { HelicopterAttempt, CARGO_RULES } from './helicopter-attempt.js';
 import { parseCalibrationProfile, serializeCalibrationProfile } from './calibration-profile.js';
 import { HelicopterSession } from './helicopter-session.js';
+import { EvolutionStrategy } from './evolution-strategy.js';
 import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
 
 /** Device input and calibration lifecycle, independent of the SVG scene. */
 export class HelicopterInput {
-    constructor(flight, hand = 'left') {
+    constructor(flight, hand = 'left', adaptationOptions = {}) {
+        this.adaptationOptions = structuredClone(adaptationOptions);
+        // Placeholder until explicit session start; no random seed is consumed during setup.
+        this.adaptation = new EvolutionStrategy({ ...adaptationOptions, seed: adaptationOptions.seed ?? 0 });
+        this.runtimeRules = { ...CARGO_RULES };
         this.flight = flight;
         this.hand = hand;
         this.streamer = new StreamerClient();
@@ -20,6 +25,7 @@ export class HelicopterInput {
             this.log(category, type, data, sensor);
             if (category === 'game_state' && type === 'round_end') {
                 this.session.recordAttempt(data, this.attempt.lastNow, sensor ? this.frames[this.hand] : null);
+                this.completeSeries(sensor);
             }
         });
         this.baseZone = { ...this.attempt.zone };
@@ -124,7 +130,7 @@ export class HelicopterInput {
 
     /** Load both calibrations atomically; sensor freshness and session neutral are not restored. */
     loadProfile(json) {
-        if (this.busy || this.flight.running || this.session.configurationLocked) throw new Error('profile_busy');
+        if (this.busy || this.flight.running || (this.session.configurationLocked || this.adaptation.pending)) throw new Error('profile_busy');
         const profile = parseCalibrationProfile(json);
         if (this.session.active && !profile.hands[this.hand]) throw new Error('profile_busy');
         if (!this.events.active) {
@@ -169,7 +175,7 @@ export class HelicopterInput {
 
     /** Capture calibrated directions and the combined three-second squeeze/hold response. */
     calibrate(mode, action, now) {
-        if (this.busy || this.flight.running || this.session.configurationLocked) return;
+        if (this.busy || this.flight.running || this.session.configurationLocked || this.adaptation.pending) return;
         const controller = mode === 'force' ? this.force : this.movement;
         this.log('user_input', 'button_click', { button: action, calibration: mode });
         try {
@@ -196,7 +202,7 @@ export class HelicopterInput {
 
     start(now, button = 'start_flight') {
         if (!this.ready(now) || this.flight.running || this.session.current?.status === 'ended') return false;
-        if (!this.session.current && !this.session.start(now, this.sessionConfiguration())) return false;
+        if (!this.session.current && !this.beginSession(now)) return false;
         if (!this.session.canStartAttempt) return false;
         this.log('user_input', 'button_click', { button });
         if (!this.movement.profiles[this.hand].mapping.neutral) {
@@ -242,7 +248,7 @@ export class HelicopterInput {
     /** Snapshot actual game settings and selected-hand calibration, excluding absolute session neutral. */
     sessionConfiguration() {
         const calibration = JSON.parse(serializeCalibrationProfile(this.movement, this.force));
-        return { mode: 'device', hand: this.hand, rules: { ...CARGO_RULES }, physics: { ...CARGO_PHYSICS_RULES }, timeout_ms: this.attempt.timeoutMs,
+        return { mode: 'device', hand: this.hand, rules: { ...this.runtimeRules }, physics: { ...CARGO_PHYSICS_RULES }, timeout_ms: this.attempt.timeoutMs,
             zone: { ...this.baseZone }, flight: { max_speed: this.flight.maxSpeed, stale_ms: this.flight.staleMs,
                 bounds: { ...this.baseBounds }, command_gain: this.movement.commandGain,
                 command_deadzone_scale: this.movement.commandDeadzoneScale }, calibration: calibration.hands[this.hand] };
@@ -254,21 +260,62 @@ export class HelicopterInput {
         catch { return false; }
     }
 
-    /** Explicitly begin the next series; no automatic configuration mutation is performed. */
+    /** Process completed real series only; the next setup is applied at an explicit series start. */
+    completeSeries(sensor = false) {
+        const outcome = this.adaptation.complete(this.session.series);
+        if (!outcome) return;
+        this.nextConfiguration = outcome.configuration;
+        const records = [outcome.record, ...(outcome.next_record ? [outcome.next_record] : [])];
+        this.session.updateCurrent({ adaptation_history: [...this.session.current.adaptation_history, ...records] });
+        for (const record of records) {
+            this.log('game_state', 'difficulty_changed', { ...record, effective: 'next_series' }, sensor);
+        }
+    }
+
+    /** Apply only the two permitted difficulty parameters; never restore/change calibration or response. */
+    applyDifficulty(configuration) {
+        this.runtimeRules.forceMin = configuration.rules.forceMin;
+        this.runtimeRules.forceMax = configuration.rules.forceMax;
+        this.baseZone = { ...configuration.zone };
+    }
+
+    /** Explicitly begin the next series with the proposal, retained setup or rollback. */
     nextSeries(now) {
-        if (!this.ready(now) || !this.session.nextSeries(now, this.sessionConfiguration())) return false;
+        if (!this.ready(now) || this.session.series?.status !== 'complete') return false;
+        if (this.nextConfiguration) this.applyDifficulty(this.nextConfiguration);
+        if (!this.session.nextSeries(now, this.sessionConfiguration())) return false;
+        this.nextConfiguration = null;
         return this.start(now, 'next_series');
+    }
+
+    /** Seed once at session creation; retain the seed even before a first adaptation decision. */
+    beginSession(now) {
+        const adaptation = new EvolutionStrategy(this.adaptationOptions);
+        if (!this.session.start(now, this.sessionConfiguration())) return false;
+        this.adaptation = adaptation;
+        this.nextConfiguration = null;
+        this.session.updateCurrent({ adaptation_seed: adaptation.initialSeed });
+        this.log('game_state', 'phase_change', { phase: 'adaptation_initialized', seed: adaptation.initialSeed });
+        return true;
     }
 
     /** Begin a fresh session while retaining older immutable histories. */
     newSession(now) {
-        if (this.session.active || !this.ready(now) || !this.session.start(now, this.sessionConfiguration())) return false;
+        if (this.session.active || !this.ready(now)) return false;
+        if (!this.beginSession(now)) return false;
         return this.start(now, 'new_session');
     }
 
     /** End explicitly and remove unfinished play from both session and attempt histories. */
     endSession(now, reason = 'user_end') {
         this.stop('session_ended', now);
+        const cancelled = this.adaptation.cancel(now);
+        if (cancelled && this.session.active) {
+            this.session.updateCurrent({ adaptation_history: [...this.session.current.adaptation_history, cancelled.record] });
+            this.log('game_state', 'difficulty_changed', cancelled.record);
+        }
+        if (cancelled || this.nextConfiguration) this.applyDifficulty(cancelled?.configuration || this.nextConfiguration);
+        this.nextConfiguration = null;
         const ended = this.session.end(now, reason);
         if (ended) {
             const retained = new Set(this.session.sessions.flatMap((s) => s.attempts.map((a) => a.attempt_id)));

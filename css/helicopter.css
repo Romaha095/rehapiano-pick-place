@@ -179,3 +179,5 @@ body.flight-mode { overflow: hidden; }
     #flight-screen .flight-controls button { padding: 7px 9px; font-size: 12px; }
     .flight-feedback { bottom: 10px; left: 10px; max-width: calc(100% - 20px); }
 }
+
+#adaptation-status { max-width: 520px; margin: 4px 4px 10px; font-size: 13px; }
