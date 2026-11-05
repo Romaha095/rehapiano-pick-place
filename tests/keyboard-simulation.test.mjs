@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+globalThis.window = { location: { search: '' } };
+const { KeyboardSimulation } = await import('../assets/keyboard-simulation.js');
+
+function run() {
+    const simulation = new KeyboardSimulation();
+    let now = 100;
+    simulation.start(now);
+    return {
+        simulation,
+        key(code, pressed = true, extra = {}) {
+            return simulation.key({ code, ...extra }, pressed, now);
+        },
+        advance(ms) {
+            const end = now + ms;
+            while (now < end) {
+                now = Math.min(end, now + 20);
+                simulation.tick(now);
+            }
+        },
+        stop(reason = 'focus_lost') { simulation.stop(reason, now); },
+        restart() { simulation.start(now); },
+    };
+}
+
+test('keyboard delivers cargo through real physics and metrics, without device frames or series', () => {
+    const r = run();
+    const s = r.simulation;
+    r.key('Space');
+    r.advance(240);
+    assert.equal(s.attempt.phase, 'carrying');
+    r.key('KeyD');
+    r.advance(5800);
+    r.key('KeyD', false);
+    r.advance(4000);
+    assert.equal(s.attempt.inside(), true);
+    assert.equal(s.attempt.windowComplete, true);
+    r.key('Space', false);
+    r.advance(240);
+    assert.equal(s.attempt.result.status, 'success');
+    assert.equal(s.attempt.result.mode, 'simulation');
+    assert.equal(s.attempt.result.hand, null);
+    assert.equal(s.attempt.result.metrics.G, 100);
+    assert.equal(s.attempt.result.metrics.W, 100);
+    assert.equal(s.flight.running, false);
+    assert.equal(s.session, undefined);
+    assert.ok(s.events.events.length > 0);
+    assert.ok(s.events.events.every((event) => event.frame_id === null && event.data.mode === 'simulation'));
+});
+
+test('diagonal speed is capped, aliases do not double speed, neutral stops and editable controls retain keys', () => {
+    const r = run();
+    const s = r.simulation;
+    assert.equal(r.key('Space', true, { target: { tagName: 'BUTTON' } }), false);
+    assert.equal(r.key('KeyD', true, { target: { tagName: 'INPUT' } }), false);
+    assert.equal(r.key('KeyD', true, { ctrlKey: true }), false);
+    r.key('KeyD');
+    r.key('ArrowRight');
+    r.key('KeyW');
+    r.advance(100);
+    assert.ok(s.flight.x > 0 && s.flight.y < 0);
+    assert.ok(Math.abs(Math.hypot(s.flight.vx, s.flight.vy) - 240) < 1e-8);
+    r.key('KeyD', false);
+    assert.ok(s.flight.vx > 0);
+    r.key('ArrowRight', false);
+    r.key('KeyW', false);
+    const position = [s.flight.x, s.flight.y];
+    r.advance(100);
+    assert.deepEqual([s.flight.x, s.flight.y], position);
+});
+
+test('stop clears held keys, excludes interruption, and repeat starts a fresh attempt at A', () => {
+    const r = run();
+    const s = r.simulation;
+    r.key('Space');
+    r.advance(240);
+    r.key('KeyD');
+    r.advance(100);
+    r.stop();
+    assert.equal(s.keys.size, 0);
+    assert.equal(s.attempt.result.status, 'interrupted');
+    assert.equal(s.attempt.result.metrics, null);
+    const position = s.flight.x;
+    r.advance(200);
+    assert.equal(s.flight.x, position);
+    assert.equal(r.key('KeyD'), false);
+    r.restart();
+    assert.equal(s.flight.x, 0);
+    assert.equal(s.flight.y, 0);
+    assert.equal(s.force, 0);
+    assert.equal(s.flight.vx, 0);
+    assert.equal(s.attempt.phase, 'pickup');
+    assert.equal(s.attempt.records.length, 1);
+});
+
+test('no-pickup timeout and early release retain existing failure semantics', () => {
+    const r = run();
+    r.advance(45000);
+    assert.equal(r.simulation.attempt.result.reason, 'timeout');
+    assert.equal(r.simulation.attempt.result.metrics.G, 0);
+    r.restart();
+    r.key('Space');
+    r.advance(240);
+    r.key('Space', false);
+    r.advance(240);
+    assert.equal(r.simulation.attempt.result.status, 'failure');
+    assert.equal(r.simulation.attempt.result.metrics.W, 0);
+    assert.equal(r.simulation.keys.size, 0);
+});

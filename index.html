@@ -28,6 +28,7 @@
             <div class="device-actions">
                 <button id="connect-device" type="button" data-i18n="flight.connect"></button>
                 <button id="preview-map" type="button" data-i18n="flight.preview"></button>
+                <button id="open-simulation" type="button" data-i18n="simulation.open"></button>
                 <div role="group" data-i18n-label="movement.select_hand">
                     <button type="button" data-hand="left" aria-pressed="true" data-i18n="hand.left"></button>
                     <button type="button" data-hand="right" aria-pressed="false" data-i18n="hand.right"></button>
@@ -91,12 +92,21 @@
                         <span id="force-band" class="cargo-force-band"></span>
                         <span id="force-marker" class="force-marker" hidden></span>
                     </div>
-                    <div class="force-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
+                    <div class="force-scale" aria-hidden="true"><span id="force-scale-min">0%</span><span id="force-scale-max">100%</span></div>
                     <p id="force-status" class="sr-only"></p>
                     <p id="force-band-label" class="cargo-band-label"></p>
                     <p id="force-guidance"></p>
                 </section>
-                <div class="flight-controls">
+                <div id="simulation-controls" class="flight-controls" hidden>
+                    <p class="simulation-title" data-i18n="simulation.title"></p>
+                    <p class="simulation-help" data-i18n="simulation.help"></p>
+                    <div class="device-actions">
+                        <button id="simulation-restart" type="button" data-i18n="simulation.restart"></button>
+                        <button id="simulation-stop" type="button" data-i18n="stop"></button>
+                        <button id="simulation-back" type="button" data-i18n="flight.back_calibration"></button>
+                    </div>
+                </div>
+                <div id="device-flight-controls" class="flight-controls">
                     <p id="adaptation-status" hidden role="status" aria-live="polite"></p>
                     <div class="device-actions">
                         <button id="start-flight" type="button" data-i18n="start"></button>

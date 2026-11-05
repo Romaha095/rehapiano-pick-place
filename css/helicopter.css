@@ -181,3 +181,5 @@ body.flight-mode { overflow: hidden; }
 }
 
 #adaptation-status { max-width: 520px; margin: 4px 4px 10px; font-size: 13px; }
+.simulation-title { margin: 2px 4px 6px; font-size: 14px; font-weight: 650; }
+.simulation-help { max-width: 350px; margin: 0 4px 10px; font-size: 12px; line-height: 1.5; }

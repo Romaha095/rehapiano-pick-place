@@ -151,8 +151,22 @@ metrics:
 simulation:
   purpose: separate_checking_mode
   force_unit: arbitrary_unit
-  controls_status: unresolved
-  numeric_preset_status: unresolved
+  controls_status: implemented_keyboard_lightweight
+  entry: main_page_button
+  movement: wasd_or_arrow_keys
+  grip: hold_space_to_carry_release_to_drop
+  maximum_speed_scene_units_per_second: 240
+  diagonal_speed: capped_at_maximum
+  held_force: 50
+  released_force: 0
+  force_target_band: [20, 80]
+  attempt_rules: shared_pickup_release_stabilization_and_timeout
+  records: separate_page_memory_attempts_only
+  sensor_frame_id: null
+  selected_hand: null
+  series_and_adaptation: false
+  export: false
+  focus_loss: interrupt_clear_keys_explicit_restart
 
 device:
   active_hand_count: 1
@@ -303,9 +317,6 @@ unresolved_settings:
   device_calibration:
     - hardware_verification_and_possible_predefined_device_axes
     - hardware_verification_of_input_validity_and_gap_limit
-  simulation:
-    - keyboard_mapping_and_force_behavior
-    - numeric_checking_preset
   integration:
     - sdk_platform_result_mapping_including_final_score
     - event_payloads_save_export_and_recording_lifecycle

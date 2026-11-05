@@ -21,8 +21,8 @@ class Element {
     addEventListener(type, listener) {
         (this.handlers[type] ||= []).push(listener);
     }
-    dispatch(type) {
-        for (const listener of this.handlers[type] || []) listener();
+    dispatch(type, event = {}) {
+        for (const listener of this.handlers[type] || []) listener(event);
     }
     click() {
         assert.equal(this.disabled, false, `Disabled button: ${this.attributes.id || JSON.stringify(this.dataset)}`);
@@ -104,9 +104,67 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(socket, undefined);
     get('back-calibration').click();
     assert.equal(queryAll('[data-mode="force"]').some((element) => element.dataset.action === 'hold'), false);
+    get('open-simulation').click();
+    assert.equal(socket, undefined);
+    assert.equal(get('calibration-screen').hidden, true);
+    assert.equal(get('simulation-controls').hidden, false);
+    assert.equal(get('device-flight-controls').hidden, true);
+    assert.match(get('flight-status').textContent, /Hold Space/);
+    const key = (code, pressed = true) => {
+        let prevented = false;
+        win.dispatch(pressed ? 'keydown' : 'keyup', { code, preventDefault() { prevented = true; } });
+        return prevented;
+    };
+    const simulate = (ms) => {
+        for (let elapsed = 0; elapsed < ms; elapsed += 20) {
+            now += 20;
+            for (const tick of intervals) tick();
+            render();
+        }
+    };
+    assert.equal(key('Space'), true);
+    simulate(240);
+    assert.match(get('flight-status').textContent, /Keep holding Space/);
+    key('KeyD');
+    simulate(5800);
+    key('KeyD', false);
+    simulate(4000);
+    assert.match(get('flight-status').textContent, /Release Space inside B/);
+    assert.equal(get('session-progress').hidden, true);
+    assert.equal(get('adaptation-status').hidden, true);
+    key('Space', false);
+    simulate(400);
+    assert.match(get('attempt-metrics').textContent, /100/);
+    assert.equal(get('simulation-stop').disabled, true);
+    get('simulation-restart').click();
+    key('KeyD');
+    simulate(100);
+    win.dispatch('blur');
+    simulate(100);
+    assert.match(get('flight-status').textContent, /Simulation stopped/);
+    const simulationStoppedTransform = get('aircraft').attributes.transform;
+    simulate(100);
+    assert.equal(get('aircraft').attributes.transform, simulationStoppedTransform);
+    get('simulation-restart').click();
+    key('ArrowRight');
+    simulate(100);
+    doc.hidden = true;
+    doc.dispatch('visibilitychange');
+    doc.hidden = false;
+    simulate(100);
+    assert.match(get('flight-status').textContent, /Simulation stopped/);
+    assert.equal(get('simulation-stop').disabled, true);
+    get('simulation-back').click();
+    assert.equal(get('calibration-screen').hidden, false);
+    assert.equal(get('device-flight-controls').hidden, false);
+    assert.equal(get('force-heading').textContent, locales.en['helicopter.force_title']);
+    assert.equal(socket, undefined);
     get('connect-device').click();
     socket.onopen();
     await new Promise(setImmediate);
+    // Establish a fresh UI cadence after the independent keyboard simulation.
+    now += 100;
+    for (const tick of intervals) tick();
 
     function send(axis = 'X', angle = 0, adc = 1000, runScheduler = true) {
         now += 10;
@@ -118,7 +176,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
         render();
     }
     const button = (mode, action) => queryAll(`[data-mode="${mode}"]`).find((element) => element.dataset.action === action);
-    send();
+    for (let i = 0; i < 10; i++) send();
     for (const [step, axis, angle] of [['rest', 'X', 0], ['up', 'X', 0.3], ['left', 'Y', -0.3], ['right', 'Y', 0.3]]) {
         button('movement', step).click();
         for (let i = 0; i < 300; i++) send(axis, angle);
@@ -295,7 +353,7 @@ test('SK/EN metric and timeout copy retains matching interpolation parameters', 
     for (const key of ['cargo.metrics', 'cargo.metrics_unavailable', 'cargo.time_remaining', 'cargo.result.timeout', 'cargo.window', 'cargo.w_breakdown',
         'cargo.neutral_title', 'cargo.neutral_help', 'cargo.neutral_inside', 'cargo.neutral_outside', 'cargo.neutral_offscale',
         'cargo.neutral_zone_limits', 'cargo.neutral_flight_limits', 'cargo.await_neutral',
-        ...Object.keys(en).filter((key) => key.startsWith('cargo.coach.') || key.startsWith('series.')),
+        ...Object.keys(en).filter((key) => key.startsWith('cargo.coach.') || key.startsWith('series.') || key.startsWith('simulation.')),
         'flight.blocker.series_configuration']) {
         assert.ok(en[key] && sk[key]);
         assert.deepEqual(en[key].match(/\{\w+\}/g), sk[key].match(/\{\w+\}/g));
@@ -306,7 +364,7 @@ test('original force/timer and action groups remain in the full map layout witho
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     assert.doesNotMatch(html, /id="flight-sidebar"|class="flight-guidance"/);
     const scene = html.slice(html.indexOf('<section class="scene-card">'));
-    const force = scene.slice(scene.indexOf('<section class="force-panel"'), scene.indexOf('<div class="flight-controls">'));
+    const force = scene.slice(scene.indexOf('<section class="force-panel"'), scene.indexOf('<div id="simulation-controls"'));
     assert.match(force, /id="attempt-time"/);
     assert.match(force, /id="force-value"/);
     for (const id of ['start-flight', 'stop-flight', 'restart-attempt', 'back-calibration']) {
