@@ -1,6 +1,6 @@
 import { CargoPhysics, CARGO_PHYSICS_RULES } from './cargo-physics.js';
 import { AttemptMetrics } from './attempt-metrics.js';
-import { OBSTACLES, COLLISION_RULES, CollisionTracker, hullBox, cargoBox, slideBodies, touchingBuildings, constrainSwing } from './building-collisions.js';
+import { OBSTACLES, COLLISION_RULES, CollisionTracker, hullBox, cargoBox, slideBodies, touchingBuildings, contactDetails, constrainSwing } from './building-collisions.js';
 
 export const CARGO_RULES = Object.freeze({
     forceMin: 20, forceMax: 80, pickupThreshold: 30, releaseThreshold: 10,
@@ -99,7 +99,8 @@ export class HelicopterAttempt {
             const attached = this.physics.mode === 'attached';
             if (attached) bodies.push(cargoBox(this.cargo.x, this.cargo.y));
             const hits = new Set();
-            const movement = slideBodies(bodies, dx, dy, OBSTACLES, hits);
+            const details = [];
+            const movement = slideBodies(bodies, dx, dy, OBSTACLES, hits, details);
             flight.x += movement.x;
             flight.y += movement.y;
             if (attached) {
@@ -109,15 +110,27 @@ export class HelicopterAttempt {
             bodies[0] = hullBox(flight.x, flight.y);
             for (const id of touchingBuildings(bodies)) hits.add(id);
             const previousContacts = this.collisions.contacts;
-            const changed = this.collisions.observe(now, [...hits]);
+            details.push(...contactDetails(bodies));
+            const changed = this.collisions.observe(now, [...hits], details,
+                { x: flight.vx / flight.maxSpeed, y: flight.vy / flight.maxSpeed });
+            this.logContactDetails();
             const obstacles = this.collisions.contacts.length ? this.collisions.contacts : previousContacts;
             if (changed) this.event('visual_stimulus', this.collisions.contacts.length ? 'feedback_warning' : 'feedback_neutral', {
                 target: obstacles.length === 1 && obstacles[0] === 'ground' ? 'ground_collision' : 'building_collision',
                 state: this.collisions.contacts.length ? 'contact_start' : 'contact_end',
-                obstacles, buildings: obstacles.filter((id) => id !== 'ground'), collisions: this.collisions.snapshot(),
+                obstacles, buildings: obstacles.filter((id) => id.startsWith('building-')), collisions: this.collisions.snapshot(),
                 contact_at_ms: now, attempt_time_ms: now - this.startedAt,
             }, true);
         }
+    }
+
+    /** Log only detailed episode transitions, using the existing feedback event vocabulary. */
+    logContactDetails(sensor = true) {
+        for (const transition of this.collisions.transitions) this.event('visual_stimulus',
+            transition.state === 'contact_start' ? 'feedback_warning' : 'feedback_neutral', {
+                target: 'obstacle_contact', ...transition,
+                attempt_time_ms: transition.contact_at_ms - this.startedAt,
+            }, sensor);
     }
 
     get progress() {
@@ -198,10 +211,13 @@ export class HelicopterAttempt {
             status = 'invalid';
             reason = 'invalid_measurement';
         }
+        this.collisions.observe(this.collisions.lastTime, []);
+        this.logContactDetails(sensor);
         this.result = { ...this.context, attempt_id: this.id, status, reason, elapsed_ms: this.lastNow - this.startedAt,
             started_at_ms: this.startedAt, ended_at_ms: this.lastNow,
             cargo: { ...this.cargo }, window_started_at_ms: this.windowStartedAt, window_complete: this.windowComplete,
-            metrics, collisions: this.collisions.snapshot() };
+            metrics, collisions: { ...this.collisions.snapshot(), by_obstacle: this.collisions.obstacleSnapshot(),
+                details: this.collisions.detailsSnapshot() } };
         this.records.push(this.result);
         this.phase = 'result';
         this.flight.stop();

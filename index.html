@@ -100,6 +100,10 @@
                         <p id="force-guidance"></p>
                     </section>
                     <p id="collision-status" class="collision-status" hidden role="status" aria-live="polite"></p>
+                    <details id="collision-details" class="collision-details" hidden>
+                        <summary data-i18n="collision.details"></summary>
+                        <p id="collision-detail-lines"></p>
+                    </details>
                 </div>
                 <div id="simulation-controls" class="flight-controls" hidden>
                     <p class="simulation-title" data-i18n="simulation.title"></p>
@@ -166,6 +170,12 @@
                         <image id="building-a" href="assets/images/helicopter/building-low.svg" x="-170" y="508" width="250" height="154" preserveAspectRatio="none"/>
                         <image id="building-middle" href="assets/images/helicopter/building-tall.svg" x="515" y="340" width="250" height="322"/>
                         <image id="building-b" href="assets/images/helicopter/building-low.svg" x="1230" y="508" width="250" height="154" preserveAspectRatio="none"/>
+                        <image id="crane-mast" href="assets/images/helicopter/crane-mast.svg" x="1730" y="-140" width="40" height="802"/>
+                        <image id="crane-boom" href="assets/images/helicopter/crane-boom.svg" x="870" y="-60" width="920" height="30"/>
+                        <image id="crane-rig" href="assets/images/helicopter/crane-rig.svg" x="870" y="-170" width="960" height="180"/>
+                        <path id="crane-cables" d="M1067 -30V53M1073 -30V53M1070 80L1016 140M1070 80L1124 140" fill="none" stroke="#667c84" stroke-width="2"/>
+                        <image id="crane-hook" href="assets/images/helicopter/crane-hook.svg" x="1055" y="50" width="30" height="34"/>
+                        <image id="crane-beam" href="assets/images/helicopter/crane-beam.svg" x="980" y="140" width="180" height="40"/>
                         <image id="delivery-platform" href="assets/images/helicopter/platform.svg" x="1299" y="474" width="112" height="37"/>
                         <rect class="pickup-zone" x="-109" y="425" width="124" height="98"/>
                         <rect id="delivery-zone" class="delivery-zone" x="1295" y="408" width="120" height="120"/>

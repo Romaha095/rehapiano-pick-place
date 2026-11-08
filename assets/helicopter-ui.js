@@ -85,6 +85,17 @@ async function initializeFlight() {
         collisionStatus.textContent = t(contactActive ? 'collision.active' : 'collision.summary', {
             count: collisionData.count, seconds: (collisionData.contact_ms / 1000).toFixed(1),
         });
+        const detailsPanel = document.getElementById('collision-details');
+        const hasDetails = collisionAttempt.result?.collisions.details?.length || collisionAttempt.collisions.detailRecords.size;
+        detailsPanel.hidden = preview || !hasDetails;
+        if (!detailsPanel.hidden && (detailsPanel.open || collisionAttempt.result)) {
+            const records = collisionAttempt.result?.collisions.details || collisionAttempt.collisions.detailsSnapshot();
+            document.getElementById('collision-detail-lines').textContent = records.map((record) => t('collision.detail_line', {
+                obstacle: t(`obstacle.${record.obstacle_id}`), body: t(`collision.body.${record.body}`),
+                side: t(`collision.side.${record.side}`), count: record.count,
+                seconds: (record.contact_ms / 1000).toFixed(1), into: (record.command_ms.into / 1000).toFixed(1),
+            })).join('\n');
+        }
         if (simulation) {
             refreshSimulation();
             return;

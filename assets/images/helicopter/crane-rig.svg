@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 180">
+  <!-- Tower head, jib stays and counterweight. Fine cables are decorative. -->
+  <path d="M12 110L880 22 952 110M340 110L880 22" fill="none" stroke="#7e8b8e" stroke-width="2"/>
+  <path d="M867 110L880 15 893 110Z" fill="#dfb14d" stroke="#96743a" stroke-width="2"/>
+  <path d="M872 76H888M874 54H885M877 32H883M868 103L886 54M873 54L890 103" fill="none" stroke="#a78038" stroke-width="2"/>
+  <rect x="875" y="11" width="10" height="7" rx="2" fill="#b7694b"/>
+  <path d="M854 110H905V136H854Z" fill="#c9983d" stroke="#97763d" stroke-width="2"/>
+  <path d="M850 135H907" stroke="#6f8085" stroke-width="3"/>
+  <!-- Compact operator cab with sloped windscreen. -->
+  <path d="M840 133H871V174H827V146Z" fill="#e6ba56" stroke="#8d7546" stroke-width="2"/>
+  <path d="M841 139H864V161H834V148Z" fill="#91b4c2" stroke="#617f8e" stroke-width="2"/>
+  <path d="M845 141L836 156M850 141L840 159" stroke="#d6e7eb" stroke-width="2" opacity=".8"/>
+  <path d="M828 167H870M849 139V161" stroke="#8d7546" stroke-width="2"/>
+  <!-- Short counter-jib and stacked concrete counterweights. -->
+  <path d="M902 113H952V126H902Z" fill="#c59a43" stroke="#95773f" stroke-width="2"/>
+  <path d="M911 127H953V169H911Z" fill="#a4adad" stroke="#78898d" stroke-width="2"/>
+  <path d="M913 140H951M913 153H951" stroke="#7f8f92" stroke-width="2"/>
+  <path d="M915 130H950" stroke="#d2d8d4" stroke-width="2"/>
+  <!-- Travelling trolley, centred over the lifted load. -->
+  <circle cx="186" cy="110" r="5" fill="#586b72"/>
+  <circle cx="214" cy="110" r="5" fill="#586b72"/>
+  <path d="M179 116H221V140H179Z" fill="#d9a745" stroke="#8f733e" stroke-width="2"/>
+  <path d="M184 126H216" stroke="#f7d486" stroke-width="3"/>
+  <circle cx="200" cy="133" r="4" fill="#60747b"/>
+</svg>

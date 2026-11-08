@@ -1,11 +1,10 @@
-import { BUILDINGS, GROUND } from './building-collisions.js';
+import { OBSTACLES } from './building-collisions.js';
 
 export const CARGO_PHYSICS_RULES = Object.freeze({ ropeLength: 116, gravity: 1000, damping: 2,
     maximumAngle: Math.PI / 9, stepSeconds: 1 / 120 });
 const { ropeLength, gravity, damping, maximumAngle, stepSeconds } = CARGO_PHYSICS_RULES;
 const surfaces = [
-    ...BUILDINGS.map((building) => ({ left: building.x, right: building.x + building.width, y: building.y })),
-    { left: GROUND.x, right: GROUND.x + GROUND.width, y: GROUND.y },
+    ...OBSTACLES.map((obstacle) => ({ left: obstacle.x, right: obstacle.x + obstacle.width, y: obstacle.y })),
     { left: -560, right: 1840, y: 900 }, // Visible floor if the passable scenery was already crossed.
 ];
 

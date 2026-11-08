@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OBSTACLES, GROUND, CollisionTracker, cargoBox, hullBox, overlaps, slideBodies, constrainSwing } from '../assets/building-collisions.js';
+import { OBSTACLES, GROUND, CollisionTracker, cargoBox, hullBox, overlaps, slideBodies, contactDetails, constrainSwing } from '../assets/building-collisions.js';
 import { HelicopterFlight } from '../assets/helicopter-flight.js';
 import { HelicopterAttempt } from '../assets/helicopter-attempt.js';
 import { CargoPhysics, CARGO_PHYSICS_RULES } from '../assets/cargo-physics.js';
@@ -98,8 +98,9 @@ test('pickup and delivery roofs remain usable; results freeze diagnostics and re
     assert.ok(r.flight.y <= 7.000001);
     assert.equal(r.attempt.phase, 'carrying');
     r.move(0, -1, 1000);
-    r.move(1, 0, 5800);
+    r.move(1, 0, 3660);
     r.move(0, 1, 1000);
+    r.move(1, 0, 2140);
     r.move(0, 0, 4000);
     r.move(0, 0, 240, 0);
     assert.equal(r.attempt.result.status, 'success');
@@ -151,4 +152,65 @@ test('attached cargo blocks descent at ground level while preserving flight, rop
     assert.equal(r.attempt.physics.mode, 'attached');
     assert.ok(Math.abs(Math.hypot(r.attempt.physics.hook.x - (r.flight.x - 47),
         r.attempt.physics.hook.y - (r.flight.y + 337)) - 116) < 1e-9);
+});
+
+test('detailed episodes distinguish bodies/faces and integrate held command independently of global union', () => {
+    const t = new CollisionTracker(0);
+    const hull = { obstacle_id: 'beam', body: 'helicopter', side: 'bottom' };
+    const cargo = { obstacle_id: 'beam', body: 'cargo', side: 'left' };
+    t.observe(100, ['beam'], [hull, hull], { x: 0, y: -1 });
+    assert.equal(t.transitions.length, 1);
+    t.observe(300, ['beam'], [hull, cargo], { x: 1, y: 0 });
+    t.observe(500, ['beam'], [cargo], { x: 0, y: 0 });
+    t.observe(700, [], []);
+    assert.deepEqual(t.snapshot(), { count: 1, contact_ms: 600 });
+    assert.deepEqual(t.obstacleSnapshot(), [{ obstacle_id: 'beam', count: 1, contact_ms: 600 }]);
+    const records = t.detailsSnapshot();
+    assert.equal(records[0].contact_ms, 400);
+    assert.equal(records[0].command_ms.into, 200);
+    assert.equal(records[0].command_ms.along, 200);
+    assert.equal(records[1].contact_ms, 400);
+    assert.equal(records[1].command_ms.right, 200);
+    assert.equal(records[1].command_ms.neutral, 200);
+    t.observe(800, ['beam'], [hull], { x: 0, y: 1 });
+    t.observe(900, [], []);
+    assert.equal(t.detailsSnapshot()[0].count, 2);
+    assert.equal(t.detailsSnapshot()[0].command_ms.away, 100);
+    assert.equal(records[0].count, 1, 'Snapshots must not retain live references');
+});
+
+test('swept and resting attribution use obstacle faces including corner contacts', () => {
+    const obstacle = { id: 'box', x: 10, y: 10, width: 10, height: 10 };
+    const contacts = [];
+    slideBodies([{ left: 0, right: 2, top: 0, bottom: 2 }], 20, 20, [obstacle], new Set(), contacts);
+    assert.deepEqual(contacts.map((c) => c.side).sort(), ['left', 'top']);
+    const bottom = contactDetails([{ left: 12, right: 14, top: 20, bottom: 22 }], [obstacle]);
+    assert.deepEqual(bottom, [{ obstacle_id: 'box', body: 'helicopter', side: 'bottom' }]);
+});
+
+test('crane beam blocks high flight but permits descent underneath and identifies an underside impact', () => {
+    const r = setup();
+    r.move(0, 0, 240);
+    r.move(0, -1, 800);
+    r.move(1, 0, 4300);
+    assert.ok(hullBox(r.flight.x, r.flight.y).right <= 980.000001);
+    assert.ok(r.attempt.collisions.detailsSnapshot().some((c) => c.obstacle_id === 'crane-beam' && c.side === 'left'));
+    r.move(0, 1, 800);
+    r.move(1, 0, 600);
+    assert.ok(r.flight.x > 1080);
+    r.move(0, -1, 500);
+    assert.ok(Math.abs(hullBox(r.flight.x, r.flight.y).top - 180) < 1e-6);
+    assert.ok(r.attempt.collisions.detailsSnapshot().some((c) => c.obstacle_id === 'crane-beam' && c.side === 'bottom' && c.body === 'helicopter'));
+    r.move(0, 1, 200);
+    assert.ok(r.attempt.active);
+    assert.equal(r.attempt.physics.mode, 'attached');
+    r.attempt.interrupt('stopped');
+    const saved = r.attempt.result.collisions;
+    assert.ok(saved.details.some((c) => c.obstacle_id === 'crane-beam'));
+    assert.ok(saved.by_obstacle.some((c) => c.obstacle_id === 'crane-beam'));
+    assert.equal(r.attempt.collisions.activeDetails.size, 0);
+    assert.ok(r.events.some((e) => e.data.target === 'obstacle_contact' && e.data.side === 'bottom' && e.data.command.y < 0));
+    r.attempt.start(30000);
+    assert.deepEqual(r.attempt.collisions.detailsSnapshot(), []);
+    assert.ok(saved.details.length > 0);
 });

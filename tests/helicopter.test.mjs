@@ -770,12 +770,22 @@ for (const hand of ['left', 'right']) {
         assert.equal(record.status, 'failure');
         assert.ok(record.collisions.count >= 1);
         assert.ok(record.collisions.contact_ms > 1000);
+        assert.ok(record.collisions.details.some((detail) => detail.obstacle_id === 'building-middle' && detail.command_ms.into > 0));
+        assert.ok(Object.isFrozen(record.collisions.details));
+        const detailEvents = input.events.events.filter((event) => event.data.target === 'obstacle_contact');
+        assert.ok(detailEvents.length > 0);
+        for (const event of detailEvents) {
+            assert.equal(event.data.hand, hand);
+            assert.ok(Number.isFinite(event.frame_id));
+            assert.ok(['helicopter', 'cargo'].includes(event.data.body));
+            assert.ok(['left', 'right', 'top', 'bottom'].includes(event.data.side));
+        }
         assert.ok(Object.isFrozen(record.collisions));
         const roundEnd = input.events.events.find((event) => event.type === 'round_end');
         assert.deepEqual(roundEnd.data.collisions, record.collisions);
         const exported = JSON.parse(input.session.exportJson());
         assert.deepEqual(exported.sessions[0].attempts[0].collisions, record.collisions);
-        assert.equal(exported.sessions[0].series[0].configuration.obstacles.length, 4);
+        assert.equal(exported.sessions[0].series[0].configuration.obstacles.length, 7);
         assert.ok(exported.sessions[0].series[0].configuration.obstacles.some((obstacle) => obstacle.id === 'ground' && obstacle.y === 662));
         const saved = structuredClone(record.collisions);
         input.restart(now());

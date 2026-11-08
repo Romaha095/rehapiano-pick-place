@@ -122,10 +122,15 @@ scene:
     in_flight_building_collisions: soft
   collisions:
     geometry_module: assets/building-collisions.js
-    surfaces: [three_buildings, visible_ground]
+    surfaces: [three_buildings, visible_ground, crane_mast, crane_boom, suspended_beam]
+    crane:
+      mast: {x: 1730, y: -140, width: 40, height: 802}
+      boom: {x: 870, y: -60, width: 920, height: 30}
+      beam: {x: 980, y: 140, width: 180, height: 40}
+      cables: decorative_non_colliding
     ground_y_scene_units: 662
     ground_spans_full_map_width: true
-    bodies: [helicopter_hull_and_rotors_with_pitch_margin, attached_cargo]
+    bodies: [helicopter_visible_bounds_without_padding, attached_cargo]
     rope_collision: false
     translation: swept_block_normal_allow_tangent_and_retreat
     swing: constrain_angle_preserve_rope_length
@@ -134,7 +139,10 @@ scene:
     count: global_continuous_contact_episodes
     duration: union_contact_time_monotonic_physics_intervals
     contact_tolerance_scene_units: 0.0001
-    attempt_diagnostics: [count, contact_ms]
+    attempt_diagnostics: [count, contact_ms, by_obstacle, details]
+    detailed_contact_key: [obstacle_id, body, side]
+    detail_commands: [left, right, up, down, neutral, into, along, away]
+    contact_detail_storage: bounded_aggregates_without_raw_history
     scoring_effect: none
     reset: each_attempt
     modes: [device, simulation]

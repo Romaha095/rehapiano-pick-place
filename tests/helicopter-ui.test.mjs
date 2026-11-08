@@ -133,6 +133,10 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.match(get('collision-status').textContent, /Contact.*collisions: 1/);
     assert.equal(get('building-middle').attributes['data-collision'], 'true');
     assert.equal(get('collision-glow').attributes['data-active'], 'true');
+    get('collision-details').open = true;
+    simulate(120);
+    assert.equal(get('collision-details').hidden, false);
+    assert.match(get('collision-detail-lines').textContent, /Middle building.*helicopter.*left face/);
     key('KeyA');
     simulate(300);
     key('KeyA', false);
@@ -160,11 +164,14 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     simulate(900);
     key('KeyW', false);
     key('KeyD');
-    simulate(5800);
+    simulate(3660);
     key('KeyD', false);
     key('KeyS');
     simulate(900);
     key('KeyS', false);
+    key('KeyD');
+    simulate(2140);
+    key('KeyD', false);
     simulate(4000);
     assert.match(get('flight-status').textContent, /Release Space inside B/);
     assert.equal(get('session-progress').hidden, true);
@@ -267,9 +274,10 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     for (let i = 0; i < 90; i++) send('X', 0.3, 1100);
     let frames = 0;
     const flightX = () => Number(get('aircraft').attributes.transform.match(/^translate\(([^ ]+)/)[1]);
-    while (flightX() < 1402 && frames++ < 700) send('Y', 0.3, 1100);
+    while (flightX() < 880 && frames++ < 700) send('Y', 0.3, 1100);
     assert.ok(frames < 700);
     for (let i = 0; i < 90; i++) send('X', -0.3, 1100);
+    while (flightX() < 1402 && frames++ < 700) send('Y', 0.3, 1100);
     for (let i = 0; i < 10; i++) send('Y', 0.3, 1100);
     assert.match(get('flight-status').textContent, /Centre your hand and hold briefly/);
     assert.equal(get('stabilization-window').hidden, true);

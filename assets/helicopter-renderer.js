@@ -1,4 +1,4 @@
-import { OBSTACLES } from './building-collisions.js';
+import { OBSTACLES, CRANE_PARTS } from './building-collisions.js';
 
 /** Render the SVG and decorative pitch without owning sensor input or flight physics. */
 export class HelicopterRenderer {
@@ -22,6 +22,21 @@ export class HelicopterRenderer {
         this.progress = root.getElementById('stabilization-progress');
         this.progressFill = root.getElementById('stabilization-fill');
         this.collisionGlow = root.getElementById('collision-glow');
+        const boom = CRANE_PARTS.find((part) => part.id === 'crane-boom');
+        const beam = CRANE_PARTS.find((part) => part.id === 'crane-beam');
+        const cable = root.getElementById('crane-cables');
+        const loadX = beam.x + beam.width / 2;
+        cable?.setAttribute('d', [
+            `M${loadX - 3} ${boom.y + boom.height}V${beam.y - 87}`,
+            `M${loadX + 3} ${boom.y + boom.height}V${beam.y - 87}`,
+            ...[0.2, 0.8].map((fraction) => `M${loadX} ${beam.y - 60}L${beam.x + beam.width * fraction} ${beam.y}`),
+        ].join(''));
+        const hook = root.getElementById('crane-hook');
+        hook?.setAttribute('x', String(loadX - 15));
+        hook?.setAttribute('y', String(beam.y - 90));
+        const rig = root.getElementById('crane-rig');
+        rig?.setAttribute('x', String(boom.x));
+        rig?.setAttribute('y', String(boom.y - 110));
         this.buildings = OBSTACLES.map((building) => {
             const element = root.getElementById(building.id);
             if (element) for (const key of ['x', 'y', 'width', 'height']) element.setAttribute(key, String(building[key]));

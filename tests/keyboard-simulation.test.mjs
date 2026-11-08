@@ -34,11 +34,14 @@ test('keyboard delivers cargo through real physics and metrics, without device f
     r.advance(900);
     r.key('KeyW', false);
     r.key('KeyD');
-    r.advance(5800);
+    r.advance(3660);
     r.key('KeyD', false);
     r.key('KeyS');
     r.advance(900);
     r.key('KeyS', false);
+    r.key('KeyD');
+    r.advance(2140);
+    r.key('KeyD', false);
     r.advance(4000);
     assert.equal(s.attempt.inside(), true);
     assert.equal(s.attempt.windowComplete, true);
@@ -59,6 +62,7 @@ test('diagonal speed is capped, aliases do not double speed, neutral stops and e
     const r = run();
     const s = r.simulation;
     assert.equal(r.key('Space', true, { target: { tagName: 'BUTTON' } }), false);
+    assert.equal(r.key('Space', true, { target: { tagName: 'SUMMARY' } }), false);
     assert.equal(r.key('KeyD', true, { target: { tagName: 'INPUT' } }), false);
     assert.equal(r.key('KeyD', true, { ctrlKey: true }), false);
     r.key('KeyD');

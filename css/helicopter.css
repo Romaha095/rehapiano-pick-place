@@ -204,3 +204,7 @@ body.flight-mode { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
     .collision-glow { transition: none; }
 }
+
+.collision-details { padding: 8px 12px; border-radius: 8px; background: #fffffff2; font-size: 11px; }
+.collision-details summary { cursor: pointer; }
+#collision-detail-lines { max-height: 170px; overflow-y: auto; white-space: pre-line; line-height: 1.6; margin: 8px 0 0; }

@@ -59,7 +59,7 @@ export class KeyboardSimulation {
     key(event, pressed, now) {
         if (!(event.code in movementKeys) && event.code !== 'Space') return false;
         if (pressed && (event.ctrlKey || event.altKey || event.metaKey || event.target?.isContentEditable ||
-            ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(event.target?.tagName))) return false;
+            ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A', 'SUMMARY'].includes(event.target?.tagName))) return false;
         if (!this.flight.running) return false;
         if (pressed === this.keys.has(event.code)) return true;
         this.tick(now);
