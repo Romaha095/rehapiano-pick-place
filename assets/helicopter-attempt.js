@@ -1,5 +1,6 @@
-import { CargoPhysics } from './cargo-physics.js';
+import { CargoPhysics, CARGO_PHYSICS_RULES } from './cargo-physics.js';
 import { AttemptMetrics } from './attempt-metrics.js';
+import { OBSTACLES, COLLISION_RULES, CollisionTracker, hullBox, cargoBox, slideBodies, touchingBuildings, constrainSwing } from './building-collisions.js';
 
 export const CARGO_RULES = Object.freeze({
     forceMin: 20, forceMax: 80, pickupThreshold: 30, releaseThreshold: 10,
@@ -21,6 +22,9 @@ export class HelicopterAttempt {
         this.phase = 'idle';
         this.cargo = { x: -47, y: 490 };
         this.physics = new CargoPhysics(this.cargo);
+        this.physics.constrainAngle = (previous, target) => constrainSwing(this.physics, previous, target, CARGO_PHYSICS_RULES.ropeLength);
+        this.collisions = new CollisionTracker(0);
+        this.flight.resolveMotion = (from, to) => this.resolveMotion(from, to);
         this.zone = { x: 1295, y: 408, width: 120, height: 120 };
         this.windowStartedAt = null;
         this.windowComplete = false;
@@ -66,6 +70,7 @@ export class HelicopterAttempt {
         this.cargo.x = -47;
         this.cargo.y = 490;
         this.physics.reset();
+        this.collisions = new CollisionTracker(now);
         this.flight.x = 0;
         this.flight.y = 0;
         this.flight.bounds.maxY = 447;
@@ -76,6 +81,43 @@ export class HelicopterAttempt {
     inside() {
         return this.cargo.x >= this.zone.x && this.cargo.x <= this.zone.x + this.zone.width &&
             this.cargo.y >= this.zone.y && this.cargo.y <= this.zone.y + this.zone.height;
+    }
+
+    /** Translate both bodies, then constrain pendulum swing; all collision work is bounded per step. */
+    resolveMotion(from, to) {
+        if (!this.active) return;
+        const end = this.timeoutMs === null ? to : Math.min(to, this.startedAt + this.timeoutMs);
+        const steps = Math.ceil((end - from) / COLLISION_RULES.stepMs);
+        if (steps <= 0) return;
+        const stepMs = (end - from) / steps;
+        for (let i = 1; i <= steps; i++) {
+            const now = from + i * stepMs;
+            const flight = this.flight;
+            const dx = Math.max(flight.bounds.minX, Math.min(flight.bounds.maxX, flight.x + flight.vx * stepMs / 1000)) - flight.x;
+            const dy = Math.max(flight.bounds.minY, Math.min(flight.bounds.maxY, flight.y + flight.vy * stepMs / 1000)) - flight.y;
+            const bodies = [hullBox(flight.x, flight.y)];
+            const attached = this.physics.mode === 'attached';
+            if (attached) bodies.push(cargoBox(this.cargo.x, this.cargo.y));
+            const hits = new Set();
+            const movement = slideBodies(bodies, dx, dy, OBSTACLES, hits);
+            flight.x += movement.x;
+            flight.y += movement.y;
+            if (attached) {
+                this.physics.carry(now, flight.x - 47, flight.y + 337);
+                bodies[1] = cargoBox(this.cargo.x, this.cargo.y);
+            }
+            bodies[0] = hullBox(flight.x, flight.y);
+            for (const id of touchingBuildings(bodies)) hits.add(id);
+            const previousContacts = this.collisions.contacts;
+            const changed = this.collisions.observe(now, [...hits]);
+            const obstacles = this.collisions.contacts.length ? this.collisions.contacts : previousContacts;
+            if (changed) this.event('visual_stimulus', this.collisions.contacts.length ? 'feedback_warning' : 'feedback_neutral', {
+                target: obstacles.length === 1 && obstacles[0] === 'ground' ? 'ground_collision' : 'building_collision',
+                state: this.collisions.contacts.length ? 'contact_start' : 'contact_end',
+                obstacles, buildings: obstacles.filter((id) => id !== 'ground'), collisions: this.collisions.snapshot(),
+                contact_at_ms: now, attempt_time_ms: now - this.startedAt,
+            }, true);
+        }
     }
 
     get progress() {
@@ -159,7 +201,7 @@ export class HelicopterAttempt {
         this.result = { ...this.context, attempt_id: this.id, status, reason, elapsed_ms: this.lastNow - this.startedAt,
             started_at_ms: this.startedAt, ended_at_ms: this.lastNow,
             cargo: { ...this.cargo }, window_started_at_ms: this.windowStartedAt, window_complete: this.windowComplete,
-            metrics };
+            metrics, collisions: this.collisions.snapshot() };
         this.records.push(this.result);
         this.phase = 'result';
         this.flight.stop();

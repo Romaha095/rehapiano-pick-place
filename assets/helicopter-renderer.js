@@ -1,3 +1,5 @@
+import { OBSTACLES } from './building-collisions.js';
+
 /** Render the SVG and decorative pitch without owning sensor input or flight physics. */
 export class HelicopterRenderer {
     constructor(root = document, { reducedMotion = false } = {}) {
@@ -19,10 +21,20 @@ export class HelicopterRenderer {
         this.window = root.getElementById('stabilization-window');
         this.progress = root.getElementById('stabilization-progress');
         this.progressFill = root.getElementById('stabilization-fill');
+        this.collisionGlow = root.getElementById('collision-glow');
+        this.buildings = OBSTACLES.map((building) => {
+            const element = root.getElementById(building.id);
+            if (element) for (const key of ['x', 'y', 'width', 'height']) element.setAttribute(key, String(building[key]));
+            return { id: building.id, element };
+        });
     }
 
     /** Ease the decorative pitch using monotonic elapsed time, independently of flight physics. */
     render(flight, reading, forceMessage, now = performance.now(), attempt = null) {
+        this.collisionGlow?.setAttribute('data-active',
+            String(Boolean(attempt?.active && attempt.collisions.contacts.length)));
+        for (const building of this.buildings) building.element?.setAttribute('data-collision',
+            String(Boolean(attempt?.active && attempt.collisions.contacts.includes(building.id))));
         this.aircraft.setAttribute('transform', `translate(${flight.x} ${flight.y})`);
         const horizontal = flight.running && Number.isFinite(flight.vx) && flight.maxSpeed > 0
             ? Math.max(-1, Math.min(1, flight.vx / flight.maxSpeed)) : 0;

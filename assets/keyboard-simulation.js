@@ -1,6 +1,7 @@
 import { HelicopterFlight } from './helicopter-flight.js';
 import { HelicopterAttempt } from './helicopter-attempt.js';
 import { GameEventsLogger } from '../js/game-events.js';
+import { OBSTACLES, COLLISION_RULES } from './building-collisions.js';
 
 const movementKeys = {
     KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
@@ -48,6 +49,7 @@ export class KeyboardSimulation {
         this.lastCue = null;
         this.attempt.start(now, { mode: 'simulation', hand: null,
             configuration: { mode: 'simulation', controls: 'wasd-arrows-space', force_unit: 'arbitrary_unit',
+                obstacles: structuredClone(OBSTACLES), collision_rules: structuredClone(COLLISION_RULES),
                 released_force: 0, held_force: 50, max_speed: this.flight.maxSpeed, rules: { ...this.attempt.rules } } });
         this.flight.start(now);
         this.tick(now);

@@ -128,7 +128,8 @@ body.flight-mode { overflow: hidden; }
     background: #fffffff2;
     box-shadow: 0 3px 14px #34495308;
 }
-#flight-screen .force-panel { top: 16px; left: 16px; width: 220px; margin: 0; padding: 14px 16px; }
+#flight-screen .flight-status-stack { position: absolute; z-index: 2; top: 16px; left: 16px; width: 220px; display: flex; flex-direction: column; gap: 8px; }
+#flight-screen .force-panel { position: relative; width: 100%; margin: 0; padding: 14px 16px; }
 #flight-screen .force-heading-row { align-items: baseline; gap: 12px; margin-bottom: 14px; }
 #flight-screen .force-heading-row h2 { margin: 0; font-size: 10px; letter-spacing: 1px; }
 #flight-screen #force-value { font-size: 24px; }
@@ -172,7 +173,8 @@ body.flight-mode { overflow: hidden; }
 .delivery-zone[data-state="failure"] { stroke: #b96655; }
 @media (max-width: 700px) {
     #flight-screen { inset: 6px; }
-    #flight-screen .force-panel { top: 10px; left: 10px; width: 160px; padding: 10px 12px; }
+    #flight-screen .flight-status-stack { top: 10px; left: 10px; width: 160px; }
+    #flight-screen .force-panel { padding: 10px 12px; }
     #flight-screen #force-value { font-size: 20px; }
     #flight-screen .flight-controls { top: 10px; right: 10px; max-width: calc(100% - 192px); padding: 6px; }
     #flight-screen .flight-controls .device-actions { gap: 5px; }
@@ -183,3 +185,22 @@ body.flight-mode { overflow: hidden; }
 #adaptation-status { max-width: 520px; margin: 4px 4px 10px; font-size: 13px; }
 .simulation-title { margin: 2px 4px 6px; font-size: 14px; font-weight: 650; }
 .simulation-help { max-width: 350px; margin: 0 4px 10px; font-size: 12px; line-height: 1.5; }
+.collision-status { margin: 0; padding: 8px 12px; border: 2px solid transparent; border-radius: 8px; background: #fffffff2; font-size: 12px; }
+.collision-status[data-active="true"] { color: #8b3e16; border: 2px solid #b96b33; }
+.rescue-scene image[data-collision="true"], #ground[data-collision="true"] { filter: drop-shadow(0 0 5px #b96b33); }
+.collision-glow {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+        linear-gradient(to right, #b96b3380, #b96b3300) left / clamp(32px, 7vw, 110px) 100% no-repeat,
+        linear-gradient(to left, #b96b3380, #b96b3300) right / clamp(32px, 7vw, 110px) 100% no-repeat;
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+}
+.collision-glow[data-active="true"] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+    .collision-glow { transition: none; }
+}

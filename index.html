@@ -81,22 +81,26 @@
         </section>
         <section id="flight-screen" hidden tabindex="-1" data-i18n-label="helicopter.title">
             <section class="scene-card">
-                <section class="force-panel" aria-labelledby="force-heading" aria-describedby="force-status">
-                    <p id="attempt-time" hidden role="timer"></p>
-                    <p id="session-progress" hidden role="status" aria-live="polite"></p>
-                    <div class="force-heading-row">
-                        <h2 id="force-heading" class="eyebrow" data-i18n="helicopter.force_title"></h2>
-                        <span id="force-value">—</span>
-                    </div>
-                    <div class="force-track" aria-hidden="true">
-                        <span id="force-band" class="cargo-force-band"></span>
-                        <span id="force-marker" class="force-marker" hidden></span>
-                    </div>
-                    <div class="force-scale" aria-hidden="true"><span id="force-scale-min">0%</span><span id="force-scale-max">100%</span></div>
-                    <p id="force-status" class="sr-only"></p>
-                    <p id="force-band-label" class="cargo-band-label"></p>
-                    <p id="force-guidance"></p>
-                </section>
+                <div id="collision-glow" class="collision-glow" aria-hidden="true"></div>
+                <div class="flight-status-stack">
+                    <section class="force-panel" aria-labelledby="force-heading" aria-describedby="force-status">
+                        <p id="attempt-time" hidden role="timer"></p>
+                        <p id="session-progress" hidden role="status" aria-live="polite"></p>
+                        <div class="force-heading-row">
+                            <h2 id="force-heading" class="eyebrow" data-i18n="helicopter.force_title"></h2>
+                            <span id="force-value">—</span>
+                        </div>
+                        <div class="force-track" aria-hidden="true">
+                            <span id="force-band" class="cargo-force-band"></span>
+                            <span id="force-marker" class="force-marker" hidden></span>
+                        </div>
+                        <div class="force-scale" aria-hidden="true"><span id="force-scale-min">0%</span><span id="force-scale-max">100%</span></div>
+                        <p id="force-status" class="sr-only"></p>
+                        <p id="force-band-label" class="cargo-band-label"></p>
+                        <p id="force-guidance"></p>
+                    </section>
+                    <p id="collision-status" class="collision-status" hidden role="status" aria-live="polite"></p>
+                </div>
                 <div id="simulation-controls" class="flight-controls" hidden>
                     <p class="simulation-title" data-i18n="simulation.title"></p>
                     <p class="simulation-help" data-i18n="simulation.help"></p>
@@ -152,16 +156,16 @@
                 <svg id="rescue-scene" class="rescue-scene" viewBox="-560 -180 2400 1080" role="img" data-i18n-label="helicopter.scene">
                     <g aria-hidden="true">
                         <rect x="-560" y="-180" width="2400" height="1080" fill="#fbfcfa"/>
-                        <path d="M-560 662H1840V900H-560Z" fill="#f0f3f0"/>
+                        <rect id="ground" x="-560" y="662" width="2400" height="238" fill="#f0f3f0"/>
                         <path d="M-560 663H1840" stroke="#dee5e1" stroke-width="2"/>
                         <g fill="#e0e6e3">
                             <ellipse cx="-45" cy="666" rx="137" ry="7"/>
                             <ellipse cx="640" cy="666" rx="137" ry="7"/>
                             <ellipse cx="1355" cy="666" rx="137" ry="7"/>
                         </g>
-                        <image href="assets/images/helicopter/building-low.svg" x="-170" y="508" width="250" height="154" preserveAspectRatio="none"/>
-                        <image href="assets/images/helicopter/building-tall.svg" x="515" y="340" width="250" height="322"/>
-                        <image href="assets/images/helicopter/building-low.svg" x="1230" y="508" width="250" height="154" preserveAspectRatio="none"/>
+                        <image id="building-a" href="assets/images/helicopter/building-low.svg" x="-170" y="508" width="250" height="154" preserveAspectRatio="none"/>
+                        <image id="building-middle" href="assets/images/helicopter/building-tall.svg" x="515" y="340" width="250" height="322"/>
+                        <image id="building-b" href="assets/images/helicopter/building-low.svg" x="1230" y="508" width="250" height="154" preserveAspectRatio="none"/>
                         <image id="delivery-platform" href="assets/images/helicopter/platform.svg" x="1299" y="474" width="112" height="37"/>
                         <rect class="pickup-zone" x="-109" y="425" width="124" height="98"/>
                         <rect id="delivery-zone" class="delivery-zone" x="1295" y="408" width="120" height="120"/>

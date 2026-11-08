@@ -76,6 +76,15 @@ async function initializeFlight() {
 
     /** Update accessible controls and guidance at 10 Hz, separately from rendering. */
     function refresh(now) {
+        const collisionAttempt = simulation ? keyboard.attempt : input.attempt;
+        const collisionStatus = document.getElementById('collision-status');
+        collisionStatus.hidden = preview || collisionAttempt.phase === 'idle';
+        const collisionData = collisionAttempt.result?.collisions || collisionAttempt.collisions.snapshot();
+        const contactActive = collisionAttempt.active && collisionAttempt.collisions.contacts.length > 0;
+        collisionStatus.setAttribute('data-active', String(contactActive));
+        collisionStatus.textContent = t(contactActive ? 'collision.active' : 'collision.summary', {
+            count: collisionData.count, seconds: (collisionData.contact_ms / 1000).toFixed(1),
+        });
         if (simulation) {
             refreshSimulation();
             return;

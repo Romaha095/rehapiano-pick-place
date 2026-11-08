@@ -1,11 +1,11 @@
+import { BUILDINGS, GROUND } from './building-collisions.js';
+
 export const CARGO_PHYSICS_RULES = Object.freeze({ ropeLength: 116, gravity: 1000, damping: 2,
     maximumAngle: Math.PI / 9, stepSeconds: 1 / 120 });
 const { ropeLength, gravity, damping, maximumAngle, stepSeconds } = CARGO_PHYSICS_RULES;
 const surfaces = [
-    { left: -170, right: 80, y: 508 },
-    { left: 515, right: 765, y: 340 },
-    { left: 1230, right: 1480, y: 508 },
-    { left: -560, right: 1840, y: 662 },
+    ...BUILDINGS.map((building) => ({ left: building.x, right: building.x + building.width, y: building.y })),
+    { left: GROUND.x, right: GROUND.x + GROUND.width, y: GROUND.y },
     { left: -560, right: 1840, y: 900 }, // Visible floor if the passable scenery was already crossed.
 ];
 
@@ -47,6 +47,7 @@ export class CargoPhysics {
     /** Actual anchor displacement supplies the acceleration impulse, including stops at scene edges. */
     carry(now, x, y) {
         if (this.mode !== 'attached' || now <= this.lastTime) return;
+        const previousAngle = this.angle;
         const dt = (now - this.lastTime) / 1000;
         const vx = (x - this.anchorX) / dt;
         const vy = (y - this.anchorY) / dt;
@@ -69,6 +70,11 @@ export class CargoPhysics {
         this.anchorX = x;
         this.anchorY = y;
         this.lastTime = now;
+        if (this.constrainAngle) {
+            const constrained = this.constrainAngle(previousAngle, this.angle);
+            if (Math.abs(constrained - this.angle) > 1e-10) this.angularVelocity = 0;
+            this.angle = constrained;
+        }
         this.place();
     }
 

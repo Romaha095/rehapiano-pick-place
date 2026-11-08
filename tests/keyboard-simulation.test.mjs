@@ -30,9 +30,15 @@ test('keyboard delivers cargo through real physics and metrics, without device f
     r.key('Space');
     r.advance(240);
     assert.equal(s.attempt.phase, 'carrying');
+    r.key('KeyW');
+    r.advance(900);
+    r.key('KeyW', false);
     r.key('KeyD');
     r.advance(5800);
     r.key('KeyD', false);
+    r.key('KeyS');
+    r.advance(900);
+    r.key('KeyS', false);
     r.advance(4000);
     assert.equal(s.attempt.inside(), true);
     assert.equal(s.attempt.windowComplete, true);

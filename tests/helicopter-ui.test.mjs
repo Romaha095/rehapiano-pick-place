@@ -95,6 +95,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('start-flight').hidden, true);
     assert.equal(get('stop-flight').hidden, true);
     assert.equal(socket, undefined);
+    assert.equal(get('collision-glow').attributes['data-active'], 'false');
     get('back-calibration').click();
     assert.equal(get('flight-screen').hidden, true);
     assert.equal(get('calibration-screen').hidden, false);
@@ -126,8 +127,44 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     simulate(240);
     assert.match(get('flight-status').textContent, /Keep holding Space/);
     key('KeyD');
+    simulate(3500);
+    key('KeyD', false);
+    assert.equal(get('collision-status').attributes['data-active'], 'true');
+    assert.match(get('collision-status').textContent, /Contact.*collisions: 1/);
+    assert.equal(get('building-middle').attributes['data-collision'], 'true');
+    assert.equal(get('collision-glow').attributes['data-active'], 'true');
+    key('KeyA');
+    simulate(300);
+    key('KeyA', false);
+    assert.equal(get('collision-glow').attributes['data-active'], 'false');
+    get('simulation-restart').click();
+    assert.match(get('collision-status').textContent, /Collisions: 0/);
+    key('KeyD');
+    simulate(1200);
+    key('KeyD', false);
+    key('KeyS');
+    simulate(2000);
+    key('KeyS', false);
+    assert.equal(get('ground').attributes['data-collision'], 'true');
+    assert.equal(get('collision-glow').attributes['data-active'], 'true');
+    assert.match(get('collision-status').textContent, /Contact.*collisions: 1/);
+    key('KeyW');
+    simulate(300);
+    key('KeyW', false);
+    assert.equal(get('ground').attributes['data-collision'], 'false');
+    assert.equal(get('collision-glow').attributes['data-active'], 'false');
+    get('simulation-restart').click();
+    key('Space');
+    simulate(240);
+    key('KeyW');
+    simulate(900);
+    key('KeyW', false);
+    key('KeyD');
     simulate(5800);
     key('KeyD', false);
+    key('KeyS');
+    simulate(900);
+    key('KeyS', false);
     simulate(4000);
     assert.match(get('flight-status').textContent, /Release Space inside B/);
     assert.equal(get('session-progress').hidden, true);
@@ -227,10 +264,12 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('neutral-indicator').attributes['data-neutral'], 'false');
     assert.match(get('neutral-status').textContent, /Beyond the chart/);
     // Complete a real UI/input delivery, including the fixed window and filtered release.
+    for (let i = 0; i < 90; i++) send('X', 0.3, 1100);
     let frames = 0;
     const flightX = () => Number(get('aircraft').attributes.transform.match(/^translate\(([^ ]+)/)[1]);
     while (flightX() < 1402 && frames++ < 700) send('Y', 0.3, 1100);
     assert.ok(frames < 700);
+    for (let i = 0; i < 90; i++) send('X', -0.3, 1100);
     for (let i = 0; i < 10; i++) send('Y', 0.3, 1100);
     assert.match(get('flight-status').textContent, /Centre your hand and hold briefly/);
     assert.equal(get('stabilization-window').hidden, true);
@@ -353,7 +392,7 @@ test('SK/EN metric and timeout copy retains matching interpolation parameters', 
     for (const key of ['cargo.metrics', 'cargo.metrics_unavailable', 'cargo.time_remaining', 'cargo.result.timeout', 'cargo.window', 'cargo.w_breakdown',
         'cargo.neutral_title', 'cargo.neutral_help', 'cargo.neutral_inside', 'cargo.neutral_outside', 'cargo.neutral_offscale',
         'cargo.neutral_zone_limits', 'cargo.neutral_flight_limits', 'cargo.await_neutral',
-        ...Object.keys(en).filter((key) => key.startsWith('cargo.coach.') || key.startsWith('series.') || key.startsWith('simulation.')),
+        ...Object.keys(en).filter((key) => key.startsWith('cargo.coach.') || key.startsWith('series.') || key.startsWith('simulation.') || key.startsWith('collision.')),
         'flight.blocker.series_configuration']) {
         assert.ok(en[key] && sk[key]);
         assert.deepEqual(en[key].match(/\{\w+\}/g), sk[key].match(/\{\w+\}/g));

@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { OBSTACLES, GROUND, CollisionTracker, cargoBox, hullBox, overlaps, slideBodies, constrainSwing } from '../assets/building-collisions.js';
+import { HelicopterFlight } from '../assets/helicopter-flight.js';
+import { HelicopterAttempt } from '../assets/helicopter-attempt.js';
+import { CargoPhysics, CARGO_PHYSICS_RULES } from '../assets/cargo-physics.js';
+
+test('swept bodies cannot tunnel through thin walls and retain tangential movement or retreat', () => {
+    const box = { left: 0, right: 2, top: 0, bottom: 2 };
+    const wall = { id: 'wall', x: 10, y: -100, width: 1, height: 200 };
+    assert.deepEqual(slideBodies([box], 1000, 0, [wall]), { x: 8, y: 0 });
+    assert.deepEqual(slideBodies([box], 20, 5, [wall]), { x: 8, y: 5 });
+    const touching = { ...box, left: 8, right: 10 };
+    assert.deepEqual(slideBodies([touching], 10, 10, [wall]), { x: 0, y: 10 });
+    assert.deepEqual(slideBodies([touching], -5, 0, [wall]), { x: -5, y: 0 });
+});
+
+test('the earliest helicopter or cargo hit blocks their common translation', () => {
+    const bodies = [{ left: 0, right: 2, top: 0, bottom: 2 }, { left: 3, right: 5, top: 10, bottom: 12 }];
+    const wall = { id: 'wall', x: 10, y: 9, width: 10, height: 20 };
+    assert.deepEqual(slideBodies(bodies, 20, 0, [wall]), { x: 5, y: 0 });
+    const floor = { id: 'floor', x: -100, y: 10, width: 200, height: 1 };
+    assert.deepEqual(slideBodies([bodies[0]], 0, 1000, [floor]), { x: 0, y: 8 });
+});
+
+test('continuous contact is one episode, duration is union time, separation permits a new episode', () => {
+    const tracker = new CollisionTracker(0);
+    tracker.observe(100, ['a']);
+    tracker.observe(1100, ['a', 'b']);
+    tracker.observe(2100, []);
+    assert.deepEqual(tracker.snapshot(), { count: 1, contact_ms: 2000 });
+    tracker.observe(2500, ['b']);
+    tracker.observe(3000, []);
+    assert.deepEqual(tracker.snapshot(), { count: 2, contact_ms: 2500 });
+});
+
+test('cargo swing is constrained without shortening the rope or penetrating a wall', () => {
+    const cargo = { x: 0, y: 0 };
+    const physics = new CargoPhysics(cargo);
+    physics.attach(0, 0, 0);
+    const wall = { id: 'wall', x: 30, y: 80, width: 20, height: 100 };
+    physics.angle = constrainSwing(physics, 0, 0.3, CARGO_PHYSICS_RULES.ropeLength, [wall]);
+    physics.place();
+    assert.ok(physics.angle > 0 && physics.angle < 0.3);
+    assert.ok(!overlaps(cargoBox(cargo.x, cargo.y), wall));
+    assert.ok(Math.abs(Math.hypot(physics.hook.x, physics.hook.y) - 116) < 1e-9);
+    assert.ok(constrainSwing(physics, physics.angle, -0.2, 116, [wall]) < 0);
+});
+
+function setup() {
+    const flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
+    const events = [];
+    const attempt = new HelicopterAttempt(flight, (category, type, data, sensor) => events.push({ category, type, data, sensor }));
+    let now = 0;
+    attempt.start(now);
+    flight.start(now);
+    const move = (x, y, ms, force = 50) => {
+        flight.input(x, y, now);
+        const end = now + ms;
+        while (now < end) {
+            now = Math.min(now + 10, end);
+            flight.input(x, y, now);
+            attempt.update(now, force, x === 0 && y === 0);
+            for (const building of OBSTACLES) {
+                assert.ok(!overlaps(hullBox(flight.x, flight.y), building), `hull penetrated ${building.id}`);
+                if (attempt.physics.mode === 'attached') assert.ok(!overlaps(cargoBox(attempt.cargo.x, attempt.cargo.y), building), `cargo penetrated ${building.id}`);
+            }
+        }
+    };
+    return { flight, attempt, events, move };
+}
+
+test('attached cargo blocks below the hull; pushing, sliding, retreat and a second impact preserve attachment', () => {
+    const r = setup();
+    r.move(0, 0, 240);
+    r.move(0, -1, 400); // Hull clears the middle roof; cargo still cannot clear it.
+    r.move(1, 0, 4000);
+    assert.ok(r.flight.x > 480 && r.flight.x < 590);
+    assert.equal(r.attempt.collisions.count, 1);
+    assert.ok(r.attempt.collisions.contactMs > 1000);
+    assert.equal(r.attempt.physics.mode, 'attached');
+    const count = r.attempt.collisions.count;
+    r.move(1, -1, 1000); // Slide up the wall and clear the building.
+    assert.ok(r.flight.y < -200);
+    r.move(-1, 0, 500);
+    r.move(0, 1, 500);
+    r.move(1, 0, 1000);
+    assert.ok(r.attempt.collisions.count > count);
+    assert.equal(r.attempt.active, true);
+    assert.ok(r.events.some((e) => e.data.target === 'building_collision' && e.data.state === 'contact_start'));
+    assert.ok(r.events.some((e) => e.data.target === 'building_collision' && e.data.state === 'contact_end'));
+});
+
+test('pickup and delivery roofs remain usable; results freeze diagnostics and restart resets them', () => {
+    const r = setup();
+    r.move(0, 0, 240);
+    r.move(0, 1, 1000);
+    assert.ok(r.flight.y <= 7.000001);
+    assert.equal(r.attempt.phase, 'carrying');
+    r.move(0, -1, 1000);
+    r.move(1, 0, 5800);
+    r.move(0, 1, 1000);
+    r.move(0, 0, 4000);
+    r.move(0, 0, 240, 0);
+    assert.equal(r.attempt.result.status, 'success');
+    assert.ok(r.attempt.result.collisions.count >= 2);
+    const saved = structuredClone(r.attempt.result.collisions);
+    r.attempt.advanceVisual(30000);
+    assert.deepEqual(r.attempt.result.collisions, saved);
+    r.attempt.start(31000);
+    assert.deepEqual(r.attempt.collisions.snapshot(), { count: 0, contact_ms: 0 });
+});
+
+test('unloaded helicopter stops on visible ground, slides, takes off and counts another landing', () => {
+    const r = setup();
+    r.move(1, 0, 1600, 0); // Fly into the gap between A and the middle building without pickup.
+    r.move(0, 1, 2000, 0);
+    assert.ok(Math.abs(hullBox(r.flight.x, r.flight.y).bottom - GROUND.y) < 1e-6);
+    assert.equal(r.attempt.collisions.count, 1);
+    assert.ok(r.attempt.collisions.contactMs > 500);
+    const x = r.flight.x;
+    r.move(1, 0, 100, 0);
+    assert.ok(r.flight.x > x);
+    assert.equal(r.attempt.collisions.count, 1);
+    r.move(0, -1, 200, 0);
+    assert.deepEqual(r.attempt.collisions.contacts, []);
+    r.move(0, 1, 500, 0);
+    assert.equal(r.attempt.collisions.count, 2);
+    assert.equal(r.attempt.phase, 'pickup');
+    assert.ok(r.events.some((e) => e.data.target === 'ground_collision' && e.data.state === 'contact_start' && e.data.obstacles.includes('ground')));
+    assert.ok(r.events.some((e) => e.data.target === 'ground_collision' && e.data.state === 'contact_end'));
+});
+
+test('attached cargo blocks descent at ground level while preserving flight, rope length and grip', () => {
+    const r = setup();
+    r.move(0, 0, 240);
+    r.move(1, 0, 1600);
+    r.move(0, 1, 2000);
+    assert.ok(r.attempt.cargo.y + 24 <= GROUND.y + 1e-6);
+    assert.ok(r.flight.y > 160 && r.flight.y < 163);
+    assert.equal(r.attempt.collisions.count, 1);
+    assert.ok(r.attempt.collisions.contactMs > 1000);
+    assert.ok(hullBox(r.flight.x, r.flight.y).bottom < GROUND.y);
+    assert.equal(r.attempt.physics.mode, 'attached');
+    const x = r.flight.x;
+    r.move(1, 0, 100);
+    assert.ok(r.flight.x > x);
+    r.move(0, -1, 300);
+    assert.ok(r.attempt.cargo.y + 24 < GROUND.y);
+    assert.ok(!r.attempt.collisions.contacts.includes('ground'));
+    assert.equal(r.attempt.physics.mode, 'attached');
+    assert.ok(Math.abs(Math.hypot(r.attempt.physics.hook.x - (r.flight.x - 47),
+        r.attempt.physics.hook.y - (r.flight.y + 337)) - 116) < 1e-9);
+});

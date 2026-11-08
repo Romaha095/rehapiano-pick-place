@@ -744,6 +744,47 @@ for (const hand of ['left', 'right']) {
     });
 }
 
+for (const hand of ['left', 'right']) {
+    test(`${hand}: collisions preserve source frames, attempt diagnostics and immutable exported history`, () => {
+        const { input, send, now } = calibratedInput(hand);
+        input.start(now());
+        for (let i = 0; i < 160; i++) send(); // Acquire session neutral before pickup.
+        for (let i = 0; i < 50; i++) send(quaternion('X', 0), 1100);
+        assert.equal(input.attempt.physics.mode, 'attached');
+        for (let i = 0; i < 40; i++) send(quaternion('X', 0.3), 1100);
+        for (let i = 0; i < 400; i++) send(quaternion('Y', 0.3), 1100);
+        assert.equal(input.attempt.collisions.count, 1);
+        assert.ok(input.attempt.collisions.contactMs > 1000);
+        const contacts = input.events.events.filter((event) => event.data.target === 'building_collision');
+        assert.ok(contacts.length > 0);
+        for (const event of contacts) {
+            assert.equal(event.data.hand, hand);
+            assert.equal(event.data.mode, 'device');
+            assert.ok(Number.isFinite(event.frame_id));
+            assert.ok(event.data.contact_at_ms >= event.frame_id - 10 && event.data.contact_at_ms <= event.frame_id);
+            assert.equal(event.data.attempt_time_ms, event.data.contact_at_ms - input.attempt.startedAt);
+            assert.ok(event.data.buildings.includes('building-middle'));
+        }
+        for (let i = 0; i < 100; i++) send(quaternion('X', 0), 1000); // Confirm an ordinary failed release.
+        const record = input.session.current.attempts[0];
+        assert.equal(record.status, 'failure');
+        assert.ok(record.collisions.count >= 1);
+        assert.ok(record.collisions.contact_ms > 1000);
+        assert.ok(Object.isFrozen(record.collisions));
+        const roundEnd = input.events.events.find((event) => event.type === 'round_end');
+        assert.deepEqual(roundEnd.data.collisions, record.collisions);
+        const exported = JSON.parse(input.session.exportJson());
+        assert.deepEqual(exported.sessions[0].attempts[0].collisions, record.collisions);
+        assert.equal(exported.sessions[0].series[0].configuration.obstacles.length, 4);
+        assert.ok(exported.sessions[0].series[0].configuration.obstacles.some((obstacle) => obstacle.id === 'ground' && obstacle.y === 662));
+        const saved = structuredClone(record.collisions);
+        input.restart(now());
+        send();
+        assert.deepEqual(input.attempt.collisions.snapshot(), { count: 0, contact_ms: 0 });
+        assert.deepEqual(input.session.current.attempts[0].collisions, saved);
+    });
+}
+
 test('session starts draw and export their own seed; retries and next series retain the generator', (t) => {
     let draws = 0;
     const seeds = [1, 1000, 1001];

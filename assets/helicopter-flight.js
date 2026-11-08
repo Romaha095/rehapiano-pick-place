@@ -56,8 +56,11 @@ export class HelicopterFlight {
             return;
         }
         const dt = (now - this.lastTime) / 1000;
-        this.x = Math.max(this.bounds.minX, Math.min(this.bounds.maxX, this.x + this.vx * dt));
-        this.y = Math.max(this.bounds.minY, Math.min(this.bounds.maxY, this.y + this.vy * dt));
+        if (this.resolveMotion) this.resolveMotion(this.lastTime, now);
+        else {
+            this.x = Math.max(this.bounds.minX, Math.min(this.bounds.maxX, this.x + this.vx * dt));
+            this.y = Math.max(this.bounds.minY, Math.min(this.bounds.maxY, this.y + this.vy * dt));
+        }
         this.lastTime = now;
     }
 

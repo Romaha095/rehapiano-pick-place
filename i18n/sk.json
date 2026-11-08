@@ -1,4 +1,6 @@
 {
+    "collision.active": "Kontakt — kolízie: {count} · čas kontaktu: {seconds} s",
+    "collision.summary": "Kolízie: {count} · čas kontaktu: {seconds} s",
     "simulation.open": "Test cez WASD",
     "simulation.title": "Simulácia klávesnicou",
     "simulation.help": "WASD / šípky: let. Držte medzerník na zdvihnutie a prenos; pustite ho na uvoľnenie. Pred uvoľnením zastavte v B na 2,5 sekundy. Iba test: bez sérií zariadenia a adaptácie.",

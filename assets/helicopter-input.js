@@ -8,6 +8,7 @@ import { parseCalibrationProfile, serializeCalibrationProfile } from './calibrat
 import { HelicopterSession } from './helicopter-session.js';
 import { EvolutionStrategy } from './evolution-strategy.js';
 import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
+import { OBSTACLES, COLLISION_RULES } from './building-collisions.js';
 
 /** Device input and calibration lifecycle, independent of the SVG scene. */
 export class HelicopterInput {
@@ -248,7 +249,8 @@ export class HelicopterInput {
     /** Snapshot actual game settings and selected-hand calibration, excluding absolute session neutral. */
     sessionConfiguration() {
         const calibration = JSON.parse(serializeCalibrationProfile(this.movement, this.force));
-        return { mode: 'device', hand: this.hand, rules: { ...this.runtimeRules }, physics: { ...CARGO_PHYSICS_RULES }, timeout_ms: this.attempt.timeoutMs,
+        return { mode: 'device', hand: this.hand, rules: { ...this.runtimeRules }, physics: { ...CARGO_PHYSICS_RULES },
+            obstacles: structuredClone(OBSTACLES), collision_rules: structuredClone(COLLISION_RULES), timeout_ms: this.attempt.timeoutMs,
             zone: { ...this.baseZone }, flight: { max_speed: this.flight.maxSpeed, stale_ms: this.flight.staleMs,
                 bounds: { ...this.baseBounds }, command_gain: this.movement.commandGain,
                 command_deadzone_scale: this.movement.commandDeadzoneScale }, calibration: calibration.hands[this.hand] };

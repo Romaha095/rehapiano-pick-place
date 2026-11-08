@@ -107,8 +107,8 @@ scene:
   logical_height: 1080
   initial_positions: outer_buildings_and_attached_layout_shifted_outward_by_300
   initial_helicopter: over_cargo_A_unattached
-  central_building: remove_in_implementation
-  remaining_buildings: passable_scenery
+  central_building: retained_solid_obstacle
+  remaining_buildings: solid_obstacles
   movement_bounded: true
   rope: fixed_length_damped_pendulum
   cargo_physics:
@@ -119,7 +119,25 @@ scene:
     maximum_step_seconds: 0.008333333333333333
     release_result: final_at_confirmed_release
     post_release: visual_fall_and_landing_only
-    in_flight_building_collisions: false
+    in_flight_building_collisions: soft
+  collisions:
+    geometry_module: assets/building-collisions.js
+    surfaces: [three_buildings, visible_ground]
+    ground_y_scene_units: 662
+    ground_spans_full_map_width: true
+    bodies: [helicopter_hull_and_rotors_with_pitch_margin, attached_cargo]
+    rope_collision: false
+    translation: swept_block_normal_allow_tangent_and_retreat
+    swing: constrain_angle_preserve_rope_length
+    maximum_step_ms: 8.333333333333334
+    destruction_or_forced_release: false
+    count: global_continuous_contact_episodes
+    duration: union_contact_time_monotonic_physics_intervals
+    contact_tolerance_scene_units: 0.0001
+    attempt_diagnostics: [count, contact_ms]
+    scoring_effect: none
+    reset: each_attempt
+    modes: [device, simulation]
 
 metrics:
   score_range: [0, 100]
@@ -344,7 +362,7 @@ result_schema:
   - name: attempts
     type: array
     required: true
-    description: "Attempt identity/order, mode/hand, configuration, timing, status, outcome and reason; G/W/S only for valid results; device frame correlation when available"
+    description: "Attempt identity/order, mode/hand, configuration, timing, status, outcome and reason; G/W/S only for valid results; additive collisions {count, contact_ms} diagnostics; device frame correlation when available"
   - name: series
     type: array
     required: true
