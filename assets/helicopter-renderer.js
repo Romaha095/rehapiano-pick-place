@@ -1,3 +1,4 @@
+import { setUiText } from './ui-text.js';
 import { OBSTACLES, CRANE_PARTS } from './building-collisions.js';
 
 /** Render the SVG and decorative pitch without owning sensor input or flight physics. */
@@ -45,7 +46,7 @@ export class HelicopterRenderer {
     }
 
     /** Ease the decorative pitch using monotonic elapsed time, independently of flight physics. */
-    render(flight, reading, forceMessage, now = performance.now(), attempt = null) {
+    render(flight, reading, forceMessage, now = performance.now(), attempt = null, forceValueText = null) {
         this.collisionGlow?.setAttribute('data-active',
             String(Boolean(attempt?.active && attempt.collisions.contacts.length)));
         for (const building of this.buildings) building.element?.setAttribute('data-collision',
@@ -61,10 +62,10 @@ export class HelicopterRenderer {
         // Rotate around the rope attachment so the fixed, vertical rope stays connected.
         this.body.setAttribute('transform', `rotate(${this.tilt} -47 337)`);
         const calibrated = reading.kind === 'calibrated';
-        this.forceValue.textContent = calibrated ? `${reading.value}%` : '—';
+        setUiText(this.forceValue, forceValueText ?? (calibrated ? `${reading.value}%` : '—'));
         this.forceMarker.hidden = !calibrated;
         if (calibrated) this.forceMarker.style.left = `${reading.value}%`;
-        this.forceStatus.textContent = forceMessage;
+        setUiText(this.forceStatus, forceMessage);
         this.cargo.setAttribute('transform', attempt ? `translate(${attempt.cargo.x + 47} ${attempt.cargo.y - 490})` : 'translate(0 0)');
         const attached = attempt?.physics.mode === 'attached';
         const hookX = attached ? attempt.physics.hook.x - flight.x : -47;

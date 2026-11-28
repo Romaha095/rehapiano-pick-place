@@ -1,3 +1,4 @@
+import { setUiText } from './ui-text.js';
 import { i18n, t } from '../js/translations.js';
 import { HelicopterFlight } from './helicopter-flight.js';
 import { HelicopterInput } from './helicopter-input.js';
@@ -16,7 +17,7 @@ async function initializeFlight() {
     document.documentElement.lang = language;
     document.title = `${t('helicopter.title')} | RehaPiano`;
     document.querySelectorAll('[data-i18n]').forEach((element) => {
-        element.textContent = t(element.dataset.i18n);
+        setUiText(element, t(element.dataset.i18n));
     });
     document.querySelectorAll('[data-i18n-label]').forEach((element) => {
         element.setAttribute('aria-label', t(element.dataset.i18nLabel));
@@ -55,9 +56,9 @@ async function initializeFlight() {
         simulation = next === 'simulation';
         document.getElementById('simulation-controls').hidden = !simulation;
         document.getElementById('device-flight-controls').hidden = simulation;
-        document.getElementById('force-heading').textContent = t(simulation ? 'simulation.force_title' : 'helicopter.force_title');
-        document.getElementById('force-scale-min').textContent = simulation ? '0' : '0%';
-        document.getElementById('force-scale-max').textContent = simulation ? '100' : '100%';
+        setUiText(document.getElementById('force-heading'), t(simulation ? 'simulation.force_title' : 'helicopter.force_title'));
+        setUiText(document.getElementById('force-scale-min'), simulation ? '0' : '0%');
+        setUiText(document.getElementById('force-scale-max'), simulation ? '100' : '100%');
         const mapVisible = next !== 'calibration';
         document.getElementById('calibration-screen').hidden = next !== 'calibration';
         document.getElementById('flight-screen').hidden = !mapVisible;
@@ -82,19 +83,19 @@ async function initializeFlight() {
         const collisionData = collisionAttempt.result?.collisions || collisionAttempt.collisions.snapshot();
         const contactActive = collisionAttempt.active && collisionAttempt.collisions.contacts.length > 0;
         collisionStatus.setAttribute('data-active', String(contactActive));
-        collisionStatus.textContent = t(contactActive ? 'collision.active' : 'collision.summary', {
+        setUiText(collisionStatus, t(contactActive ? 'collision.active' : 'collision.summary', {
             count: collisionData.count, seconds: (collisionData.contact_ms / 1000).toFixed(1),
-        });
+        }));
         const detailsPanel = document.getElementById('collision-details');
         const hasDetails = collisionAttempt.result?.collisions.details?.length || collisionAttempt.collisions.detailRecords.size;
         detailsPanel.hidden = preview || !hasDetails;
         if (!detailsPanel.hidden && (detailsPanel.open || collisionAttempt.result)) {
             const records = collisionAttempt.result?.collisions.details || collisionAttempt.collisions.detailsSnapshot();
-            document.getElementById('collision-detail-lines').textContent = records.map((record) => t('collision.detail_line', {
+            setUiText(document.getElementById('collision-detail-lines'), records.map((record) => t('collision.detail_line', {
                 obstacle: t(`obstacle.${record.obstacle_id}`), body: t(`collision.body.${record.body}`),
                 side: t(`collision.side.${record.side}`), count: record.count,
                 seconds: (record.contact_ms / 1000).toFixed(1), into: (record.command_ms.into / 1000).toFixed(1),
-            })).join('\n');
+            })).join('\n'));
         }
         if (simulation) {
             refreshSimulation();
@@ -115,8 +116,8 @@ async function initializeFlight() {
             element.disabled = locked || input.session.active;
             element.setAttribute('aria-pressed', String(element.dataset.hand === input.hand));
         });
-        document.getElementById('device-status').textContent = t(input.connecting ? 'game.connecting' :
-            input.streamer.connected ? 'health.streamer_ok' : 'health.streamer_fail');
+        setUiText(document.getElementById('device-status'), t(input.connecting ? 'game.connecting' :
+            input.streamer.connected ? 'health.streamer_ok' : 'health.streamer_fail'));
 
         for (const mode of ['movement', 'force']) {
             const controller = input[mode];
@@ -148,36 +149,36 @@ async function initializeFlight() {
             else message = t(mode === 'force' ? 'flight.force_ready' : 'movement.ready', {
                 steps: Object.keys(stages).filter((step) => mode !== 'force' || step !== 'hold').map((step) => t(`movement.step.${step}`)).join(', ') || '—',
             });
-            document.getElementById(mode === 'movement' ? 'movement-status' : 'force-calibration-status').textContent = message;
+            setUiText(document.getElementById(mode === 'movement' ? 'movement-status' : 'force-calibration-status'), message);
         }
         const ready = input.ready(now);
         const blocker = input.blocker(now);
         document.getElementById('continue-flight').disabled = !ready || profileLoading || document.hidden;
-        document.getElementById('calibration-status').textContent = t(input.movement.capture?.step === 'neutral' ? 'profile.centering' :
-            ready ? (input.movement.profiles[input.hand].mapping.neutral ? 'flight.continue_ready' : 'profile.start_ready') : `flight.blocker.${blocker}`);
+        setUiText(document.getElementById('calibration-status'), t(input.movement.capture?.step === 'neutral' ? 'profile.centering' :
+            ready ? (input.movement.profiles[input.hand].mapping.neutral ? 'flight.continue_ready' : 'profile.start_ready') : `flight.blocker.${blocker}`));
         const attempt = input.attempt;
         const session = input.session;
         const currentSeries = session.series;
         document.getElementById('session-calibration-status').hidden = !(session.configurationLocked || input.adaptation.pending);
         document.getElementById('calibration-end-session').hidden = !session.active;
-        document.getElementById('continue-flight').textContent = t(session.current?.status === 'ended' ? 'series.new_session' :
-            currentSeries?.status === 'complete' ? 'series.next_series' : session.current ? 'series.continue' : 'series.start_session');
+        setUiText(document.getElementById('continue-flight'), t(session.current?.status === 'ended' ? 'series.new_session' :
+            currentSeries?.status === 'complete' ? 'series.next_series' : session.current ? 'series.continue' : 'series.start_session'));
         document.getElementById('continue-flight').disabled ||= session.active && !session.canStartAttempt && currentSeries?.status !== 'complete';
         const progressText = document.getElementById('session-progress');
         progressText.hidden = preview || !session.current;
         const progressLabel = t('series.progress', { series: currentSeries?.series_id || 1, count: session.validCount, total: SERIES_LENGTH });
-        if (progressText.textContent !== progressLabel) progressText.textContent = progressLabel;
+        if (progressText.textContent !== progressLabel) setUiText(progressText, progressLabel);
         const summary = document.getElementById('series-results');
         summary.hidden = preview || !currentSeries || currentSeries.status === 'running';
-        summary.textContent = currentSeries?.metrics ? t('series.results', {
+        setUiText(summary, currentSeries?.metrics ? t('series.results', {
             series: currentSeries.series_id, g: currentSeries.metrics.G.toFixed(1), w: currentSeries.metrics.W.toFixed(1),
             s: currentSeries.metrics.S.toFixed(1), fit: currentSeries.metrics.FIT.toFixed(1),
             successes: currentSeries.metrics.successful_deliveries, total: SERIES_LENGTH,
-        }) : '';
+        }) : '');
         const adaptationStatus = document.getElementById('adaptation-status');
         const change = input.adaptation.last;
         adaptationStatus.hidden = preview || !change;
-        if (change) adaptationStatus.textContent = [input.adaptation.lastDecision, change].filter(Boolean).map((change) => {
+        if (change) setUiText(adaptationStatus, [input.adaptation.lastDecision, change].filter(Boolean).map((change) => {
             const restoring = ['rollback', 'cancel'].includes(change.decision);
             const before = restoring ? change.candidate_configuration : change.parent.configuration;
             const after = restoring ? change.parent.configuration : change.candidate_configuration || before;
@@ -190,14 +191,14 @@ async function initializeFlight() {
                 direction: change.component ? t(`adaptation.direction.${restoring ? 'restore' : change.direction}`) : '',
                 details, reason: t(`adaptation.reason.${change.reason}`, { fit: change.parent.metrics.FIT.toFixed(1) }),
             });
-        }).join(' ');
+        }).join(' '));
         if (!adaptationStatus.hidden && adaptationStatus.textContent !== lastAdaptation) {
             input.log('visual_stimulus', 'feedback_neutral', { target: 'adaptation',
                 decision: change.decision, reason: change.reason, text: adaptationStatus.textContent });
             lastAdaptation = adaptationStatus.textContent;
         }
         const activeRules = currentSeries?.configuration.rules || input.runtimeRules;
-        document.getElementById('force-band-label').textContent = t('cargo.band', { min: activeRules.forceMin, max: activeRules.forceMax });
+        setUiText(document.getElementById('force-band-label'), t('cargo.band', { min: activeRules.forceMin, max: activeRules.forceMax }));
         const forceBand = document.getElementById('force-band');
         forceBand.style.left = `${activeRules.forceMin}%`;
         forceBand.style.width = `${activeRules.forceMax - activeRules.forceMin}%`;
@@ -212,33 +213,33 @@ async function initializeFlight() {
         }
         const timeText = document.getElementById('attempt-time');
         timeText.hidden = preview || attempt.phase === 'idle' || attempt.remainingMs === null;
-        timeText.textContent = t('cargo.time_remaining', { seconds: Math.ceil(attempt.remainingMs / 1000) });
+        setUiText(timeText, t('cargo.time_remaining', { seconds: Math.ceil(attempt.remainingMs / 1000) }));
         const metricText = document.getElementById('attempt-metrics');
         const currentResult = attempt.result?.session_id === session.current?.session_id &&
             attempt.result?.series_id === currentSeries?.series_id ? attempt.result : null;
         metricText.hidden = !currentResult;
         const scores = currentResult?.metrics;
-        metricText.textContent = scores ? t('cargo.metrics', {
+        setUiText(metricText, scores ? t('cargo.metrics', {
             g: scores.G.toFixed(1), w: scores.W.toFixed(1), s: scores.S.toFixed(0), fit: scores.FIT.toFixed(1),
-        }) : t('cargo.metrics_unavailable');
+        }) : t('cargo.metrics_unavailable'));
         const wBreakdown = document.getElementById('w-breakdown');
         wBreakdown.hidden = preview || !scores || attempt.windowStartedAt === null;
         const measured = scores || attempt.metrics;
         const goodMs = scores ? measured.inside_neutral_ms : measured.insideNeutralMs;
         const tiltMs = scores ? measured.inside_not_neutral_ms : measured.insideNotNeutralMs;
         const outsideMs = scores ? measured.outside_zone_ms : measured.outsideZoneMs;
-        wBreakdown.textContent = t('cargo.w_breakdown', {
+        setUiText(wBreakdown, t('cargo.w_breakdown', {
             good: (goodMs / 1000).toFixed(2), tilt: (tiltMs / 1000).toFixed(2),
             outside: (outsideMs / 1000).toFixed(2),
             unused: (Math.max(0, CARGO_RULES.stabilizationMs - goodMs - tiltMs - outsideMs) / 1000).toFixed(2),
-        });
+        }));
         const canAct = ready && !profileLoading && !document.hidden && !input.busy;
         const showStart = !session.current || (session.canStartAttempt && !attempt.active && !currentResult);
         document.getElementById('start-flight').hidden = preview || !showStart;
-        document.getElementById('start-flight').textContent = t(session.current ? 'series.continue' : 'series.start_session');
+        setUiText(document.getElementById('start-flight'), t(session.current ? 'series.continue' : 'series.start_session'));
         document.getElementById('start-flight').disabled = !canAct || flight.running || !showStart;
         document.getElementById('restart-attempt').hidden = preview || !session.canStartAttempt || attempt.active || !currentResult || Boolean(input.pendingStart);
-        document.getElementById('restart-attempt').textContent = t(currentResult && ['success', 'failure'].includes(currentResult.status) ? 'series.next_attempt' : 'series.retry');
+        setUiText(document.getElementById('restart-attempt'), t(currentResult && ['success', 'failure'].includes(currentResult.status) ? 'series.next_attempt' : 'series.retry'));
         document.getElementById('restart-attempt').disabled = !canAct;
         document.getElementById('next-series').hidden = preview || !session.active || currentSeries?.status !== 'complete';
         document.getElementById('next-series').disabled = !canAct;
@@ -267,11 +268,11 @@ async function initializeFlight() {
                 attempt.neutral ? 'cargo.stabilize' : 'cargo.neutral';
         }
         const cue = t(cueKey);
-        document.getElementById('flight-status').textContent = cue;
+        setUiText(document.getElementById('flight-status'), cue);
         document.getElementById('flight-feedback').hidden = coachVisible;
         document.getElementById('flight-status').hidden = coachVisible;
         document.getElementById('flight-direction').hidden = coachVisible;
-        if (input.events.active && cue !== lastCue) {
+        if (input.events.active && cue !== lastCue && document.getElementById('flight-status').textContent === cue) {
             input.log('visual_stimulus', 'cue_instruction', { instruction: cueKey });
             lastCue = cue;
         }
@@ -279,8 +280,8 @@ async function initializeFlight() {
         const directions = [];
         if (command.x !== 0) directions.push(t(command.x > 0 ? 'movement.step.right' : 'movement.step.left'));
         if (command.y !== 0) directions.push(t(command.y > 0 ? 'movement.step.down' : 'movement.step.up'));
-        document.getElementById('flight-direction').textContent = flight.running
-            ? t('flight.direction', { direction: directions.join(' + ') || t('flight.neutral') }) : '';
+        setUiText(document.getElementById('flight-direction'), flight.running
+            ? t('flight.direction', { direction: directions.join(' + ') || t('flight.neutral') }) : '');
         const reading = input.force.reading(input.hand, now);
         if (reading.kind === 'calibrated' && (lastForce === null || Math.abs(reading.value - lastForce) >= 5)) {
             input.log('user_input', 'finger_force_change', { force_percent: reading.value, source: 'aggregate_grip' }, true);
@@ -311,15 +312,15 @@ async function initializeFlight() {
         document.getElementById('simulation-stop').disabled = !keyboard.flight.running;
         const time = document.getElementById('attempt-time');
         time.hidden = attempt.phase === 'idle';
-        time.textContent = t('cargo.time_remaining', { seconds: Math.ceil(attempt.remainingMs / 1000) });
-        document.getElementById('force-band-label').textContent = t('simulation.band');
+        setUiText(time, t('cargo.time_remaining', { seconds: Math.ceil(attempt.remainingMs / 1000) }));
+        setUiText(document.getElementById('force-band-label'), t('simulation.band'));
         document.getElementById('force-band').style.left = '20%';
         document.getElementById('force-band').style.width = '60%';
         const score = document.getElementById('attempt-metrics');
         const metrics = attempt.result?.metrics;
         score.hidden = !attempt.result;
-        score.textContent = metrics ? t('cargo.metrics', { g: metrics.G.toFixed(1), w: metrics.W.toFixed(1),
-            s: metrics.S.toFixed(0), fit: metrics.FIT.toFixed(1) }) : t('cargo.metrics_unavailable');
+        setUiText(score, metrics ? t('cargo.metrics', { g: metrics.G.toFixed(1), w: metrics.W.toFixed(1),
+            s: metrics.S.toFixed(0), fit: metrics.FIT.toFixed(1) }) : t('cargo.metrics_unavailable'));
         let cue;
         if (!attempt.active) cue = attempt.result && ['success', 'failure'].includes(attempt.result.status)
             ? t(`cargo.result.${attempt.result.reason}`) : t('simulation.stopped');
@@ -328,8 +329,8 @@ async function initializeFlight() {
         else if (!attempt.inside()) cue = t('simulation.carry');
         else cue = t('simulation.stabilize', { seconds: attempt.windowStartedAt === null ? '2.5' :
             ((1 - attempt.progress) * 2).toFixed(1) });
-        document.getElementById('flight-status').textContent = cue;
-        if (cue !== keyboard.lastCue) {
+        setUiText(document.getElementById('flight-status'), cue);
+        if (cue !== keyboard.lastCue && document.getElementById('flight-status').textContent === cue) {
             keyboard.log('visual_stimulus', 'cue_instruction', { text: cue });
             keyboard.lastCue = cue;
         }
@@ -345,9 +346,9 @@ async function initializeFlight() {
             const link = document.getElementById('profile-download');
             link.href = downloadUrl;
             link.click();
-            status.textContent = t('profile.saved');
+            setUiText(status, t('profile.saved'));
         } catch {
-            status.textContent = t('profile.save_error');
+            setUiText(status, t('profile.save_error'));
         }
     });
     listen(document.getElementById('load-profile'), 'change', async () => {
@@ -360,9 +361,9 @@ async function initializeFlight() {
             if (file.size > 65536) throw new Error('invalid_profile');
             const json = await file.text();
             input.loadProfile(json);
-            document.getElementById('profile-status').textContent = t('profile.loaded');
+            setUiText(document.getElementById('profile-status'), t('profile.loaded'));
         } catch {
-            document.getElementById('profile-status').textContent = t('profile.load_error');
+            setUiText(document.getElementById('profile-status'), t('profile.load_error'));
             input.log('game_state', 'calibration_failed', { calibration: 'profile', reason: 'invalid_profile' });
         } finally {
             element.value = '';
@@ -483,9 +484,8 @@ async function initializeFlight() {
         if (simulation) {
             const attempt = keyboard.attempt;
             renderer.render(keyboard.flight, { kind: 'calibrated', value: keyboard.force }, t('simulation.force_title'),
-                performance.now(), attempt);
-            document.getElementById('force-value').textContent = `${keyboard.force} / 100`;
-            document.getElementById('force-guidance').textContent = t('simulation.grip');
+                performance.now(), attempt, `${keyboard.force} / 100`);
+            setUiText(document.getElementById('force-guidance'), t('simulation.grip'));
             document.getElementById('force-guidance').setAttribute('data-band', keyboard.force ? 'in' : 'low');
             animationFrame = requestAnimationFrame(render);
             return;
@@ -497,7 +497,7 @@ async function initializeFlight() {
             performance.now(), preview ? null : input.attempt);
         const band = preview || reading.kind !== 'calibrated' ? 'missing' : reading.value < input.attempt.rules.forceMin ? 'low' : reading.value > input.attempt.rules.forceMax ? 'high' : 'in';
         const forceGuidance = document.getElementById('force-guidance');
-        forceGuidance.textContent = t(`cargo.force.${band}`);
+        setUiText(forceGuidance, t(`cargo.force.${band}`));
         forceGuidance.setAttribute('data-band', band);
         animationFrame = requestAnimationFrame(render);
     }
@@ -543,6 +543,6 @@ initializeFlight().catch((error) => {
     console.error('Unable to initialize scene preview:', error);
     const status = document.querySelector('.preview-status');
     status.setAttribute('role', 'alert');
-    status.textContent = t('helicopter.load_error');
+    setUiText(status, t('helicopter.load_error'));
     document.querySelector('main').setAttribute('aria-busy', 'false');
 });

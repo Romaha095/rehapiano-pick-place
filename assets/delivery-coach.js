@@ -1,3 +1,4 @@
+import { setUiText } from './ui-text.js';
 /** Render the latest measured dot/arrow at display cadence, without layout reads or game updates. */
 export function renderDeliveryMotion(root, attempt, state) {
     const indicator = root.getElementById('neutral-indicator');
@@ -15,7 +16,7 @@ export function renderDeliveryMotion(root, attempt, state) {
     dot.style.top = `${position(y)}%`;
     const arrow = root.getElementById('neutral-arrow');
     arrow.hidden = state.neutral || !attempt.inside();
-    arrow.textContent = '➜';
+    setUiText(arrow, '➜');
     arrow.style.transform = `rotate(${Math.atan2(-y, -x) * 180 / Math.PI}deg)`;
 }
 
@@ -36,22 +37,22 @@ export function updateDeliveryCoach(root, attempt, state, t) {
     indicator.setAttribute('data-neutral', String(state.neutral));
     const title = t(`cargo.coach.${stage}`, { seconds: Math.max(1, Math.ceil((1 - attempt.progress) * 2)) });
     const heading = root.getElementById('coach-title');
-    if (heading.textContent !== title) heading.textContent = title;
-    root.getElementById('coach-step').textContent = t(attempt.windowStartedAt === null ? 'cargo.coach.step_prepare' :
-        attempt.windowComplete ? 'cargo.coach.step_release' : 'cargo.coach.step_measure');
-    root.getElementById('coach-hint').textContent = t(stage === 'return' ? 'cargo.coach.b_hint' : stage === 'prepare' ? 'cargo.coach.gentle' :
-        stage === 'measure' ? 'cargo.coach.keep' : stage === 'release' ? 'cargo.coach.let_go' : 'cargo.coach.dot_help');
+    if (heading.textContent !== title) setUiText(heading, title);
+    setUiText(root.getElementById('coach-step'), t(attempt.windowStartedAt === null ? 'cargo.coach.step_prepare' :
+        attempt.windowComplete ? 'cargo.coach.step_release' : 'cargo.coach.step_measure'));
+    setUiText(root.getElementById('coach-hint'), t(stage === 'return' ? 'cargo.coach.b_hint' : stage === 'prepare' ? 'cargo.coach.gentle' :
+        stage === 'measure' ? 'cargo.coach.keep' : stage === 'release' ? 'cargo.coach.let_go' : 'cargo.coach.dot_help'));
 
     const x = state.x / state.toleranceX;
     const y = state.y / state.toleranceY;
     renderDeliveryMotion(root, attempt, state);
     const clipped = Math.abs(x) > 1.76 || Math.abs(y) > 1.76;
     // Keep the preparation message steady during short tremor excursions; the dot remains truthful.
-    root.getElementById('neutral-status').textContent = t(stage === 'prepare' ? 'cargo.coach.preparing' :
-        state.neutral ? 'cargo.neutral_inside' : clipped ? 'cargo.neutral_offscale' : 'cargo.neutral_outside');
-    root.getElementById('neutral-limits').textContent = t(state.inZone ? 'cargo.neutral_zone_limits' : 'cargo.neutral_flight_limits', {
+    setUiText(root.getElementById('neutral-status'), t(stage === 'prepare' ? 'cargo.coach.preparing' :
+        state.neutral ? 'cargo.neutral_inside' : clipped ? 'cargo.neutral_offscale' : 'cargo.neutral_outside'));
+    setUiText(root.getElementById('neutral-limits'), t(state.inZone ? 'cargo.neutral_zone_limits' : 'cargo.neutral_flight_limits', {
         x: (state.toleranceX * 180 / Math.PI).toFixed(2), y: (state.toleranceY * 180 / Math.PI).toFixed(2),
-    });
+    }));
 
     const progress = attempt.windowStartedAt !== null ? attempt.progress :
         attempt.metrics.preparedMs / attempt.metrics.preparationMs;
