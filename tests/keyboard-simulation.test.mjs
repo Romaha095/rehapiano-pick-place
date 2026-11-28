@@ -28,7 +28,7 @@ function flyToDelivery(r) {
     for (const [key, duration] of [['KeyW', 1050], ['KeyD', 3834]]) {
         r.key(key); r.advance(duration); r.key(key, false); r.advance(300);
     }
-    r.key('KeyS'); r.advance((-48 - r.simulation.flight.y) / 240 * 1000); r.key('KeyS', false); r.advance(300);
+    r.key('KeyS'); r.advance((-28 - r.simulation.flight.y) / 240 * 1000); r.key('KeyS', false); r.advance(300);
     r.key('KeyD'); r.advance(1950); r.key('KeyD', false); r.advance(300);
     r.advance(4000);
 }
@@ -47,8 +47,8 @@ test('keyboard delivers cargo through real physics and metrics, without device f
     assert.equal(s.attempt.result.status, 'success');
     assert.equal(s.attempt.result.mode, 'simulation');
     assert.equal(s.attempt.result.hand, null);
-    assert.equal(s.attempt.result.metrics.G, 100);
-    assert.equal(s.attempt.result.metrics.W, 100);
+    assert.ok(Math.abs(s.attempt.result.metrics.G - 100) < 1e-9);
+    assert.ok(Math.abs(s.attempt.result.metrics.W - 100) < 1e-9);
     const metrics = s.attempt.result.metrics;
     assert.ok(metrics.R > 0 && metrics.R <= 100);
     assert.ok(metrics.E > 0 && metrics.E <= 100);

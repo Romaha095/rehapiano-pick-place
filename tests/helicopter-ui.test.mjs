@@ -173,7 +173,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     key('KeyD', false);
     simulate(300);
     key('KeyS');
-    simulate(920);
+    simulate(1020);
     key('KeyS', false);
     simulate(300);
     key('KeyD');
@@ -296,7 +296,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     const flightX = () => Number(get('aircraft').attributes.transform.match(/^translate\(([^ ]+)/)[1]);
     while (flightX() < 920 && frames++ < 700) send('Y', 0.3, 1100);
     assert.ok(frames < 700);
-    for (let i = 0; i < 108; i++) send('X', -0.3, 1100);
+    for (let i = 0; i < 123; i++) send('X', -0.3, 1100);
     while (flightX() < 1402 && frames++ < 700) send('Y', 0.3, 1100);
     for (let i = 0; i < 10; i++) send('Y', 0.3, 1100);
     assert.match(get('flight-status').textContent, /Centre your hand and hold briefly/);

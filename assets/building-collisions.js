@@ -8,18 +8,17 @@ export const GROUND = Object.freeze({ id: 'ground', role: 'boundary', x: -560, y
 export const CRANE_PARTS = Object.freeze([
     Object.freeze({ id: 'crane-mast', role: 'support', x: 1730, y: -140, width: 40, height: 802 }),
     Object.freeze({ id: 'crane-boom', role: 'support', x: 870, y: -60, width: 920, height: 30 }),
-    Object.freeze({ id: 'crane-beam', role: 'route_obstacle', x: 980, y: 140, width: 180, height: 40 }),
+    Object.freeze({ id: 'crane-beam', role: 'route_obstacle', x: 971, y: 170, width: 198, height: 71.874 }),
 ]);
 /** The visible structures retain their original IDs; additional rectangles belong to their support. */
 export const SCENE_OBSTACLES = Object.freeze([...BUILDINGS, GROUND, ...CRANE_PARTS]);
 const decorativePart = (id, x, y, width, height) => Object.freeze({ id, role: 'decoration', x, y, width, height });
 export const DECOR_COLLIDERS = Object.freeze([
-    decorativePart('building-a', -158, 470, 54, 38),
-    decorativePart('building-middle', 530, 312, 145, 28),
-    decorativePart('building-middle', 681, 283, 84, 57),
-    decorativePart('building-middle', 620, 287, 57, 53),
-    decorativePart('building-middle', 505, 331, 33, 331),
-    decorativePart('crane-beam', 980, 170, 180, 54),
+    decorativePart('building-a', -158, 473.5, 54, 38),
+    decorativePart('building-middle', 530, 314.7, 145, 28),
+    decorativePart('building-middle', 681, 286.6, 84, 57),
+    decorativePart('building-middle', 620, 289.6, 57, 53),
+    decorativePart('building-middle', 505, 334, 33, 331),
     decorativePart('ground', 250, 416, 160, 246),
     decorativePart('ground', 250, 416 - 30, 160, 30),
     decorativePart('ground', 255, 376, 32, 48),

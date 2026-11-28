@@ -40,7 +40,7 @@ export class HelicopterRenderer {
         cable?.setAttribute('d', [
             `M${loadX - 3} ${boom.y + boom.height}V${beam.y - 87}`,
             `M${loadX + 3} ${boom.y + boom.height}V${beam.y - 87}`,
-            ...[0.2, 0.8].map((fraction) => `M${loadX} ${beam.y - 60}L${beam.x + beam.width * fraction} ${beam.y}`),
+            ...[20 / 320, 300 / 320].map((fraction) => `M${loadX} ${beam.y - 60}L${beam.x + beam.width * fraction} ${beam.y + beam.height * 0.0625}`),
         ].join(''));
         const hook = root.getElementById('crane-hook');
         hook?.setAttribute('x', String(loadX - 15));
