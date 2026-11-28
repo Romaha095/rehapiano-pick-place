@@ -3,8 +3,8 @@
 metadata:
   id: rescue-helicopter
   name:
-    sk: "Záchranársky vrtuľník"
-    en: "Rescue Helicopter"
+    sk: "Nákladný dron"
+    en: "Cargo Drone"
   description:
     sk: "Preneste náklad pomocou náklonu a sily jednej vybranej ruky."
     en: "Carry cargo using tilt and grip force from one selected hand."
@@ -430,8 +430,8 @@ result_schema:
 
 localization:
   game_title:
-    sk: "Záchranársky vrtuľník"
-    en: "Rescue Helicopter"
+    sk: "Nákladný dron"
+    en: "Cargo Drone"
   instructions:
     sk: "Náklonom vybranej ruky ovládajte let a silou uchopte alebo uvoľnite náklad."
     en: "Use selected-hand tilt to fly and grip force to pick up or release cargo."

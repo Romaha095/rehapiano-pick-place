@@ -74,23 +74,22 @@ h1 { margin: 0; font-size: clamp(20px, 2.2vw, 26px); letter-spacing: -1px; line-
 .pickup-letter { fill: #d9914f; }
 .delivery-letter { fill: #5288b8; }
 .zone-caption { fill: #879994; font-size: 12px; font-weight: 600; text-anchor: middle; }
-.main-rotor { transform-box: fill-box; transform-origin: center; animation: rotor-width .16s linear infinite alternate; }
-.tail-rotor { animation: rotor-turn .45s linear infinite; }
-.motion-paused .main-rotor, .motion-paused .tail-rotor { animation-play-state: paused; }
+.drone-rotor { transform-box: fill-box; transform-origin: center; animation: rotor-turn .24s linear infinite; }
+.drone-rotor-reverse { animation-direction: reverse; }
+.motion-paused .drone-rotor { animation-play-state: paused; }
 .instruction-panel { display: flex; align-items: center; gap: 17px; padding: 23px 25px; border-top: 1px solid #e3e8df; }
 .instruction-icon { display: grid; place-items: center; width: 39px; height: 39px; flex-shrink: 0; border: 1px solid #eee4d4; border-radius: 12px; color: #b89c70; background: #fcfaf5; font-size: 14px; }
 h2 { margin: 0 0 5px; font-size: 14px; font-weight: 650; }
 .instruction-panel p { margin: 0; color: #8a968f; font-size: 12px; line-height: 1.6; }
 .preview-status { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 20px 3px; color: #8a968f; font-size: 11px; }
 .rescue-footer { display: flex; justify-content: space-between; gap: 20px; padding: 21px 3px 0; border-top: 1px solid #dfe5dc; color: #9ba69b; font-size: 9px; }
-.rescue-footer > span:first-child { letter-spacing: 1.7px; }
-.rescue-footer span span { margin: 0 12px; color: #c7cec2; }
+.rescue-footer > span:first-child { letter-spacing: 1.7px; text-transform: uppercase; }
+.rescue-footer > span:first-child > span[aria-hidden] { margin: 0 12px; color: #c7cec2; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@keyframes rotor-width { to { transform: scaleX(.65); } }
 @keyframes rotor-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-    .main-rotor, .tail-rotor { animation-play-state: paused; }
-    .motion-enabled .main-rotor, .motion-enabled .tail-rotor { animation-play-state: running; }
+    .drone-rotor { animation-play-state: paused; }
+    .motion-enabled .drone-rotor { animation-play-state: running; }
 }
 @media (max-width: 700px) {
     .rescue-shell { padding: 20px 16px; }

@@ -40,8 +40,8 @@ export const OBSTACLES = Object.freeze([...SCENE_OBSTACLES, ...DECOR_COLLIDERS])
 
 export const COLLISION_RULES = Object.freeze({
     stepMs: 1000 / 120,
-    // Visible rotor tips, tail and skids; exclude transparent SVG margins and extra padding.
-    hull: Object.freeze({ left: -136, right: 18, top: 278.5, bottom: 345 }),
+    // Visible drone body and rotor housings, excluding transparent SVG margins.
+    hull: Object.freeze({ left: -133, right: 39, top: 277.6, bottom: 337 }),
     cargoHalfSize: 31.2,
     pickupImmunityMs: 750,
 });

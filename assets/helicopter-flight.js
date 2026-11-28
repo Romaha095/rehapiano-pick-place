@@ -14,9 +14,9 @@ export class HelicopterFlight {
         this.running = false;
         this.lastTime = null;
         this.lastSample = -Infinity;
-        // ViewBox (-560,-180,2400,1080); the aircraft's initial horizontal extent is -138..20.
+        // Reserve room for the drone's visible horizontal extent (-133..39).
         // Reserve 14 pixels around the hull for its decorative pitch of up to 8 degrees.
-        this.bounds = { minX: -408, maxX: 1806, minY: -436.5, maxY: 447 };
+        this.bounds = { minX: -413, maxX: 1787, minY: -436.5, maxY: 447 };
     }
 
     /** Begin a flight check explicitly; no previous command is carried into a new run. */

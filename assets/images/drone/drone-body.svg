@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="110" viewBox="0 0 440 220" preserveAspectRatio="xMidYMid meet">
+<title>Industrial cargo drone — concept C</title>
+<g stroke="#344953" stroke-width="3.4" stroke-linejoin="round">
+<path d="M162 91Q119 90 85 58L97 48Q127 73 172 76Z" fill="#536f7b"/>
+<path d="M278 91Q322 90 355 58L343 48Q312 73 268 76Z" fill="#536f7b"/>
+<path d="M106 62Q130 81 155 82M334 62Q310 81 285 82" fill="none" stroke="#829aa6" stroke-width="2.3" stroke-linecap="round"/>
+<rect x="79" y="55" width="20" height="18" rx="5" fill="#4b626d"/><rect x="342" y="55" width="20" height="18" rx="5" fill="#4b626d"/>
+</g>
+<g transform="translate(88 48)" stroke="#344953" stroke-linejoin="round">
+      <path d="M-53 0V11C-53 34 53 34 53 11V0Z" fill="#4d6571" stroke-width="3.3"/>
+      <path d="M-43 9Q-30 15 -12 16V27Q-30 25 -43 20Z" fill="#f9be38" stroke="none"/>
+      <ellipse rx="53" ry="17" fill="#99aeb8" stroke-width="3.3"/>
+      <ellipse rx="46" ry="12.3" fill="#f0f5f5" stroke="#657c87" stroke-width="1.5"/>
+      <path d="M-44 -5Q-13 -15 32 -10" stroke="#dce6e9" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </g>
+<g transform="translate(352 48)" stroke="#344953" stroke-linejoin="round">
+      <path d="M-53 0V11C-53 34 53 34 53 11V0Z" fill="#4d6571" stroke-width="3.3"/>
+      <path d="M12 16Q30 15 43 9V20Q30 25 12 27Z" fill="#f9be38" stroke="none"/>
+      <ellipse rx="53" ry="17" fill="#99aeb8" stroke-width="3.3"/>
+      <ellipse rx="46" ry="12.3" fill="#f0f5f5" stroke="#657c87" stroke-width="1.5"/>
+      <path d="M-44 -5Q-13 -15 32 -10" stroke="#dce6e9" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </g>
+<g stroke="#344953" stroke-width="3.4" stroke-linejoin="round">
+<path d="M140 116L56 125L57 141L145 131Z" fill="#58727e"/>
+<path d="M282 111Q283 106 290 108L384 124L382 140L282 125Z" fill="#58727e"/>
+<path d="M64 128L132 121M291 113L377 127" stroke="#839ba6" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+</g>
+<g stroke="#344953" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+<!-- winch mount and lower belly -->
+<rect x="208" y="161" width="24" height="18" rx="5" fill="#4b626d"/>
+<path d="M159 143Q160 158 170 164Q219 174 270 164Q282 160 286 144Z" fill="#435b67"/>
+<!-- main shell -->
+<path d="M135 111Q137 91 160 73Q179 58 208 57L245 57Q276 60 299 76Q314 85 316 100L312 124Q303 149 272 156Q212 169 165 155Q143 150 137 131Z" fill="#536e7b"/>
+<!-- top fairing -->
+<path d="M135 111Q137 91 160 73Q179 58 208 57L245 57Q276 60 299 76Q305 80 310 87Q280 91 259 99Q247 105 232 114Q218 122 195 122Q160 122 135 114Z" fill="#e9eeee"/>
+<!-- sensor ridge -->
+<path d="M180 64L192 49Q197 44 210 44H239Q253 45 261 57L258 61Q239 60 225 66L211 70L200 64Z" fill="#a5bac4"/>
+<path d="M183 62L195 52H212L206 63Z" fill="#344953" stroke-width="1.6"/>
+<path d="M215 66L221 54Q236 49 247 53L252 58" stroke="#e5edf0" stroke-width="2.3" fill="none"/>
+<!-- shallow seams and upper highlights -->
+<path d="M183 71Q169 81 160 95L193 99Q208 88 228 81" stroke="#aabcc3" stroke-width="2.5" fill="none"/>
+<path d="M151 105L160 95M228 81Q250 74 269 75" stroke="#f9fbfb" stroke-width="2.3" fill="none"/>
+<!-- yellow industrial swoop -->
+<path d="M230 143L251 117Q258 109 268 106L311 94L310 106L272 117Q265 120 260 126L246 141Z" fill="#f9bf32" stroke="none"/>
+<!-- front light fascia -->
+<path d="M151 122Q177 130 215 129L225 129Q228 129 226 134Q222 142 212 143Q182 146 158 139Q151 138 151 132Z" fill="#4d899c" stroke="#426c7b" stroke-width="1.8"/>
+<path d="M157 129Q179 136 219 134Q217 138 211 139Q181 142 159 136Q156 135 157 129Z" fill="#8feafa" stroke="#52bfd8" stroke-width="1.8"/>
+<path d="M139 120L146 124L147 133L141 130Z" fill="#a4f0fa" stroke="#65c9de" stroke-width="1.3"/>
+<path d="M153 148Q207 160 268 149" fill="none" stroke="#415a66" stroke-width="2.2"/>
+</g>
+<g stroke="#344953" stroke-width="3.2" stroke-linejoin="round"><path d="M285 113Q285 109 290 110L383 126L381 141L285 127Z" fill="#536e7b"/><path d="M292 115L377 129" fill="none" stroke="#8299a4" stroke-width="2.2" stroke-linecap="round"/></g>
+<g transform="translate(56 118)" stroke="#344953" stroke-linejoin="round">
+      <path d="M-53 0V11C-53 34 53 34 53 11V0Z" fill="#4d6571" stroke-width="3.3"/>
+      <path d="M-43 9Q-30 15 -12 16V27Q-30 25 -43 20Z" fill="#f9be38" stroke="none"/>
+      <ellipse rx="53" ry="17" fill="#99aeb8" stroke-width="3.3"/>
+      <ellipse rx="46" ry="12.3" fill="#f0f5f5" stroke="#657c87" stroke-width="1.5"/>
+      <path d="M-44 -5Q-13 -15 32 -10" stroke="#dce6e9" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </g>
+<g transform="translate(384 118)" stroke="#344953" stroke-linejoin="round">
+      <path d="M-53 0V11C-53 34 53 34 53 11V0Z" fill="#4d6571" stroke-width="3.3"/>
+      <path d="M12 16Q30 15 43 9V20Q30 25 12 27Z" fill="#f9be38" stroke="none"/>
+      <ellipse rx="53" ry="17" fill="#99aeb8" stroke-width="3.3"/>
+      <ellipse rx="46" ry="12.3" fill="#f0f5f5" stroke="#657c87" stroke-width="1.5"/>
+      <path d="M-44 -5Q-13 -15 32 -10" stroke="#dce6e9" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </g>
+</svg>

@@ -137,7 +137,7 @@ test('pickup and delivery roofs remain usable; results freeze diagnostics and re
 
 test('unloaded helicopter stops on visible ground, slides, takes off and counts another landing', () => {
     const r = setup();
-    r.flight.x = 1700; // Start above a clear section of ground beyond B.
+    r.flight.x = 1690; // Start above a clear section of ground beyond B.
     r.move(0, 1, 2000, 0);
     assert.ok(Math.abs(hullBox(r.flight.x, r.flight.y).bottom - GROUND.y) < 1e-6);
     assert.equal(r.attempt.collisions.count, 1);
@@ -158,7 +158,7 @@ test('unloaded helicopter stops on visible ground, slides, takes off and counts 
 test('attached cargo blocks descent at ground level while preserving flight, rope length and grip', () => {
     const r = setup();
     r.move(0, 0, 240);
-    r.flight.x = 1700;
+    r.flight.x = 1690;
     r.attempt.physics.attach(240, r.flight.x - 47, r.flight.y + 337);
     r.move(0, 1, 2000);
     assert.ok(r.attempt.cargo.y + COLLISION_RULES.cargoHalfSize <= GROUND.y + 1e-6);
