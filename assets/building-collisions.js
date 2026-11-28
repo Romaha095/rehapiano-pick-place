@@ -17,6 +17,7 @@ export const COLLISION_RULES = Object.freeze({
     // Visible rotor tips, tail and skids; exclude transparent SVG margins and extra padding.
     hull: Object.freeze({ left: -136, right: 18, top: 278.5, bottom: 345 }),
     cargoHalfSize: 24,
+    pickupImmunityMs: 750,
 });
 const epsilon = 1e-7;
 

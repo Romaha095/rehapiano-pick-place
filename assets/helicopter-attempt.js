@@ -61,6 +61,7 @@ export class HelicopterAttempt {
         this.startedAt = now;
         this.lastNow = now;
         this.pickupCorrection = null;
+        this.pickupImmunityUntil = null;
         this.pickupSince = null;
         this.releaseSince = null;
         this.windowStartedAt = null;
@@ -110,13 +111,25 @@ export class HelicopterAttempt {
         flight.y = y;
         this.pickupCorrection = y === originalY ? null : { from_y: originalY, to_y: y, reason: 'cargo_surface_clearance' };
         this.physics.attach(now, flight.x - 47, y + 337);
+        this.pickupImmunityUntil = now + COLLISION_RULES.pickupImmunityMs;
         return true;
+    }
+
+    /** Suppress pickup-building contact reporting during the short period following pickup. */
+    filterPickupContacts(now, details) {
+        return this.pickupImmunityUntil !== null && now < this.pickupImmunityUntil
+            ? details.filter((detail) => detail.obstacle_id !== 'building-a') : details;
     }
 
     /** Translate both bodies, then constrain pendulum swing; all collision work is bounded per step. */
     resolveMotion(from, to) {
         if (!this.active) return;
         const end = this.timeoutMs === null ? to : Math.min(to, this.startedAt + this.timeoutMs);
+        if (this.pickupImmunityUntil !== null && from < this.pickupImmunityUntil && end > this.pickupImmunityUntil) {
+            this.resolveMotion(from, this.pickupImmunityUntil);
+            this.resolveMotion(this.pickupImmunityUntil, end);
+            return;
+        }
         const steps = Math.ceil((end - from) / COLLISION_RULES.stepMs);
         if (steps <= 0) return;
         const stepMs = (end - from) / steps;
@@ -141,11 +154,13 @@ export class HelicopterAttempt {
             for (const id of touchingBuildings(bodies)) hits.add(id);
             const previousContacts = this.collisions.contacts;
             details.push(...contactDetails(bodies));
-            const changed = this.collisions.observe(now, [...hits], details,
+            const observedDetails = this.filterPickupContacts(now, details);
+            if (this.pickupImmunityUntil !== null && now < this.pickupImmunityUntil) hits.delete('building-a');
+            const changed = this.collisions.observe(now, [...hits], observedDetails,
                 { x: flight.vx / flight.maxSpeed, y: flight.vy / flight.verticalMaxSpeed });
             this.logContactDetails();
             if (attached) {
-                this.observeRoute(now, details);
+                this.observeRoute(now, observedDetails);
                 this.passages.observe(now, flight, bodies, this.collisions);
                 this.logPassages();
             }
@@ -225,9 +240,18 @@ export class HelicopterAttempt {
             if (this.pickupSince === null) this.pickupSince = now;
             if (now - this.pickupSince < CARGO_RULES.confirmationMs) return;
             if (!this.prepareAttachment(now)) { this.pickupSince = null; return; }
+            const previousContacts = this.collisions.contacts;
+            const changed = this.collisions.observe(now, previousContacts.filter((id) => id !== 'building-a'),
+                this.filterPickupContacts(now, [...this.collisions.activeDetails.values()]), this.collisions.command);
+            this.logContactDetails();
+            if (changed) this.event('visual_stimulus', 'feedback_neutral', {
+                target: 'building_collision', state: 'contact_end', obstacles: previousContacts,
+                buildings: previousContacts.filter((id) => id.startsWith('building-')), collisions: this.collisions.snapshot(),
+                contact_at_ms: now, attempt_time_ms: now - this.startedAt,
+            }, true);
             this.phase = 'carrying';
             this.route.begin(now, this.flight);
-            this.observeRoute(now, contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)]));
+            this.observeRoute(now, this.filterPickupContacts(now, contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)])));
             this.passages.begin(now, this.flight, [hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)]);
             this.flight.bounds.maxY = 399; // Cargo bottom is 501 units below the initial flight origin.
             this.event('user_input', 'finger_press', { action: 'pickup', source: 'aggregate_grip', force_percent: force }, true);
@@ -239,7 +263,7 @@ export class HelicopterAttempt {
             return;
         }
         if (this.route.previous && this.route.previous.now < now) this.observeRoute(now,
-            contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)]));
+            this.filterPickupContacts(now, contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)])));
         if (this.inside() && !this.passages.finished) {
             this.passages.finish(this.collisions);
             this.logPassages(true);

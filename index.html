@@ -193,7 +193,15 @@
                         <text id="delivery-letter" class="zone-letter delivery-letter" x="1301" y="393">B</text>
                         <text class="zone-caption" x="-45" y="696" data-i18n="helicopter.pickup_zone"></text>
                         <text id="delivery-caption" class="zone-caption" x="1355" y="696" data-i18n="helicopter.delivery_zone"></text>
-                        <image id="cargo" href="assets/images/helicopter/cargo.svg" x="-71" y="466" width="48" height="48"/>
+                        <g id="cargo">
+                            <image href="assets/images/helicopter/cargo.svg" x="-71" y="466" width="48" height="48"/>
+                            <g id="pickup-marker">
+                                <circle cx="-47" cy="466" r="20" fill="#00d9ff" opacity="0.18"/>
+                                <circle cx="-47" cy="466" r="14" fill="#00d9ff" opacity="0.3"/>
+                                <circle cx="-47" cy="466" r="9" fill="#00d9ff" stroke="#fff" stroke-width="2.5"/>
+                                <circle cx="-47" cy="466" r="3" fill="#07536b"/>
+                            </g>
+                        </g>
                         <g id="aircraft">
                             <path id="cargo-rope" d="M-47 337V435" stroke="#53636a" stroke-width="2.3"/>
                             <image id="cargo-hook" href="assets/images/helicopter/hook.svg" x="-54" y="432" width="14" height="21"/>

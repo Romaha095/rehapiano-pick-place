@@ -143,7 +143,10 @@ scene:
     detailed_contact_key: [obstacle_id, body, side]
     detail_commands: [left, right, up, down, neutral, into, along, away]
     contact_detail_storage: bounded_aggregates_without_raw_history
-    scoring_effect: route_C_with_permitted_B_cargo_roof_exemption
+    pickup_immunity_ms: 750
+    pickup_immunity_obstacle: building-a
+    pickup_immunity_effect: suppress_contact_reporting_without_disabling_physics
+    scoring_effect: route_C_with_pickup_immunity_and_permitted_B_cargo_roof_exemptions
     reset: each_attempt
     modes: [device, simulation]
   passages:

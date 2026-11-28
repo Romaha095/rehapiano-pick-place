@@ -18,6 +18,33 @@ function pickup(attempt) {
     assert.equal(attempt.phase, 'carrying');
 }
 
+test('pickup building contact is suppressed for 750 ms, then ongoing contact counts', () => {
+    const { flight, attempt } = setup();
+    flight.y = 7;
+    pickup(attempt);
+    flight.vy = 50;
+    attempt.resolveMotion(200, 949);
+    assert.equal(attempt.collisions.count, 0);
+    assert.equal(attempt.route.count, 0);
+    attempt.resolveMotion(949, 950);
+    assert.equal(attempt.collisions.count, 1);
+    assert.equal(attempt.route.count, 1);
+});
+
+test('pickup immunity covers all faces of building A only and expires exactly at 750 ms', () => {
+    const { flight, attempt } = setup();
+    flight.y = 7;
+    pickup(attempt);
+    const contacts = [
+        { obstacle_id: 'building-a', body: 'cargo', side: 'top' },
+        { obstacle_id: 'building-a', body: 'cargo', side: 'left' },
+        { obstacle_id: 'building-a', body: 'helicopter', side: 'top' },
+        { obstacle_id: 'building-middle', body: 'cargo', side: 'top' },
+    ];
+    assert.deepEqual(attempt.filterPickupContacts(949, contacts), contacts.slice(3));
+    assert.deepEqual(attempt.filterPickupContacts(950, contacts), contacts);
+});
+
 function enterZone(flight, attempt, now = 1000) {
     flight.x = 1402;
     attempt.update(now, 50, true);

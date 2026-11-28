@@ -13,6 +13,7 @@ export class HelicopterRenderer {
         this.forceMarker = root.getElementById('force-marker');
         this.forceStatus = root.getElementById('force-status');
         this.cargo = root.getElementById('cargo');
+        this.pickupMarker = root.getElementById('pickup-marker');
         this.rope = root.getElementById('cargo-rope');
         this.hook = root.getElementById('cargo-hook');
         this.zone = root.getElementById('delivery-zone');
@@ -67,6 +68,7 @@ export class HelicopterRenderer {
         if (calibrated) this.forceMarker.style.left = `${reading.value}%`;
         setUiText(this.forceStatus, forceMessage);
         this.cargo.setAttribute('transform', attempt ? `translate(${attempt.cargo.x + 47} ${attempt.cargo.y - 490})` : 'translate(0 0)');
+        this.pickupMarker?.setAttribute('visibility', !attempt || attempt.phase === 'pickup' ? 'visible' : 'hidden');
         const attached = attempt?.physics.mode === 'attached';
         const hookX = attached ? attempt.physics.hook.x - flight.x : -47;
         const hookY = attached ? attempt.physics.hook.y - flight.y : 453;
