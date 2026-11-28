@@ -1,3 +1,4 @@
+import { ROUTE_RULES } from './route-quality.js';
 import { setUiText } from './ui-text.js';
 import { i18n, t } from '../js/translations.js';
 import { HelicopterFlight } from './helicopter-flight.js';
@@ -97,6 +98,47 @@ async function initializeFlight() {
                 seconds: (record.contact_ms / 1000).toFixed(1), into: (record.command_ms.into / 1000).toFixed(1),
             })).join('\n'));
         }
+        const formula = document.getElementById('fit-formula');
+        formula.hidden = preview || !collisionAttempt.result?.metrics;
+        document.getElementById('score-explanation').hidden = formula.hidden;
+        if (!formula.hidden) {
+            const weights = ROUTE_RULES.fitWeights;
+            setUiText(formula, t('scoring.formula', {
+                skills: (weights.G + weights.W + weights.R).toFixed(2), s: weights.S.toFixed(2),
+                c: ROUTE_RULES.collisionWeight.toFixed(2), e: ROUTE_RULES.efficiencyWeight.toFixed(2),
+            }));
+        }
+        const routeResult = collisionAttempt.result?.route_quality;
+        const routeText = document.getElementById('route-measurement');
+        routeText.hidden = preview || !collisionAttempt.result?.metrics;
+        if (!routeText.hidden) setUiText(routeText, t('route.measurement', {
+            length: routeResult.path_length.toFixed(0), reference: routeResult.reference_length?.toFixed(0) ?? '—',
+            count: routeResult.scored_contact_count, seconds: (routeResult.scored_contact_ms / 1000).toFixed(1),
+        }));
+        const passagePanel = document.getElementById('passage-details');
+        const passages = collisionAttempt.result?.obstacle_passages || collisionAttempt.passages.snapshot();
+        passagePanel.hidden = preview || !passages.length;
+        if (!passagePanel.hidden && (passagePanel.open || collisionAttempt.result)) {
+            setUiText(document.getElementById('passage-lines'), passages.map((record) => {
+                const collision = record.collisions;
+                const contacts = collision.count || collision.contact_ms
+                    ? t('passage.contacts', { count: collision.count, seconds: (collision.contact_ms / 1000).toFixed(1),
+                        details: collision.details.map((detail) => t('passage.contact_detail', {
+                            body: t(`collision.body.${detail.body}`), side: t(`collision.side.${detail.side}`),
+                            count: detail.count, seconds: (detail.contact_ms / 1000).toFixed(1),
+                        })).join('; ') })
+                    : t('passage.no_contacts');
+                return t('passage.line', {
+                    obstacle: t(`obstacle.${record.obstacle_id}`),
+                    route: t(`passage.route.${record.active ? 'pending' : record.last_passage?.route || 'pending'}`),
+                    state: t(`passage.state.${record.active ? 'active' : record.last_passage.status}`),
+                    approaches: record.approaches, retries: record.retries, contacts,
+                }) + '\n' + t('passage.measurements', {
+                    seconds: ((record.time_ms + (record.active?.time_ms || 0)) / 1000).toFixed(1),
+                    length: (record.path_length + (record.active?.path_length || 0)).toFixed(0),
+                });
+            }).join('\n\n'));
+        }
         if (simulation) {
             refreshSimulation();
             return;
@@ -172,6 +214,7 @@ async function initializeFlight() {
         summary.hidden = preview || !currentSeries || currentSeries.status === 'running';
         setUiText(summary, currentSeries?.metrics ? t('series.results', {
             series: currentSeries.series_id, g: currentSeries.metrics.G.toFixed(1), w: currentSeries.metrics.W.toFixed(1),
+            r: currentSeries.metrics.R.toFixed(1), c: currentSeries.metrics.C?.toFixed(1) ?? '—', e: currentSeries.metrics.E.toFixed(1),
             s: currentSeries.metrics.S.toFixed(1), fit: currentSeries.metrics.FIT.toFixed(1),
             successes: currentSeries.metrics.successful_deliveries, total: SERIES_LENGTH,
         }) : '');
@@ -220,7 +263,7 @@ async function initializeFlight() {
         metricText.hidden = !currentResult;
         const scores = currentResult?.metrics;
         setUiText(metricText, scores ? t('cargo.metrics', {
-            g: scores.G.toFixed(1), w: scores.W.toFixed(1), s: scores.S.toFixed(0), fit: scores.FIT.toFixed(1),
+            g: scores.G.toFixed(1), w: scores.W.toFixed(1), r: scores.R.toFixed(1), c: scores.C?.toFixed(1) ?? '—', e: scores.E.toFixed(1), s: scores.S.toFixed(0), fit: scores.FIT.toFixed(1),
         }) : t('cargo.metrics_unavailable'));
         const wBreakdown = document.getElementById('w-breakdown');
         wBreakdown.hidden = preview || !scores || attempt.windowStartedAt === null;
@@ -259,7 +302,8 @@ async function initializeFlight() {
         else if (currentSeries?.status === 'complete') cueKey = 'series.complete';
         else if (currentResult?.status === 'success' || currentResult?.status === 'failure') cueKey = `cargo.result.${currentResult.reason}`;
         else if (blocker) cueKey = `flight.blocker.${blocker}`;
-        else if (currentResult?.status === 'invalid') cueKey = 'cargo.result.invalid';
+        else if (currentResult?.status === 'invalid') cueKey = ['route_reference_unavailable', 'invalid_measurement'].includes(currentResult.reason)
+            ? `cargo.result.${currentResult.reason}` : 'cargo.result.invalid';
         else if (currentResult?.status === 'interrupted') cueKey = 'series.interrupted';
         else if (attempt.active) {
             cueKey = attempt.phase === 'pickup' ? 'cargo.pickup' : attempt.windowStartedAt === null
@@ -320,10 +364,12 @@ async function initializeFlight() {
         const metrics = attempt.result?.metrics;
         score.hidden = !attempt.result;
         setUiText(score, metrics ? t('cargo.metrics', { g: metrics.G.toFixed(1), w: metrics.W.toFixed(1),
-            s: metrics.S.toFixed(0), fit: metrics.FIT.toFixed(1) }) : t('cargo.metrics_unavailable'));
+            r: metrics.R.toFixed(1), c: metrics.C?.toFixed(1) ?? '—', e: metrics.E.toFixed(1), s: metrics.S.toFixed(0), fit: metrics.FIT.toFixed(1) }) : t('cargo.metrics_unavailable'));
         let cue;
         if (!attempt.active) cue = attempt.result && ['success', 'failure'].includes(attempt.result.status)
-            ? t(`cargo.result.${attempt.result.reason}`) : t('simulation.stopped');
+            ? t(`cargo.result.${attempt.result.reason}`) : attempt.result?.status === 'invalid'
+                ? t(['route_reference_unavailable', 'invalid_measurement'].includes(attempt.result.reason)
+                    ? `cargo.result.${attempt.result.reason}` : 'cargo.result.invalid') : t('simulation.stopped');
         else if (attempt.phase === 'pickup') cue = t('simulation.pickup');
         else if (attempt.windowComplete) cue = t('simulation.release');
         else if (!attempt.inside()) cue = t('simulation.carry');

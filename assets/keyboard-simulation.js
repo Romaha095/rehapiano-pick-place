@@ -1,3 +1,5 @@
+import { ROUTE_RULES } from './route-quality.js';
+import { PASSAGE_RULES } from './obstacle-passages.js';
 import { HelicopterFlight } from './helicopter-flight.js';
 import { HelicopterAttempt } from './helicopter-attempt.js';
 import { GameEventsLogger } from '../js/game-events.js';
@@ -49,7 +51,7 @@ export class KeyboardSimulation {
         this.lastCue = null;
         this.attempt.start(now, { mode: 'simulation', hand: null,
             configuration: { mode: 'simulation', controls: 'wasd-arrows-space', force_unit: 'arbitrary_unit',
-                obstacles: structuredClone(OBSTACLES), collision_rules: structuredClone(COLLISION_RULES),
+                route_scoring: structuredClone(ROUTE_RULES), passage_rules: { ...PASSAGE_RULES }, obstacles: structuredClone(OBSTACLES), collision_rules: structuredClone(COLLISION_RULES),
                 released_force: 0, held_force: 50, max_speed: this.flight.maxSpeed, rules: { ...this.attempt.rules } } });
         this.flight.start(now);
         this.tick(now);

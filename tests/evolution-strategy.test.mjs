@@ -19,7 +19,8 @@ function fixture(config = configuration(), options = { ...ADAPTATION_OPTIONS, se
         const context = session.beginAttempt(now++, ++id, session.series.configuration);
         assert.ok(context);
         const S = status === 'success' ? 100 : 0;
-        session.recordAttempt({ attempt_id: id, status, metrics: { G: g, W: w, S, FIT: calculateFit(g, w, S) } }, now++);
+        const R = (g + w) / 2;
+        session.recordAttempt({ attempt_id: id, status, metrics: { G: g, W: w, C: R, E: R, R, S, FIT: calculateFit(g, w, S, R) } }, now++);
     };
     const complete = (g, w, status = 'success') => {
         for (let i = session.validCount; i < SERIES_LENGTH; i++) finish(g, w, status);

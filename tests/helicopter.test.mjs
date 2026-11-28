@@ -768,6 +768,17 @@ for (const hand of ['left', 'right']) {
         for (let i = 0; i < 100; i++) send(quaternion('X', 0), 1000); // Confirm an ordinary failed release.
         const record = input.session.current.attempts[0];
         assert.equal(record.status, 'failure');
+        assert.ok(record.obstacle_passages.some((p) => p.obstacle_id === 'building-middle' && p.unfinished === 1));
+        assert.ok(Object.isFrozen(record.obstacle_passages));
+        const passageEvents = input.events.events.filter((event) => event.data.phase === 'obstacle_passage');
+        assert.ok(passageEvents.some((event) => event.data.state === 'started'));
+        for (const event of passageEvents) {
+            assert.equal(event.data.hand, hand);
+            assert.equal(event.data.mode, 'device');
+            assert.ok(Number.isFinite(event.frame_id));
+            assert.ok(event.data.at_ms >= event.frame_id - 10 && event.data.at_ms <= event.frame_id);
+        }
+        assert.deepEqual(JSON.parse(input.session.exportJson()).sessions[0].attempts[0].obstacle_passages, record.obstacle_passages);
         assert.ok(record.collisions.count >= 1);
         assert.ok(record.collisions.contact_ms > 1000);
         assert.ok(record.collisions.details.some((detail) => detail.obstacle_id === 'building-middle' && detail.command_ms.into > 0));

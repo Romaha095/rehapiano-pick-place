@@ -1,7 +1,10 @@
+import { ROUTE_RULES } from './route-quality.js';
+
 /** Weighted performance score, or null when any component is unavailable/invalid. */
-export function calculateFit(g, w, s) {
-    if (![g, w, s].every((value) => Number.isFinite(value) && value >= 0 && value <= 100)) return null;
-    return 0.4 * g + 0.4 * w + 0.2 * s;
+export function calculateFit(g, w, s, r = 0) {
+    if (![g, w, s, r].every((value) => Number.isFinite(value) && value >= 0 && value <= 100)) return null;
+    const weights = ROUTE_RULES.fitWeights;
+    return (g + w + r) / 3 * (weights.G + weights.W + weights.R) + weights.S * s;
 }
 
 /**
@@ -82,13 +85,13 @@ export class AttemptMetrics {
     }
 
     /** Invalid/interrupted attempts never acquire scores. A reliable no-pickup failure has G=0. */
-    result(status) {
-        if (!this.valid || !this.state || !['success', 'failure'].includes(status) ||
+    result(status, route = { C: null, E: 0, R: 0 }) {
+        if (!route || !this.valid || !this.state || !['success', 'failure'].includes(status) ||
             (this.state?.carrying && this.carryingMs === 0)) return null;
         const G = this.carryingMs > 0 ? 100 * this.inBandMs / this.carryingMs : 0;
         const W = 100 * this.insideNeutralMs / this.windowMs;
         const S = status === 'success' ? 100 : 0;
-        return { G, W, S, FIT: calculateFit(G, W, S), carrying_ms: this.carryingMs,
+        return { G, W, S, ...route, FIT: calculateFit(G, W, S, route.R), carrying_ms: this.carryingMs,
             in_band_ms: this.inBandMs, inside_neutral_ms: this.insideNeutralMs,
             inside_not_neutral_ms: this.insideNotNeutralMs, outside_zone_ms: this.outsideZoneMs };
     }

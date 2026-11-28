@@ -200,3 +200,37 @@ test('candidate force band drives actual G, inclusive endpoints, feedback and re
     assert.deepEqual(feedback.slice(-3).map((e) => e.data.state), ['low', 'in', 'high']);
     assert.deepEqual(attempt.zone, { x: 1300, y: 413, width: 110, height: 110 });
 });
+
+test('reference calculation failure is identified separately from signal loss', () => {
+    const { flight, attempt } = setup();
+    pickup(attempt);
+    enterZone(flight, attempt);
+    attempt.route.reference = null; // A planner failure, with force and pose still valid.
+    attempt.update(1100, 0, true);
+    attempt.update(1300, 0, true);
+    assert.equal(attempt.result.status, 'invalid');
+    assert.equal(attempt.result.reason, 'route_reference_unavailable');
+    assert.equal(attempt.result.metrics, null);
+    assert.equal(attempt.result.route_quality.reference_status, 'unavailable');
+});
+
+test('every sampled permitted pickup position produces nonpenetrating cargo and a usable reference', () => {
+    let checked = 0;
+    for (let x = -24; x <= 24; x += 4) for (let y = -11; y <= 37; y += 4) {
+        if (Math.hypot(x, y - 13) > 24) continue;
+        const { flight, attempt } = setup();
+        flight.x = x;
+        flight.y = y;
+        attempt.update(0, 50, true);
+        attempt.update(200, 50, true);
+        assert.equal(attempt.phase, 'carrying', `pickup x=${x}, y=${y}`);
+        assert.ok(attempt.cargo.y + 24 <= 508 + 1e-6);
+        assert.ok(attempt.route.reference, `reference x=${x}, y=${y}`);
+        if (y > 7) {
+            assert.ok(attempt.pickupCorrection);
+            assert.equal(attempt.route.count, 0, 'spawn correction must not create a scored contact');
+        } else assert.equal(attempt.pickupCorrection, null);
+        checked++;
+    }
+    assert.ok(checked > 100);
+});

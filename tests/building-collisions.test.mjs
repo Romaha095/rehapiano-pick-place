@@ -104,6 +104,9 @@ test('pickup and delivery roofs remain usable; results freeze diagnostics and re
     r.move(0, 0, 4000);
     r.move(0, 0, 240, 0);
     assert.equal(r.attempt.result.status, 'success');
+    const passages = r.attempt.result.obstacle_passages;
+    assert.ok(passages.find((p) => p.obstacle_id === 'building-middle').routes.above >= 1);
+    assert.ok(passages.find((p) => p.obstacle_id === 'crane-beam').routes.below >= 1);
     assert.ok(r.attempt.result.collisions.count >= 2);
     const saved = structuredClone(r.attempt.result.collisions);
     r.attempt.advanceVisual(30000);

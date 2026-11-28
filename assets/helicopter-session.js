@@ -17,9 +17,12 @@ function snapshot(value) {
 
 function scored(result) {
     const m = result.metrics;
-    return ['success', 'failure'].includes(result.status) && m && calculateFit(m.G, m.W, m.S) !== null &&
+    return ['success', 'failure'].includes(result.status) && m && Number.isFinite(m.R) &&
+        Number.isFinite(m.E) && m.E >= 0 && m.E <= 100 &&
+        (m.C === null ? m.R === 0 && m.E === 0 : Number.isFinite(m.C) && m.C >= 0 && m.C <= 100) &&
+        calculateFit(m.G, m.W, m.S, m.R) !== null &&
         m.S === (result.status === 'success' ? 100 : 0) && Number.isFinite(m.FIT) &&
-        Math.abs(m.FIT - calculateFit(m.G, m.W, m.S)) < 1e-7;
+        Math.abs(m.FIT - calculateFit(m.G, m.W, m.S, m.R)) < 1e-7;
 }
 
 /** Arithmetic means of exactly three valid outcomes; incomplete data never has a series score. */
@@ -29,7 +32,11 @@ export function calculateSeriesMetrics(attempts) {
     const W = attempts.reduce((sum, a) => sum + a.metrics.W, 0) / SERIES_LENGTH;
     const successes = attempts.filter((a) => a.status === 'success').length;
     const S = 100 * successes / SERIES_LENGTH;
-    return { G, W, S, FIT: calculateFit(G, W, S), successful_deliveries: successes };
+    const mean = (key) => attempts.reduce((sum, a) => sum + a.metrics[key], 0) / SERIES_LENGTH;
+    const R = mean('R');
+    const E = mean('E');
+    const C = attempts.every((a) => Number.isFinite(a.metrics.C)) ? mean('C') : null;
+    return { G, W, C, E, R, S, FIT: calculateFit(G, W, S, R), successful_deliveries: successes };
 }
 
 /** Session/series lifecycle. All externally visible records are immutable, with explicit transitions. */
@@ -161,7 +168,7 @@ export class HelicopterSession {
 
     /** Downloadable page-local history, including partial series; no platform payload is implied. */
     exportJson() {
-        return JSON.stringify({ format: 'rehapiano-helicopter-sessions', version: 1,
+        return JSON.stringify({ format: 'rehapiano-helicopter-sessions', version: 2,
             time_origin: 'performance.now_ms_per_page', sessions: this.sessions, active_attempt: this.activeAttempt }, null, 2);
     }
 }

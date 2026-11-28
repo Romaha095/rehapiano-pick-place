@@ -8,7 +8,7 @@ const configuration = () => ({ mode: 'device', hand: 'left', rules: { forceMin: 
 const result = (id, status = 'success', G = 80, W = 75) => ({ attempt_id: id, status,
     reason: status === 'success' ? 'delivered' : status === 'failure' ? 'timeout' : 'signal_lost',
     elapsed_ms: id * 1000, metrics: ['success', 'failure'].includes(status)
-        ? { G, W, S: status === 'success' ? 100 : 0, FIT: calculateFit(G, W, status === 'success' ? 100 : 0) } : null });
+        ? { G, W, C: 100, E: 100, R: 100, S: status === 'success' ? 100 : 0, FIT: calculateFit(G, W, status === 'success' ? 100 : 0, 100) } : null });
 
 function setup() {
     const events = [];
@@ -39,7 +39,7 @@ test('mixed success/failure series uses arithmetic G/W means and delivery fracti
         if (i < SERIES_LENGTH - 1) assert.equal(session.series.metrics, null);
     });
     assert.equal(session.series.status, 'complete');
-    assert.deepEqual(session.series.metrics, { G: 60, W: 50, S: 200 / 3, FIT: calculateFit(60, 50, 200 / 3), successful_deliveries: 2 });
+    assert.deepEqual(session.series.metrics, { G: 60, W: 50, C: 100, E: 100, R: 100, S: 200 / 3, FIT: calculateFit(60, 50, 200 / 3, 100), successful_deliveries: 2 });
     assert.equal(session.canStartAttempt, false);
     assert.equal(session.active, true);
     assert.equal(events.filter((e) => e.data.phase === 'series_complete').length, 1);
@@ -143,7 +143,7 @@ test('new sessions retain all prior series/attempts; end after a complete series
     session.end(now());
     const json = JSON.parse(session.exportJson());
     assert.equal(json.sessions.length, 1);
-    assert.equal(json.sessions[0].series[0].metrics.FIT, 82);
+    assert.equal(json.sessions[0].series[0].metrics.FIT, 88);
     assert.equal(session.current, null);
     assert.equal(json.active_attempt, null);
 });

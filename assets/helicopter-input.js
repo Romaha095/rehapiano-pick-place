@@ -1,3 +1,5 @@
+import { ROUTE_RULES } from './route-quality.js';
+import { PASSAGE_RULES } from './obstacle-passages.js';
 import { StreamerClient } from '../js/streamer.js';
 import { SensorSample } from '../js/data-model.js';
 import { GameEventsLogger } from '../js/game-events.js';
@@ -250,7 +252,7 @@ export class HelicopterInput {
     sessionConfiguration() {
         const calibration = JSON.parse(serializeCalibrationProfile(this.movement, this.force));
         return { mode: 'device', hand: this.hand, rules: { ...this.runtimeRules }, physics: { ...CARGO_PHYSICS_RULES },
-            obstacles: structuredClone(OBSTACLES), collision_rules: structuredClone(COLLISION_RULES), timeout_ms: this.attempt.timeoutMs,
+            route_scoring: structuredClone(ROUTE_RULES), passage_rules: { ...PASSAGE_RULES }, obstacles: structuredClone(OBSTACLES), collision_rules: structuredClone(COLLISION_RULES), timeout_ms: this.attempt.timeoutMs,
             zone: { ...this.baseZone }, flight: { max_speed: this.flight.maxSpeed, stale_ms: this.flight.staleMs,
                 bounds: { ...this.baseBounds }, command_gain: this.movement.commandGain,
                 command_deadzone_scale: this.movement.commandDeadzoneScale }, calibration: calibration.hands[this.hand] };

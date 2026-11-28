@@ -104,6 +104,10 @@
                         <summary data-i18n="collision.details"></summary>
                         <p id="collision-detail-lines"></p>
                     </details>
+                    <details id="passage-details" class="collision-details" hidden>
+                        <summary data-i18n="passage.title"></summary>
+                        <p id="passage-lines"></p>
+                    </details>
                 </div>
                 <div id="simulation-controls" class="flight-controls" hidden>
                     <p class="simulation-title" data-i18n="simulation.title"></p>
@@ -132,6 +136,12 @@
                     <p id="flight-status" role="status" aria-live="polite"></p>
                     <p id="flight-direction"></p>
                     <p id="attempt-metrics" hidden></p>
+                    <p id="fit-formula" hidden></p>
+                    <details id="score-explanation" hidden>
+                        <summary data-i18n="scoring.title"></summary>
+                        <p data-i18n="scoring.legend"></p>
+                    </details>
+                    <p id="route-measurement" hidden></p>
                     <p id="w-breakdown" hidden></p>
                     <p id="series-results" hidden></p>
                     <div id="stabilization-window" hidden>

@@ -52,6 +52,14 @@ test('keyboard delivers cargo through real physics and metrics, without device f
     assert.equal(s.attempt.result.hand, null);
     assert.equal(s.attempt.result.metrics.G, 100);
     assert.equal(s.attempt.result.metrics.W, 100);
+    const metrics = s.attempt.result.metrics;
+    assert.ok(metrics.R > 0 && metrics.R <= 100);
+    assert.ok(metrics.E > 0 && metrics.E <= 100);
+    assert.ok(Math.abs(metrics.FIT - (0.8 * (metrics.G + metrics.W + metrics.R) / 3 + 0.2 * metrics.S)) < 1e-7);
+    assert.ok(s.attempt.result.route_quality.reference_length > 0);
+    assert.ok(s.attempt.result.route_quality.path_length > 0);
+    assert.doesNotThrow(() => structuredClone(s.attempt.result));
+    assert.equal(s.events.events.filter((event) => event.data.phase === 'route_arrival').length, 1);
     assert.equal(s.flight.running, false);
     assert.equal(s.session, undefined);
     assert.ok(s.events.events.length > 0);
@@ -117,4 +125,43 @@ test('no-pickup timeout and early release retain existing failure semantics', ()
     assert.equal(r.simulation.attempt.result.status, 'failure');
     assert.equal(r.simulation.attempt.result.metrics.W, 0);
     assert.equal(r.simulation.keys.size, 0);
+});
+
+
+test('delivery after a valid pickup close to the roof remains scored instead of invalid reference', () => {
+    const r = run();
+    r.key('KeyS'); r.advance(20); r.key('KeyS', false); // Valid y=4.8, inside the planner margin only.
+    r.key('Space'); r.advance(240);
+    assert.equal(r.simulation.attempt.route.reference.departure_clearance_relaxed, true);
+    r.key('KeyW'); r.advance(900); r.key('KeyW', false);
+    r.key('KeyD'); r.advance(3660); r.key('KeyD', false);
+    r.key('KeyS'); r.advance(900); r.key('KeyS', false);
+    r.key('KeyD'); r.advance(2140); r.key('KeyD', false);
+    r.advance(4000);
+    r.key('Space', false); r.advance(240);
+    const result = r.simulation.attempt.result;
+    assert.equal(result.status, 'success');
+    assert.ok(Number.isFinite(result.metrics.FIT));
+    assert.equal(result.route_quality.reference_status, 'ready');
+});
+
+test('low but permitted pickups no longer spawn in the roof or invalidate an otherwise completed transfer', () => {
+    for (const downMs of [100, 150]) {
+        const r = run();
+        r.key('KeyS'); r.advance(downMs); r.key('KeyS', false);
+        r.key('Space'); r.advance(240);
+        assert.ok(r.simulation.attempt.pickupCorrection);
+        assert.ok(r.simulation.attempt.cargo.y + 24 < 508);
+        r.key('KeyW'); r.advance(900); r.key('KeyW', false);
+        r.key('KeyD'); r.advance(3660); r.key('KeyD', false);
+        r.key('KeyS'); r.advance(900); r.key('KeyS', false);
+        r.key('KeyD'); r.advance(2140); r.key('KeyD', false);
+        r.advance(4000);
+        r.key('Space', false); r.advance(240);
+        const result = r.simulation.attempt.result;
+        assert.equal(result.status, 'success');
+        assert.ok(Number.isFinite(result.metrics.FIT));
+        assert.equal(result.route_quality.reference_status, 'ready');
+        assert.ok(result.pickup_correction);
+    }
 });

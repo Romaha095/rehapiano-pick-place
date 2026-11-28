@@ -23,17 +23,17 @@ function position(attempt, flight, inside) {
     attempt.physics.attach(attempt.lastNow, flight.x - 47, flight.y + 337);
 }
 
-test('8 of 10 seconds gives G=80; 1.5 of 2 gives W=75; weighted FIT=82', () => {
+test('8 of 10 seconds gives G=80; 1.5 of 2 gives W=75; weighted FIT=88', () => {
     const metrics = new AttemptMetrics();
     metrics.observe(0, state());
     metrics.observe(7500, state({ inside: true }));
     metrics.observe(8000, state({ inBand: false, inside: true }));
     metrics.observe(9500, state({ inBand: false, inside: true, neutral: false }));
     metrics.advance(10000);
-    const result = metrics.result('success');
-    assert.deepEqual(result, { G: 80, W: 75, S: 100, FIT: 82, carrying_ms: 10000,
+    const result = metrics.result('success', { C: 100, E: 100, R: 100 });
+    assert.deepEqual(result, { G: 80, W: 75, S: 100, C: 100, E: 100, R: 100, FIT: 88, carrying_ms: 10000,
         in_band_ms: 8000, inside_neutral_ms: 1500, inside_not_neutral_ms: 500, outside_zone_ms: 0 });
-    assert.equal(calculateFit(80, 75, 100), 82);
+    assert.equal(calculateFit(80, 75, 100, 100), 88);
 });
 
 test('irregular subdivisions and duplicate timestamps preserve elapsed-time results', () => {
@@ -286,7 +286,7 @@ test('G stays frozen while force drops for confirmed release after W', () => {
     attempt.update(1000, 50, true);
     attempt.update(2500, 90, true);
     attempt.update(4200, 0, true);
-    const beforeRelease = attempt.metrics.result('success');
+    const beforeRelease = attempt.metrics.result('success', attempt.route.scores());
     attempt.update(4400, 0, true);
     assert.equal(attempt.result.status, 'success');
     assert.equal(attempt.result.metrics.carrying_ms, 3300);

@@ -207,4 +207,7 @@ body.flight-mode { overflow: hidden; }
 
 .collision-details { padding: 8px 12px; border-radius: 8px; background: #fffffff2; font-size: 11px; }
 .collision-details summary { cursor: pointer; }
-#collision-detail-lines { max-height: 170px; overflow-y: auto; white-space: pre-line; line-height: 1.6; margin: 8px 0 0; }
+#collision-detail-lines, #passage-lines { max-height: 170px; overflow-y: auto; white-space: pre-line; line-height: 1.6; margin: 8px 0 0; }
+
+#fit-formula, #score-explanation { font-size: 11px; line-height: 1.5; }
+#score-explanation summary { cursor: pointer; }

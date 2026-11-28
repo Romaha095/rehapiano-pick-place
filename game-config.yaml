@@ -143,9 +143,26 @@ scene:
     detailed_contact_key: [obstacle_id, body, side]
     detail_commands: [left, right, up, down, neutral, into, along, away]
     contact_detail_storage: bounded_aggregates_without_raw_history
-    scoring_effect: none
+    scoring_effect: route_C_with_permitted_B_cargo_roof_exemption
     reset: each_attempt
     modes: [device, simulation]
+  passages:
+    module: assets/obstacle-passages.js
+    version: 2
+    required_role: route_obstacle
+    tracked_obstacles: [building-middle, crane-beam]
+    collision_only_roles: [pickup, delivery, support, boundary]
+    stop: first_carried_cargo_center_arrival_in_B_or_attempt_end
+    start: confirmed_pickup
+    approach_distance_scene_units: 120
+    retreat_distance_scene_units: 24
+    completion: entire_hull_and_cargo_clear_opposite_horizontal_side
+    route_types: [above, below, mixed]
+    ground_tracked: false
+    path_reference: helicopter_origin_actual_resolved_translation
+    storage: per_obstacle_aggregates_and_last_episode
+    result_field: obstacle_passages
+    scoring_effect: none
 
 metrics:
   score_range: [0, 100]
@@ -164,8 +181,27 @@ metrics:
   neutral: both_inclusive_delivery_tolerances_inside_B
   zero_duration_after_pickup: invalid_measurement
   ui_decimal_places: 1
-  series_G_W: arithmetic_mean_of_three_valid_attempts
-  fit_weights: {G: 0.4, W: 0.4, S: 0.2}
+  series_G_W_R_E: arithmetic_mean_of_three_valid_attempts
+  fit_weights: {G: 0.26666666666666666, W: 0.26666666666666666, R: 0.26666666666666666, S: 0.20}
+  fit_formula: "0.80 * (G + W + R) / 3 + 0.20 * S"
+  route_scoring:
+    version: 2
+    module: assets/route-quality.js
+    C: "100 * exp(-0.10 * scored_contact_count - 0.05 * scored_contact_seconds)"
+    E: "100 * min(1, 1.20 * reference_length / actual_length)"
+    R: "0.70 * C + 0.30 * E; zero until B reached"
+    contact_interval: pickup_through_attempt_end
+    path_interval: pickup_until_first_B_arrival
+    permitted_contact: cargo_top_of_B_roof_while_center_inside_delivery_zone
+    no_pickup_C: null
+    no_B_E_R: [0, 0]
+    planner: conservative_whole_carried_system_visibility_graph
+    planner_margin_scene_units: 4
+    planner_cache_limit: 12
+    unavailable_reference_after_B: invalid_measurement
+    series_R_E: arithmetic_mean_of_three_valid_attempts
+    series_C: mean_only_when_all_three_measured
+    page_local_export_version: 2
   invalid_scores: null
   no_pickup_G: 0
   no_zone_entry_W: 0
@@ -370,7 +406,7 @@ result_schema:
   - name: attempts
     type: array
     required: true
-    description: "Attempt identity/order, mode/hand, configuration, timing, status, outcome and reason; G/W/S only for valid results; additive collisions {count, contact_ms} diagnostics; device frame correlation when available"
+    description: "Attempt identity/order, mode/hand, configuration, timing, status, outcome and reason; G/W/C/E/R/S/FIT only for valid results; route_quality holds path/reference and scored contacts; additive collisions {count, contact_ms} diagnostics; device frame correlation when available"
   - name: series
     type: array
     required: true

@@ -1,14 +1,14 @@
 /** Shared scene rectangles: rendering, attached-body collisions and visual landing surfaces. */
 export const BUILDINGS = Object.freeze([
-    Object.freeze({ id: 'building-a', x: -170, y: 508, width: 250, height: 154 }),
-    Object.freeze({ id: 'building-middle', x: 515, y: 340, width: 250, height: 322 }),
-    Object.freeze({ id: 'building-b', x: 1230, y: 508, width: 250, height: 154 }),
+    Object.freeze({ id: 'building-a', role: 'pickup', x: -170, y: 508, width: 250, height: 154 }),
+    Object.freeze({ id: 'building-middle', role: 'route_obstacle', x: 515, y: 340, width: 250, height: 322 }),
+    Object.freeze({ id: 'building-b', role: 'delivery', x: 1230, y: 508, width: 250, height: 154 }),
 ]);
-export const GROUND = Object.freeze({ id: 'ground', x: -560, y: 662, width: 2400, height: 238 });
+export const GROUND = Object.freeze({ id: 'ground', role: 'boundary', x: -560, y: 662, width: 2400, height: 238 });
 export const CRANE_PARTS = Object.freeze([
-    Object.freeze({ id: 'crane-mast', x: 1730, y: -140, width: 40, height: 802 }),
-    Object.freeze({ id: 'crane-boom', x: 870, y: -60, width: 920, height: 30 }),
-    Object.freeze({ id: 'crane-beam', x: 980, y: 140, width: 180, height: 40 }),
+    Object.freeze({ id: 'crane-mast', role: 'support', x: 1730, y: -140, width: 40, height: 802 }),
+    Object.freeze({ id: 'crane-boom', role: 'support', x: 870, y: -60, width: 920, height: 30 }),
+    Object.freeze({ id: 'crane-beam', role: 'route_obstacle', x: 980, y: 140, width: 180, height: 40 }),
 ]);
 export const OBSTACLES = Object.freeze([...BUILDINGS, GROUND, ...CRANE_PARTS]);
 

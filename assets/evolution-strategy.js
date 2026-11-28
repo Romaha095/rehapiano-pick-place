@@ -27,7 +27,9 @@ function reliable(series) {
     if (!Number.isFinite(series.started_at_ms) || !Number.isFinite(series.ended_at_ms) ||
         series.ended_at_ms < series.started_at_ms ||
         new Set(series.valid_attempts.map((a) => a.attempt_id)).size !== SERIES_LENGTH) return false;
-    return metrics && ['G', 'W', 'S', 'FIT'].every((key) =>
+    return metrics && (metrics.C === null ? series.metrics?.C === null :
+        Number.isFinite(series.metrics?.C) && Math.abs(series.metrics.C - metrics.C) < 1e-7) &&
+        ['G', 'W', 'R', 'E', 'S', 'FIT'].every((key) =>
         Number.isFinite(series.metrics?.[key]) && Math.abs(series.metrics[key] - metrics[key]) < 1e-7) &&
         series.valid_attempts.every((a, i) => a.counted && a.attempt_number === i + 1 &&
             Number.isFinite(a.started_at_ms) && Number.isFinite(a.ended_at_ms) &&

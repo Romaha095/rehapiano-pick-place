@@ -4,6 +4,8 @@ import test from 'node:test';
 
 /** Small DOM/event harness: executes the real UI module, without claiming browser coverage. */
 class Element {
+    get textContent() { return this.text; }
+    set textContent(value) { this.text = value; this.textWrites = (this.textWrites || 0) + 1; }
     constructor(tag, attributes = {}) {
         this.tag = tag;
         this.attributes = attributes;
@@ -134,9 +136,11 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('building-middle').attributes['data-collision'], 'true');
     assert.equal(get('collision-glow').attributes['data-active'], 'true');
     get('collision-details').open = true;
+    get('passage-details').open = true;
     simulate(120);
     assert.equal(get('collision-details').hidden, false);
     assert.match(get('collision-detail-lines').textContent, /Middle building.*helicopter.*left face/);
+    assert.match(get('passage-lines').textContent, /Middle building.*Contacts: 1/);
     key('KeyA');
     simulate(300);
     key('KeyA', false);
@@ -179,6 +183,19 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     key('Space', false);
     simulate(400);
     assert.match(get('attempt-metrics').textContent, /100/);
+    assert.equal(get('passage-details').hidden, false);
+    assert.equal(get('fit-formula').hidden, false);
+    assert.match(get('fit-formula').textContent, /FIT = 0.80 × \(G \+ W \+ R\) \/ 3 \+ 0.20S/);
+    assert.match(get('fit-formula').textContent, /R = 0.70C \+ 0.30E/);
+    assert.match(get('passage-lines').textContent, /Middle building: above, completed/);
+    assert.match(get('passage-lines').textContent, /Suspended beam: below, completed/);
+    assert.doesNotMatch(get('passage-lines').textContent, /Building B|Crane boom|Crane mast/);
+    assert.match(get('passage-lines').textContent, /No contacts/);
+    const stableTextIds = ['fit-formula', 'passage-lines', 'collision-detail-lines', 'attempt-metrics', 'force-value'];
+    const writesBefore = stableTextIds.map((id) => get(id).textWrites);
+    simulate(200);
+    assert.deepEqual(stableTextIds.map((id) => get(id).textWrites), writesBefore,
+        'Idle render/scheduler updates must retain text nodes so selection survives');
     assert.equal(get('simulation-stop').disabled, true);
     get('simulation-restart').click();
     key('KeyD');
@@ -326,13 +343,13 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.ok(Math.abs(stoppedTilt) < Math.abs(movingTilt));
     assert.match(get('flight-status').textContent, /Attempt interrupted/);
     assert.equal(get('neutral-indicator').hidden, true);
-    assert.equal(get('attempt-metrics').textContent, 'G / W / S / FIT: unavailable');
+    assert.equal(get('attempt-metrics').textContent, 'G / W / R / S / FIT: unavailable');
     assert.equal(get('w-breakdown').hidden, true);
     get('restart-attempt').click();
     for (let i = 0; i < 4510; i++) send('X', 0, 1000);
     assert.equal(get('flight-status').textContent, 'Delivery failed: time limit reached.');
     assert.equal(get('attempt-time').textContent, 'Time remaining: 0 s');
-    assert.equal(get('attempt-metrics').textContent, 'G: 0.0% · W: 0.0% · S: 0% · FIT: 0.0 / 100');
+    assert.equal(get('attempt-metrics').textContent, 'G: 0.0% · W: 0.0% · S: 0% · FIT: 0.0 / 100 · R: 0.0% · C: — · E: 0.0');
     assert.match(get('session-progress').textContent, /Series 1 · valid attempts: 2 \/ 3/);
     // First series: one real delivery, two real timeouts, and one excluded focus interruption.
     for (let i = 0; i < 1; i++) {
@@ -346,6 +363,9 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('next-series').hidden, false);
     get('save-results').click();
     const completeHistory = JSON.parse(await savedProfile.text());
+    assert.equal(completeHistory.version, 2);
+    assert.ok(completeHistory.sessions[0].series[0].valid_attempts[0].route_quality.reference_length > 0);
+    assert.ok(Number.isFinite(completeHistory.sessions[0].series[0].metrics.R));
     assert.equal(completeHistory.sessions[0].adaptation_seed, 1);
     assert.equal(completeHistory.sessions[0].adaptation_history[0].initial_seed, 1);
     assert.equal(completeHistory.sessions[0].series[0].valid_attempts.length, 3);
@@ -400,7 +420,7 @@ test('SK/EN metric and timeout copy retains matching interpolation parameters', 
     for (const key of ['cargo.metrics', 'cargo.metrics_unavailable', 'cargo.time_remaining', 'cargo.result.timeout', 'cargo.window', 'cargo.w_breakdown',
         'cargo.neutral_title', 'cargo.neutral_help', 'cargo.neutral_inside', 'cargo.neutral_outside', 'cargo.neutral_offscale',
         'cargo.neutral_zone_limits', 'cargo.neutral_flight_limits', 'cargo.await_neutral',
-        ...Object.keys(en).filter((key) => key.startsWith('cargo.coach.') || key.startsWith('series.') || key.startsWith('simulation.') || key.startsWith('collision.')),
+        ...Object.keys(en).filter((key) => key.startsWith('cargo.coach.') || key.startsWith('series.') || key.startsWith('simulation.') || (key.startsWith('collision.') || key.startsWith('passage.'))),
         'flight.blocker.series_configuration']) {
         assert.ok(en[key] && sk[key]);
         assert.deepEqual(en[key].match(/\{\w+\}/g), sk[key].match(/\{\w+\}/g));

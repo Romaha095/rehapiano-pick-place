@@ -1,6 +1,8 @@
+import { prepareReference, RouteQuality } from './route-quality.js';
 import { CargoPhysics, CARGO_PHYSICS_RULES } from './cargo-physics.js';
+import { ObstaclePassages } from './obstacle-passages.js';
 import { AttemptMetrics } from './attempt-metrics.js';
-import { OBSTACLES, COLLISION_RULES, CollisionTracker, hullBox, cargoBox, slideBodies, touchingBuildings, contactDetails, constrainSwing } from './building-collisions.js';
+import { OBSTACLES, COLLISION_RULES, CollisionTracker, hullBox, cargoBox, slideBodies, touchingBuildings, contactDetails, constrainSwing, overlaps } from './building-collisions.js';
 
 export const CARGO_RULES = Object.freeze({
     forceMin: 20, forceMax: 80, pickupThreshold: 30, releaseThreshold: 10,
@@ -24,6 +26,8 @@ export class HelicopterAttempt {
         this.physics = new CargoPhysics(this.cargo);
         this.physics.constrainAngle = (previous, target) => constrainSwing(this.physics, previous, target, CARGO_PHYSICS_RULES.ropeLength);
         this.collisions = new CollisionTracker(0);
+        this.passages = new ObstaclePassages();
+        this.route = new RouteQuality(null);
         this.flight.resolveMotion = (from, to) => this.resolveMotion(from, to);
         this.zone = { x: 1295, y: 408, width: 120, height: 120 };
         this.windowStartedAt = null;
@@ -56,6 +60,7 @@ export class HelicopterAttempt {
         this.phase = 'pickup';
         this.startedAt = now;
         this.lastNow = now;
+        this.pickupCorrection = null;
         this.pickupSince = null;
         this.releaseSince = null;
         this.windowStartedAt = null;
@@ -71,9 +76,11 @@ export class HelicopterAttempt {
         this.cargo.y = 490;
         this.physics.reset();
         this.collisions = new CollisionTracker(now);
+        this.passages = new ObstaclePassages();
         this.flight.x = 0;
         this.flight.y = 0;
         this.flight.bounds.maxY = 447;
+        this.route = new RouteQuality(prepareReference(this.zone, this.flight.bounds));
         this.event('game_state', 'round_start', { rules: this.rules, timeout: this.timeoutMs });
         this.event('visual_stimulus', 'target_shown', { target: 'cargo_and_delivery_zone', zone: this.zone });
     }
@@ -81,6 +88,29 @@ export class HelicopterAttempt {
     inside() {
         return this.cargo.x >= this.zone.x && this.cargo.x <= this.zone.x + this.zone.width &&
             this.cargo.y >= this.zone.y && this.cargo.y <= this.zone.y + this.zone.height;
+    }
+
+    /** Resolve cargo activation against roof surfaces before starting measurements or a reference lookup. */
+    prepareAttachment(now) {
+        const flight = this.flight;
+        const originalY = flight.y;
+        let y = originalY;
+        // Pickup can succeed below the final fixed-rope clearance. Resolve that initial overlap
+        // upward, with a tiny numerical separation rather than spawning cargo inside a roof.
+        for (let iteration = 0; iteration <= OBSTACLES.length; iteration++) {
+            const box = cargoBox(flight.x - 47, y + 477);
+            const intersecting = OBSTACLES.filter((obstacle) => overlaps(box, obstacle));
+            if (!intersecting.length) break;
+            y = Math.min(...intersecting.map((obstacle) => obstacle.y - 501 - 0.001));
+        }
+        if (y < flight.bounds.minY || y > flight.bounds.maxY) return false;
+        const displacement = slideBodies([hullBox(flight.x, originalY)], 0, y - originalY);
+        if (Math.abs(displacement.y - (y - originalY)) > 1e-6 || OBSTACLES.some((obstacle) =>
+            overlaps(hullBox(flight.x, y), obstacle) || overlaps(cargoBox(flight.x - 47, y + 477), obstacle))) return false;
+        flight.y = y;
+        this.pickupCorrection = y === originalY ? null : { from_y: originalY, to_y: y, reason: 'cargo_surface_clearance' };
+        this.physics.attach(now, flight.x - 47, y + 337);
+        return true;
     }
 
     /** Translate both bodies, then constrain pendulum swing; all collision work is bounded per step. */
@@ -114,6 +144,11 @@ export class HelicopterAttempt {
             const changed = this.collisions.observe(now, [...hits], details,
                 { x: flight.vx / flight.maxSpeed, y: flight.vy / flight.maxSpeed });
             this.logContactDetails();
+            if (attached) {
+                this.observeRoute(now, details);
+                this.passages.observe(now, flight, bodies, this.collisions);
+                this.logPassages();
+            }
             const obstacles = this.collisions.contacts.length ? this.collisions.contacts : previousContacts;
             if (changed) this.event('visual_stimulus', this.collisions.contacts.length ? 'feedback_warning' : 'feedback_neutral', {
                 target: obstacles.length === 1 && obstacles[0] === 'ground' ? 'ground_collision' : 'building_collision',
@@ -131,6 +166,22 @@ export class HelicopterAttempt {
                 target: 'obstacle_contact', ...transition,
                 attempt_time_ms: transition.contact_at_ms - this.startedAt,
             }, sensor);
+    }
+
+    /** Supported state events retain real input frame correlation through the existing logger. */
+    logPassages(sensor = true) {
+        for (const transition of this.passages.transitions) this.event('game_state', 'phase_change', {
+            phase: 'obstacle_passage', ...transition, attempt_time_ms: transition.at_ms - this.startedAt,
+        }, sensor);
+    }
+
+    /** Record first B arrival once with its actual observation time and real input-frame correlation. */
+    observeRoute(now, details) {
+        const previousArrival = this.route.arrivedAt;
+        this.route.observe(now, this.flight, this.inside(), details);
+        if (previousArrival === null && this.route.arrivedAt !== null) this.event('game_state', 'phase_change', {
+            phase: 'route_arrival', route_quality: this.route.snapshot(), attempt_time_ms: now - this.startedAt,
+        }, true);
     }
 
     get progress() {
@@ -173,16 +224,25 @@ export class HelicopterAttempt {
             }
             if (this.pickupSince === null) this.pickupSince = now;
             if (now - this.pickupSince < CARGO_RULES.confirmationMs) return;
+            if (!this.prepareAttachment(now)) { this.pickupSince = null; return; }
             this.phase = 'carrying';
-            this.physics.attach(now, this.flight.x - 47, this.flight.y + 337);
+            this.route.begin(now, this.flight);
+            this.observeRoute(now, contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)]));
+            this.passages.begin(now, this.flight, [hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)]);
             this.flight.bounds.maxY = 399; // Cargo bottom is 501 units below the initial flight origin.
             this.event('user_input', 'finger_press', { action: 'pickup', source: 'aggregate_grip', force_percent: force }, true);
-            this.event('game_state', 'phase_change', { phase: 'carrying' }, true);
+            this.event('game_state', 'phase_change', { phase: 'carrying', pickup_correction: this.pickupCorrection }, true);
         }
         this.physics.carry(now, this.flight.x - 47, this.flight.y + 337);
         if (![this.cargo.x, this.cargo.y].every(Number.isFinite)) {
             this.interrupt('invalid_input', now);
             return;
+        }
+        if (this.route.previous && this.route.previous.now < now) this.observeRoute(now,
+            contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)]));
+        if (this.inside() && !this.passages.finished) {
+            this.passages.finish(this.collisions);
+            this.logPassages(true);
         }
         this.neutral = this.inside() ? zoneNeutral : neutral;
         this.metrics.observe(now, { carrying: true, inBand: band === 'in', inside: this.inside(), neutral: this.neutral });
@@ -206,17 +266,20 @@ export class HelicopterAttempt {
 
     finish(status, reason, sensor = false) {
         if (!this.active) return;
-        const metrics = this.metrics.result(status);
+        const routeScores = this.route.scores();
+        const metrics = this.metrics.result(status, routeScores);
         if (['success', 'failure'].includes(status) && metrics === null) {
             status = 'invalid';
-            reason = 'invalid_measurement';
+            reason = routeScores === null && !this.route.reference ? 'route_reference_unavailable' : 'invalid_measurement';
         }
+        this.passages.finish(this.collisions);
+        this.logPassages(sensor);
         this.collisions.observe(this.collisions.lastTime, []);
         this.logContactDetails(sensor);
         this.result = { ...this.context, attempt_id: this.id, status, reason, elapsed_ms: this.lastNow - this.startedAt,
             started_at_ms: this.startedAt, ended_at_ms: this.lastNow,
             cargo: { ...this.cargo }, window_started_at_ms: this.windowStartedAt, window_complete: this.windowComplete,
-            metrics, collisions: { ...this.collisions.snapshot(), by_obstacle: this.collisions.obstacleSnapshot(),
+            metrics, pickup_correction: this.pickupCorrection, route_quality: this.route.snapshot(), obstacle_passages: this.passages.snapshot(), collisions: { ...this.collisions.snapshot(), by_obstacle: this.collisions.obstacleSnapshot(),
                 details: this.collisions.detailsSnapshot() } };
         this.records.push(this.result);
         this.phase = 'result';
