@@ -19,7 +19,6 @@ export const DECOR_COLLIDERS = Object.freeze([
     decorativePart('building-middle', 681, 283, 84, 57),
     decorativePart('building-middle', 620, 287, 57, 53),
     decorativePart('building-middle', 505, 331, 33, 331),
-    decorativePart('building-b', 1421, 470, 54, 38),
     decorativePart('crane-beam', 980, 170, 180, 54),
     decorativePart('ground', 250, 416, 160, 246),
     decorativePart('ground', 250, 416 - 30, 160, 30),
