@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="102" height="96" viewBox="0 0 102 96" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Three stacked concrete pipes">
+  <title>Stacked concrete pipes, front view</title>
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#aebfc8"/>
+      <stop offset="1" stop-color="#a2b5bf"/>
+    </linearGradient>
+    <linearGradient id="bore" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7d939f"/>
+      <stop offset="1" stop-color="#849aa5"/>
+    </linearGradient>
+    <g id="pipe">
+      <circle r="24" fill="url(#wall)" stroke="#8a9faa" stroke-width="1.25"/>
+      <circle r="20.7" fill="#c2cfd6"/>
+      <circle r="17.9" fill="url(#bore)" stroke="#a6b8c2" stroke-width="0.9"/>
+      <path d="M-16.4 -14.2 A21.7 21.7 0 0 1 15.4 -15.3" fill="none" stroke="#d0dce1" stroke-width="0.8" stroke-linecap="round" opacity=".8"/>
+    </g>
+  </defs>
+  <!-- Recessed cylinder walls seen between the three front faces. -->
+  <path d="M51 28 L26.8 69.9 H75.2 Z" fill="#99adb7"/>
+  <use xlink:href="#pipe" x="26.8" y="69.9"/>
+  <use xlink:href="#pipe" x="75.2" y="69.9"/>
+  <use xlink:href="#pipe" x="51" y="28"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="4 7 50 44" preserveAspectRatio="none" role="img" aria-label="Ceramic tile pack">
+<title>Ceramic tile pack</title>
+<path d="M5 20 17 8H50L53 12V39L41 50H5Z" fill="#d6b08c" stroke="#896a53" stroke-width="2" stroke-linejoin="round"/>
+<path d="M5 20H41L53 12M41 20V50" fill="none" stroke="#896a53" stroke-width="1.7"/>
+<path d="M8 22H39V46H8Z" fill="#f2e5d5"/>
+<path d="M8 28H39M8 34H39M8 40H39M43 26 51 20M43 32 51 26M43 38 51 32M43 44 51 38" stroke="#ac9683" stroke-width="1.5"/>
+<path d="M8 22H39M8 35H39" stroke="#fff6e9" stroke-width="1"/>
+<path d="m13 13 5-5h7l-12 12v30H7V20ZM39 8h7L34 20v30h-7V20Z" fill="#bb9166" stroke="#98714e" stroke-width="1" stroke-linejoin="round"/>
+</svg>

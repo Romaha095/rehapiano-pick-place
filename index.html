@@ -3,307 +3,257 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RehaPiano Game Template</title>
-    <link rel="stylesheet" href="css/styles.css">
+    <title>RehaPiano</title>
+    <link rel="stylesheet" href="css/helicopter.css">
 </head>
 <body>
-    <!--
-        RehaPiano Game Template
-
-        This is a template HTML file for RehaPiano rehabilitation games.
-        Replace placeholder content with your game implementation.
-
-        URL Parameters:
-        - game_id: Unique game identifier (required)
-        - player_number: Player number (1 or 2)
-        - finger: Finger index (0-4, default: 3=index)
-        - duration: Game duration in seconds
-        - countdown: Countdown seconds before start
-        - lang: Language code (sk/en)
-        - dev: Enable dev mode (true/false)
-
-        Example: index.html?game_id=my-game-123&finger=3&duration=60&lang=sk
-    -->
-
-    <!-- Main Container -->
-    <div id="app" class="app-container">
-
-        <!-- Header with status and exit button -->
-        <header class="app-header">
-            <div id="status" class="status-text">Nacitavam...</div>
-            <button id="exit-btn" class="exit-button" title="Ukoncit hru">X</button>
-        </header>
-
-        <!-- Connection Status Indicators -->
-        <div id="connection-status" class="connection-status">
-            <div class="status-item" id="status-streamer">
-                <span class="status-dot"></span>
-                <span class="status-label">Streamer</span>
-            </div>
-            <div class="status-item" id="status-left-hand">
-                <span class="status-dot"></span>
-                <span class="status-label">Lava ruka</span>
-            </div>
-            <div class="status-item" id="status-right-hand">
-                <span class="status-dot"></span>
-                <span class="status-label">Prava ruka</span>
-            </div>
-        </div>
-
-        <!-- Countdown Overlay -->
-        <div id="countdown" class="countdown-overlay" style="display: none;">
-            <span class="countdown-number">3</span>
-        </div>
-
-        <!-- Game Area (replace with your game content) -->
-        <main id="game" class="game-area" style="display: none;">
-            <!--
-                GAME CONTENT GOES HERE
-
-                This is where you implement your game visuals and interaction.
-                Examples:
-                - Canvas for graphics
-                - SVG for vector graphics
-                - HTML elements for UI-based games
-            -->
-
-            <!-- Example: Timer display -->
-            <div class="game-timer">
-                <span id="timer-display">60</span>s
-            </div>
-
-            <!-- Example: Score display -->
-            <div class="game-score">
-                <span class="score-label">Skore:</span>
-                <span id="score-display">0</span>
-            </div>
-
-            <!-- Example: Game canvas -->
-            <div class="game-canvas-container">
-                <canvas id="game-canvas" width="800" height="600"></canvas>
-            </div>
-
-            <!-- Example: Instructions -->
-            <div id="instruction" class="game-instruction">
-                Stlacte prst...
-            </div>
-        </main>
-
-        <!-- Results Screen -->
-        <div id="results" class="results-screen" style="display: none;">
-            <h2>Vysledky / Results</h2>
-
-            <div class="results-summary">
-                <div class="result-item">
-                    <span class="result-label">Skore / Score:</span>
-                    <span id="result-score" class="result-value">0</span>
-                </div>
-                <div class="result-item">
-                    <span class="result-label">Cas / Time:</span>
-                    <span id="result-time" class="result-value">0s</span>
-                </div>
-                <div class="result-item">
-                    <span class="result-label">Presnost / Accuracy:</span>
-                    <span id="result-accuracy" class="result-value">0%</span>
+    <main class="rescue-shell" aria-busy="true">
+        <header class="rescue-header">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">✣</span>
+                <div>
+                    <h1 data-i18n="helicopter.title"></h1>
+                    <p data-i18n="helicopter.tagline"></p>
                 </div>
             </div>
-
-            <div class="results-actions">
-                <button id="results-exit-btn" class="button button-primary">
-                    Ukoncit / Exit
+            <div class="header-actions">
+                <span class="level-badge"><span class="status-dot" aria-hidden="true"></span><span data-i18n="helicopter.level"></span></span>
+                <button id="motion-toggle" class="icon-button" type="button" aria-pressed="false" disabled>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path id="motion-icon" d="M7 5v10M13 5v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
                 </button>
             </div>
-        </div>
-
-        <!-- Debug Panel (only visible in DEV mode) -->
-        <div id="debug" class="debug-panel" style="display: none;">
-            <div class="debug-title">DEBUG</div>
-            <div class="debug-content">
-                <!-- Populated by app.js -->
+        </header>
+        <section id="calibration-screen" class="device-panel" tabindex="-1" aria-labelledby="device-heading">
+            <h2 id="device-heading" data-i18n="flight.setup"></h2>
+            <div class="device-actions">
+                <button id="connect-device" type="button" data-i18n="flight.connect"></button>
+                <button id="preview-map" type="button" data-i18n="flight.preview"></button>
+                <button id="open-simulation" type="button" data-i18n="simulation.open"></button>
+                <div role="group" data-i18n-label="movement.select_hand">
+                    <button type="button" data-hand="left" aria-pressed="true" data-i18n="hand.left"></button>
+                    <button type="button" data-hand="right" aria-pressed="false" data-i18n="hand.right"></button>
+                </div>
             </div>
-        </div>
-
-    </div>
-
-    <!-- Load Game Application -->
-    <script type="module">
-        /**
-         * Game Entry Point
-         *
-         * This script initializes the game and sets up game-specific logic.
-         * Modify this section to implement your game.
-         */
-
-        import { GameApp, GameState } from './js/app.js';
-        import { t } from './js/translations.js';
-        import { DEV_MODE, FINGER_MAP } from './js/config.js';
-
-        // Create game instance
-        const game = new GameApp();
-
-        // ============================================
-        // Game-Specific Variables
-        // ============================================
-
-        let canvas, ctx;
-        let timerDisplay, scoreDisplay, instructionEl;
-
-        // ============================================
-        // Game-Specific Callbacks
-        // ============================================
-
-        /**
-         * Called when game state changes.
-         * Update UI based on new state.
-         */
-        game.callbacks.onStateChange = (newState, oldState) => {
-            // Update connection status indicators
-            updateConnectionStatus();
-
-            // Handle state-specific UI changes
-            switch (newState) {
-                case GameState.RUNNING:
-                    // Enable game interactions
-                    break;
-                case GameState.PAUSED:
-                    // Show pause overlay
-                    break;
-                case GameState.RESULTS:
-                    // Populate results
-                    populateResults();
-                    break;
-            }
-        };
-
-        /**
-         * Called on each sensor sample during game.
-         * Process sensor data for game logic.
-         */
-        game.callbacks.onSample = (sample) => {
-            // Example: Get force from selected finger
-            const fingerInfo = FINGER_MAP[game.config.finger];
-            const force = sample.fingers[fingerInfo.en];
-
-            // Example: Get tilt for balance games
-            const tilt = sample.getTilt();
-
-            // TODO: Implement your game logic here
-            // - Check thresholds
-            // - Update game state
-            // - Trigger haptic feedback
-            // - Log events
-
-            // Example: Check if finger pressed above threshold
-            if (force > 100) {
-                // Finger pressed - handle in your game logic
-            }
-        };
-
-        /**
-         * Called every 100ms during game.
-         * Update timers and check game conditions.
-         */
-        game.callbacks.onGameTick = (elapsed, remaining) => {
-            // Update timer display
-            const remainingSeconds = Math.ceil(remaining / 1000);
-            if (timerDisplay) {
-                timerDisplay.textContent = remainingSeconds;
-            }
-
-            // TODO: Add your periodic game logic here
-        };
-
-        /**
-         * Called when game ends.
-         * Finalize results before saving.
-         */
-        game.callbacks.onGameEnd = (results) => {
-            // TODO: Calculate final score and statistics
-            if (DEV_MODE) {
-                console.log('Game ended with results:', results);
-            }
-        };
-
-        // ============================================
-        // UI Helper Functions
-        // ============================================
-
-        /**
-         * Update connection status indicators.
-         */
-        function updateConnectionStatus() {
-            const streamerEl = document.getElementById('status-streamer');
-            const leftEl = document.getElementById('status-left-hand');
-            const rightEl = document.getElementById('status-right-hand');
-
-            if (streamerEl) {
-                streamerEl.classList.toggle('connected', game.streamer.connected);
-            }
-            if (leftEl) {
-                leftEl.classList.toggle('connected', game.leftHand.connected);
-            }
-            if (rightEl) {
-                rightEl.classList.toggle('connected', game.rightHand.connected);
-            }
-        }
-
-        /**
-         * Populate results screen with final data.
-         */
-        function populateResults() {
-            const scoreEl = document.getElementById('result-score');
-            const timeEl = document.getElementById('result-time');
-            const accuracyEl = document.getElementById('result-accuracy');
-
-            if (scoreEl) {
-                scoreEl.textContent = game.results.score;
-            }
-            if (timeEl) {
-                const duration = (game.results.endTime - game.results.startTime) / 1000;
-                timeEl.textContent = `${duration.toFixed(1)}s`;
-            }
-            if (accuracyEl) {
-                // Calculate accuracy from your game data
-                accuracyEl.textContent = '-%';
-            }
-        }
-
-        // ============================================
-        // Initialization
-        // ============================================
-
-        async function init() {
-            // Get UI elements
-            canvas = document.getElementById('game-canvas');
-            ctx = canvas?.getContext('2d');
-            timerDisplay = document.getElementById('timer-display');
-            scoreDisplay = document.getElementById('score-display');
-            instructionEl = document.getElementById('instruction');
-
-            // Setup results exit button
-            const resultsExitBtn = document.getElementById('results-exit-btn');
-            if (resultsExitBtn) {
-                resultsExitBtn.addEventListener('click', () => game.exit());
-            }
-
-            // Initialize game app
-            await game.initialize();
-
-            // Start game flow
-            await game.start();
-        }
-
-        // Start when DOM is ready
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', init);
-        } else {
-            init();
-        }
-
-        // Expose game to window for debugging
-        if (DEV_MODE) {
-            window.game = game;
-        }
-    </script>
+            <p id="device-status" role="status" aria-live="polite"></p>
+            <fieldset>
+                <legend data-i18n="profile.title"></legend>
+                <p data-i18n="profile.help"></p>
+                <div class="device-actions">
+                    <button id="save-profile" type="button" disabled data-i18n="profile.save"></button>
+                    <label for="load-profile" data-i18n="profile.load"></label>
+                    <input id="load-profile" type="file" accept=".json,application/json" aria-describedby="profile-status">
+                    <a id="profile-download" hidden download="rehapiano-calibration.json"></a>
+                </div>
+                <p id="profile-status" role="status" aria-live="polite"></p>
+            </fieldset>
+            <fieldset>
+                <legend data-i18n="movement.movement_calibration"></legend>
+                <p data-i18n="flight.movement_help"></p>
+                <div class="device-actions">
+                    <button type="button" data-mode="movement" data-action="rest" data-i18n="movement.step.rest"></button>
+                    <button type="button" data-mode="movement" data-action="up" data-i18n="movement.step.up"></button>
+                    <button type="button" disabled data-i18n="movement.down_auto" data-i18n-title="movement.down_auto_description"></button>
+                    <button type="button" data-mode="movement" data-action="left" data-i18n="movement.step.left"></button>
+                    <button type="button" data-mode="movement" data-action="right" data-i18n="movement.step.right"></button>
+                    <button type="button" data-mode="movement" data-action="apply" data-i18n="movement.apply_calibration"></button>
+                    <button type="button" data-mode="movement" data-action="reset" data-i18n="movement.reset"></button>
+                </div>
+                <p id="movement-status" role="status" aria-live="polite"></p>
+                <button type="button" data-center data-i18n="profile.center"></button>
+                <p data-i18n="profile.neutral_help"></p>
+            </fieldset>
+            <fieldset>
+                <legend data-i18n="movement.force_calibration"></legend>
+                <div class="device-actions">
+                    <button type="button" data-mode="force" data-action="rest" data-i18n="movement.step.rest"></button>
+                    <button type="button" data-mode="force" data-action="squeeze" data-i18n="movement.step.squeeze"></button>
+                    <button type="button" data-mode="force" data-action="apply" data-i18n="movement.apply_calibration"></button>
+                    <button type="button" data-mode="force" data-action="reset" data-i18n="movement.reset"></button>
+                </div>
+                <p id="force-calibration-status" role="status" aria-live="polite"></p>
+            </fieldset>
+            <div class="device-actions">
+                <button id="continue-flight" type="button" disabled data-i18n="flight.continue"></button>
+            </div>
+            <p id="calibration-status" role="status" aria-live="polite"></p>
+            <p id="session-calibration-status" hidden data-i18n="series.calibration_locked"></p>
+            <button id="calibration-end-session" type="button" hidden data-end-session data-i18n="series.end_session"></button>
+        </section>
+        <section id="flight-screen" hidden tabindex="-1" data-i18n-label="helicopter.title">
+            <section class="scene-card">
+                <div id="collision-glow" class="collision-glow" aria-hidden="true"></div>
+                <div class="flight-status-stack">
+                    <section class="force-panel" aria-labelledby="force-heading" aria-describedby="force-status">
+                        <p id="attempt-time" hidden role="timer"></p>
+                        <p id="session-progress" hidden role="status" aria-live="polite"></p>
+                        <div class="force-heading-row">
+                            <h2 id="force-heading" class="eyebrow" data-i18n="helicopter.force_title"></h2>
+                            <span id="force-value">—</span>
+                        </div>
+                        <div class="force-track" aria-hidden="true">
+                            <span id="force-band" class="cargo-force-band"></span>
+                            <span id="force-marker" class="force-marker" hidden></span>
+                        </div>
+                        <div class="force-scale" aria-hidden="true"><span id="force-scale-min">0%</span><span id="force-scale-max">100%</span></div>
+                        <p id="force-status" class="sr-only"></p>
+                        <p id="force-band-label" class="cargo-band-label"></p>
+                        <p id="force-guidance"></p>
+                    </section>
+                    <p id="collision-status" class="collision-status" hidden role="status" aria-live="polite"></p>
+                    <details id="collision-details" class="collision-details" hidden>
+                        <summary data-i18n="collision.details"></summary>
+                        <p id="collision-detail-lines"></p>
+                    </details>
+                    <details id="passage-details" class="collision-details" hidden>
+                        <summary data-i18n="passage.title"></summary>
+                        <p id="passage-lines"></p>
+                    </details>
+                </div>
+                <div id="simulation-controls" class="flight-controls" hidden>
+                    <p class="simulation-title" data-i18n="simulation.title"></p>
+                    <p class="simulation-help" data-i18n="simulation.help"></p>
+                    <div class="device-actions">
+                        <button id="simulation-restart" type="button" data-i18n="simulation.restart"></button>
+                        <button id="simulation-stop" type="button" data-i18n="stop"></button>
+                        <button id="simulation-back" type="button" data-i18n="flight.back_calibration"></button>
+                    </div>
+                </div>
+                <div id="device-flight-controls" class="flight-controls">
+                    <p id="adaptation-status" hidden role="status" aria-live="polite"></p>
+                    <div class="device-actions">
+                        <button id="start-flight" type="button" data-i18n="start"></button>
+                        <button id="stop-flight" type="button" data-i18n="stop"></button>
+                        <button id="restart-attempt" type="button" data-i18n="cargo.restart"></button>
+                        <button id="next-series" type="button" hidden data-i18n="series.next_series"></button>
+                        <button id="end-session" type="button" hidden data-end-session data-i18n="series.end_session"></button>
+                        <button id="new-session" type="button" hidden data-i18n="series.new_session"></button>
+                        <button id="save-results" type="button" hidden data-i18n="series.save_results"></button>
+                        <button type="button" data-center data-i18n="profile.center"></button>
+                        <button id="back-calibration" type="button" data-i18n="flight.back_calibration"></button>
+                    </div>
+                </div>
+                <div id="flight-feedback" class="flight-feedback">
+                    <p id="flight-status" role="status" aria-live="polite"></p>
+                    <p id="flight-direction"></p>
+                    <p id="attempt-metrics" hidden></p>
+                    <p id="fit-formula" hidden></p>
+                    <details id="score-explanation" hidden>
+                        <summary data-i18n="scoring.title"></summary>
+                        <p data-i18n="scoring.legend"></p>
+                    </details>
+                    <p id="route-measurement" hidden></p>
+                    <p id="w-breakdown" hidden></p>
+                    <p id="series-results" hidden></p>
+                    <div id="stabilization-window" hidden>
+                        <span data-i18n="cargo.window"></span>
+                        <div id="stabilization-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-i18n-label="cargo.window"><span id="stabilization-fill"></span></div>
+                    </div>
+                </div>
+                <section id="delivery-coach" hidden aria-labelledby="coach-title">
+                    <p id="coach-step" class="sr-only"></p>
+                    <h2 id="coach-title" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></h2>
+                    <div id="neutral-indicator" hidden>
+                        <div id="coach-ring" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                            <div class="neutral-chart" aria-hidden="true">
+                                <span class="neutral-target"></span>
+                                <span class="neutral-cross neutral-cross-x"></span>
+                                <span class="neutral-cross neutral-cross-y"></span>
+                                <span id="neutral-dot"></span>
+                                <span id="neutral-arrow"></span>
+                            </div>
+                        </div>
+                        <p id="neutral-status" class="sr-only"></p>
+                        <p id="neutral-limits" hidden></p>
+                    </div>
+                    <p id="coach-hint" class="sr-only"></p>
+                </section>
+                <svg id="rescue-scene" class="rescue-scene" viewBox="-560 -342 2400 1080" role="img" data-i18n-label="helicopter.scene">
+                    <g aria-hidden="true">
+                        <rect x="-560" y="-180" width="2400" height="1080" fill="#fbfcfa"/>
+                        <rect id="ground" x="-560" y="662" width="2400" height="238" fill="#f0f3f0"/>
+                        <g class="construction-decor" pointer-events="none">
+                            <image href="construction-svg-assets/decor/city-skyline.svg" x="-560" y="397" width="800" height="265" preserveAspectRatio="none"/>
+                            <image href="construction-svg-assets/decor/city-skyline.svg" x="240" y="397" width="800" height="265" preserveAspectRatio="none"/>
+                            <image href="construction-svg-assets/decor/city-skyline.svg" x="1040" y="397" width="800" height="265" preserveAspectRatio="none"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-fence.svg" x="-490" y="577" width="144" height="85"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-fence.svg" x="300" y="577" width="144" height="85"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-fence.svg" x="780" y="577" width="144" height="85"/>
+                        </g>
+                        <path d="M-560 663H1840" stroke="#dee5e1" stroke-width="2"/>
+                        <g fill="#e0e6e3">
+                            <ellipse cx="-45" cy="666" rx="137" ry="7"/>
+                            <ellipse cx="640" cy="666" rx="137" ry="7"/>
+                            <ellipse cx="1355" cy="666" rx="137" ry="7"/>
+                        </g>
+                        <image id="building-a" href="assets/images/helicopter/building-low.svg" x="-170" y="508" width="250" height="154" preserveAspectRatio="none"/>
+                        <image id="building-middle" href="assets/images/helicopter/building-tall.svg" x="515" y="340" width="250" height="322"/>
+                        <image id="building-b" href="assets/images/helicopter/building-low.svg" x="1230" y="508" width="250" height="154" preserveAspectRatio="none"/>
+                        <g class="construction-decor" pointer-events="none">
+                            <image data-collision-owner="building-a" href="construction-svg-assets/obstacles/roof-ventilation.svg" x="-158" y="470" width="54" height="38"/>
+                            <image data-collision-owner="building-middle" href="construction-svg-assets/obstacles/roof-ventilation.svg" x="681" y="283" width="84" height="57"/>
+                            <image data-collision-owner="building-middle" href="construction-svg-assets/decor/roof-railing.svg" x="530" y="312" width="145" height="28"/>
+                            <image data-collision-owner="building-middle" href="construction-svg-assets/decor/concrete-pipes.svg" x="620" y="287" width="57" height="53"/>
+                            <image data-collision-owner="building-middle" href="construction-svg-assets/decor/construction-ladder.svg" x="505" y="331" width="33" height="331" preserveAspectRatio="none"/>
+                            <g transform="translate(-725 0)">
+                            <image data-collision-owner="ground" href="construction-svg-assets/obstacles/scaffolding-section.svg" x="975" y="446" width="160" height="72"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/obstacles/scaffolding-section.svg" x="975" y="518" width="160" height="72"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/obstacles/scaffolding-section.svg" x="975" y="590" width="160" height="72"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/roof-railing.svg" x="975" y="416" width="160" height="30"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-floodlight.svg" x="980" y="376" width="32" height="48"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-floodlight.svg" x="1099" y="376" width="32" height="48"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/scaffolding-tarp.svg" x="1050" y="523" width="76" height="55"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/brick-stack.svg" x="1027" y="481" width="70" height="40"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/wood-planks.svg" x="1012" y="630" width="72" height="31"/>
+                            </g>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/brick-stack.svg" x="-300" y="634" width="50" height="28"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/concrete-pipes.svg" x="800" y="595" width="70" height="66"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/sand-pile.svg" x="865" y="625" width="105" height="38"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-barrier.svg" x="325" y="625" width="68" height="37"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-barrier.svg" x="930" y="625" width="68" height="37"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/traffic-cone.svg" x="900" y="628" width="29" height="34"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/traffic-cone.svg" x="1154" y="628" width="29" height="34"/>
+                            <image data-collision-owner="ground" href="construction-svg-assets/decor/brick-stack.svg" x="1505" y="634" width="50" height="28"/>
+                        </g>
+                        <image id="crane-mast" href="assets/images/helicopter/crane-mast.svg" x="1730" y="-140" width="40" height="802"/>
+                        <image id="crane-boom" href="assets/images/helicopter/crane-boom.svg" x="870" y="-60" width="920" height="30"/>
+                        <image id="crane-rig" href="assets/images/helicopter/crane-rig.svg" x="870" y="-170" width="960" height="180"/>
+                        <path id="crane-cables" d="M1067 -30V53M1073 -30V53M1070 80L1016 140M1070 80L1124 140" fill="none" stroke="#667c84" stroke-width="2"/>
+                        <image id="crane-hook" href="assets/images/helicopter/crane-hook.svg" x="1055" y="50" width="30" height="34"/>
+                        <image id="crane-beam" href="assets/images/helicopter/crane-beam.svg" x="980" y="140" width="180" height="40"/>
+                        <image data-collision-owner="crane-beam" class="construction-decor" href="construction-svg-assets/obstacles/construction-module.svg" x="980" y="170" width="180" height="54" pointer-events="none"/>
+                        <rect class="pickup-zone" x="-109" y="425" width="124" height="98"/>
+                        <rect id="delivery-zone" class="delivery-zone" x="1295" y="408" width="120" height="120"/>
+                        <text class="zone-letter pickup-letter" x="-103" y="410">A</text>
+                        <text id="delivery-letter" class="zone-letter delivery-letter" x="1301" y="393">B</text>
+                        <text class="zone-caption" x="-45" y="696" data-i18n="helicopter.pickup_zone"></text>
+                        <text id="delivery-caption" class="zone-caption" x="1355" y="696" data-i18n="helicopter.delivery_zone"></text>
+                        <g id="cargo">
+                            <image id="cargo-image" href="assets/images/cargo/cargo-concrete-block.svg?v=2" x="-78.2" y="447.2" width="62.4" height="62.4"/>
+                            <g id="pickup-marker">
+                                <circle cx="-47" cy="445.6" r="20" fill="#00d9ff" opacity="0.18"/>
+                                <circle cx="-47" cy="445.6" r="14" fill="#00d9ff" opacity="0.3"/>
+                                <circle cx="-47" cy="445.6" r="9" fill="#00d9ff" stroke="#fff" stroke-width="2.5"/>
+                                <circle cx="-47" cy="445.6" r="3" fill="#07536b"/>
+                            </g>
+                        </g>
+                        <g id="aircraft" transform="translate(0 -16)">
+                            <path id="cargo-rope" d="M-47 337V435" stroke="#53636a" stroke-width="2.3"/>
+                            <image id="cargo-hook" href="assets/images/drone/drone-hook.svg" x="-54" y="432" width="14" height="21"/>
+                            <g id="aircraft-body">
+                                <image href="assets/images/drone/drone-body.svg" x="-133.9" y="266.27" width="173.8" height="86.9"/>
+                                <svg x="-116.52" y="280.57" width="34.76" height="9.24" viewBox="0 0 100 100" preserveAspectRatio="none"><image class="drone-rotor" href="assets/images/drone/drone-rotor.svg" width="100" height="100"/></svg>
+                                <svg x="-12.24" y="280.57" width="34.76" height="9.24" viewBox="0 0 100 100" preserveAspectRatio="none"><image class="drone-rotor drone-rotor-reverse" href="assets/images/drone/drone-rotor.svg" width="100" height="100"/></svg>
+                                <svg x="-129.17" y="308.29" width="34.76" height="9.24" viewBox="0 0 100 100" preserveAspectRatio="none"><image class="drone-rotor drone-rotor-reverse" href="assets/images/drone/drone-rotor.svg" width="100" height="100"/></svg>
+                                <svg x="0.41" y="308.29" width="34.76" height="9.24" viewBox="0 0 100 100" preserveAspectRatio="none"><image class="drone-rotor" href="assets/images/drone/drone-rotor.svg" width="100" height="100"/></svg>
+                            </g>
+                        </g>
+                    </g>
+                </svg>
+            </section>
+            <div class="preview-status sr-only" data-i18n="flight.scope"></div>
+        </section>
+        <footer class="rescue-footer"><span>REHAPIANO <span aria-hidden="true">/</span> <span data-i18n="helicopter.title"></span></span><span data-i18n="helicopter.footer"></span></footer>
+    </main>
+    <script type="module" src="assets/helicopter-ui.js"></script>
 </body>
 </html>

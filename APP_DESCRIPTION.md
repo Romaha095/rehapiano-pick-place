@@ -1,443 +1,208 @@
-# APP_DESCRIPTION.md - Game Definition Template
-
-> **Purpose**: This file serves as the primary specification document for your rehabilitation game/application.
-> Fill out all sections to provide a complete description of your game for developers, stakeholders, and AI assistants.
-
----
-
-## 1. Basic Information / Základné informácie
-
-| Field / Pole | Value / Hodnota |
-|--------------|-----------------|
-| **App Name / Názov aplikácie** | `[Your Game Name / Názov vašej hry]` |
-| **App ID** (unique identifier) | `[e.g., reaction-trainer-v1]` |
-| **Version / Verzia** | `1.0.0` |
-| **Category / Kategória** | `[rehabilitation / diagnostic / benchmark / demo]` |
-| **Author / Autor** | `[Name / Meno]` |
-| **Contact / Kontakt** | `[email@example.com]` |
-| **Created / Vytvorené** | `[YYYY-MM-DD]` |
-| **Last Updated / Posledná aktualizácia** | `[YYYY-MM-DD]` |
-
----
-
-## 2. Purpose & Goals / Účel a ciele
-
-### 2.1 Main Purpose / Hlavný účel
-<!-- Describe what this game/application does and why it exists -->
-<!-- Opíšte, čo táto hra/aplikácia robí a prečo existuje -->
-
-```
-[Write here / Napíšte sem]
-```
-
-### 2.2 Therapeutic Goals / Terapeutické ciele
-<!-- What rehabilitation outcomes should this game achieve? -->
-<!-- Aké rehabilitačné výsledky by mala táto hra dosiahnuť? -->
-
-- [ ] Fine motor control / Jemná motorika
-- [ ] Grip strength / Sila úchopu
-- [ ] Finger dexterity / Obratnosť prstov
-- [ ] Reaction time improvement / Zlepšenie reakčného času
-- [ ] Hand-eye coordination / Koordinácia ruka-oko
-- [ ] Range of motion / Rozsah pohybu
-- [ ] Proprioception / Propriocepcia
-- [ ] Other / Iné: `[specify / špecifikujte]`
-
-### 2.3 Clinical Use Cases / Klinické použitie
-<!-- Which patient conditions is this designed for? -->
-<!-- Pre aké stavy pacientov je toto navrhnuté? -->
-
-- [ ] Stroke rehabilitation / Rehabilitácia po mozgovej príhode
-- [ ] Parkinson's disease / Parkinsonova choroba
-- [ ] Multiple sclerosis (MS) / Skleróza multiplex
-- [ ] Traumatic brain injury / Traumatické poranenie mozgu
-- [ ] Peripheral nerve injury / Periférne poranenie nervov
-- [ ] Post-surgical recovery / Pooperačná rehabilitácia
-- [ ] General assessment / Všeobecné hodnotenie
-- [ ] Research / benchmark / Výskum / benchmark
-- [ ] Other / Iné: `[specify / špecifikujte]`
-
----
-
-## 3. Target Audience / Cieľová skupina
-
-### 3.1 Primary Users / Primárni používatelia
-<!-- Who will use this game? -->
-
-- [ ] Patients (adults) / Pacienti (dospelí)
-- [ ] Patients (children) / Pacienti (deti)
-- [ ] Patients (elderly) / Pacienti (seniori)
-- [ ] Clinicians/therapists / Klinici/terapeuti
-- [ ] Researchers / Výskumníci
-- [ ] Developers (demo/test) / Vývojári (demo/test)
-
-### 3.2 Required Abilities / Požadované schopnosti
-<!-- What minimum abilities does the patient need? -->
-
-| Ability / Schopnosť | Required / Požadované | Notes / Poznámky |
-|---------------------|----------------------|------------------|
-| Vision / Zrak | Yes/No/Partial | `[details]` |
-| Hearing / Sluch | Yes/No/Partial | `[details]` |
-| Finger movement / Pohyb prstov | Yes/No/Partial | `[details]` |
-| Wrist movement / Pohyb zápästia | Yes/No/Partial | `[details]` |
-| Cognitive function / Kognitívne funkcie | Yes/No/Partial | `[details]` |
-
----
-
-## 4. Game Concept / Koncept hry
-
-### 4.1 Core Gameplay / Základná hrateľnosť
-<!-- Describe the main game mechanic in 2-3 sentences -->
-<!-- Opíšte hlavnú hernú mechaniku v 2-3 vetách -->
-
-```
-[Write here / Napíšte sem]
-```
-
-### 4.2 Game Flow / Priebeh hry
-<!-- Step-by-step description of how the game progresses -->
-<!-- Krok za krokom opíšte, ako hra prebieha -->
-
-1. **Start / Štart**: `[What happens when game starts]`
-2. **Main loop / Hlavná slučka**: `[Core gameplay repeated]`
-3. **Progression / Progresia**: `[How difficulty/challenge changes]`
-4. **End condition / Podmienka ukončenia**: `[When/how game ends]`
-5. **Results / Výsledky**: `[What metrics are shown]`
-
-### 4.3 Input Methods / Vstupné metódy
-<!-- What sensors/inputs does the game use? -->
-
-| Input Type / Typ vstupu | Used / Používané | Description / Popis |
-|-------------------------|------------------|---------------------|
-| Finger force (tensometers) | Yes/No | `[which fingers, how]` |
-| IMU - Tilt (pitch/roll) | Yes/No | `[for what purpose]` |
-| IMU - Rotation (yaw) | Yes/No | `[for what purpose]` |
-| IMU - Acceleration | Yes/No | `[for what purpose]` |
-| Single hand | Yes/No | `[left/right/configurable]` |
-| Both hands | Yes/No | `[simultaneous/alternating]` |
-
-### 4.4 Success Criteria / Kritériá úspechu
-<!-- How does the player succeed/fail? -->
-
-```
-[Describe what constitutes success, partial success, or failure]
-[Opíšte, čo predstavuje úspech, čiastočný úspech alebo neúspech]
-```
-
----
-
-## 5. Visual Design / Vizuálny dizajn
-
-### 5.1 Overall Style / Celkový štýl
-<!-- Describe the visual aesthetic -->
-
-- [ ] Minimalist / Minimalistický
-- [ ] Colorful / Farebný
-- [ ] Medical/clinical / Medicínsky/klinický
-- [ ] Gamified / Herný
-- [ ] Abstract / Abstraktný
-- [ ] Realistic / Realistický
-- [ ] Other / Iné: `[specify]`
-
-### 5.2 Color Scheme / Farebná schéma
-<!-- Define primary colors used -->
-
-| Purpose / Účel | Color / Farba | Hex Code |
-|----------------|---------------|----------|
-| Background / Pozadie | `[e.g., dark gray]` | `#2d2d2d` |
-| Primary action / Primárna akcia | `[e.g., blue]` | `#2196F3` |
-| Success / Úspech | `[e.g., green]` | `#4CAF50` |
-| Error / Chyba | `[e.g., red]` | `#F44336` |
-| Target/stimulus / Cieľ/podnet | `[e.g., yellow]` | `#FFEB3B` |
-
-### 5.3 UI Layout Sketch / Náčrt rozloženia UI
-<!-- ASCII art or description of screen layout -->
-
-```
-┌──────────────────────────────────────────┐
-│ [Header: Timer | Score | Status]         │
-├──────────────────────────────────────────┤
-│                                          │
-│                                          │
-│           [Main Game Area]               │
-│                                          │
-│                                          │
-├──────────────────────────────────────────┤
-│ [Footer: Instructions | Hand Status]     │
-└──────────────────────────────────────────┘
-```
-
-### 5.4 Visual Assets Required / Potrebné vizuálne prvky
-<!-- List images, icons, animations needed -->
-
-| Asset | Description / Popis | Format | Size |
-|-------|---------------------|--------|------|
-| `[asset_name.png]` | `[description]` | PNG/SVG | `[WxH]` |
-
-### 5.5 Reference Images / Referenčné obrázky
-<!-- Link or attach reference images, mockups, wireframes -->
-
-![Mockup 1](./assets/images/mockup-1.png)
-*Caption: [Description of mockup]*
-
----
-
-## 6. Audio Design / Zvukový dizajn
-
-### 6.1 Sound Effects / Zvukové efekty
-
-| Sound / Zvuk | Trigger / Spúšťač | File / Súbor | Duration |
-|--------------|-------------------|--------------|----------|
-| Success beep / Úspešný tón | Correct response | `success.mp3` | 200ms |
-| Error beep / Chybový tón | Wrong response | `error.mp3` | 300ms |
-| Start cue / Štartovací signál | Game start | `start.mp3` | 500ms |
-| Target appear / Objavenie cieľa | Stimulus shown | `target.mp3` | 100ms |
-
-### 6.2 Background Music / Hudba na pozadí
-<!-- Is background music used? -->
-
-- [ ] No background music / Bez hudby
-- [ ] Ambient/calm / Ambientná/pokojná
-- [ ] Motivational / Motivačná
-- [ ] Adaptive (changes with gameplay) / Adaptívna
-
----
-
-## 7. Haptic Feedback / Haptická spätná väzba
-
-### 7.1 Vibration Patterns / Vzory vibrácií
-
-| Event / Udalosť | Fingers / Prsty | PWM | Duration (ms) | Pattern |
-|-----------------|-----------------|-----|---------------|---------|
-| Target finger cue | Active finger | 180 | 200 | Single pulse |
-| Success feedback | All fingers | 150 | 100 | Short pulse |
-| Error feedback | Active finger | 200 | 500 | Long buzz |
-
-### 7.2 Haptic Strategy / Haptická stratégia
-
-```
-[Describe when and how haptic feedback is used for guidance, feedback, or stimulation]
-[Opíšte, kedy a ako sa haptická spätná väzba používa na vedenie, spätnú väzbu alebo stimuláciu]
-```
-
----
-
-## 8. Game Logic / Herná logika
-
-### 8.1 State Diagram / Stavový diagram
-<!-- Describe game states and transitions -->
-
-```
-[INIT] → [CONNECTING] → [HEALTH_CHECK] → [CALIBRATING]
-                                              ↓
-[RESULTS] ← [FINISHING] ← [RUNNING] ← [COUNTDOWN]
-```
-
-### 8.2 Difficulty Levels / Úrovne obtiažnosti
-
-| Level | Parameter Changes | Target Audience |
-|-------|-------------------|-----------------|
-| Easy / Ľahká | `[slower timing, larger targets, lower threshold]` | `[beginners, severe impairment]` |
-| Medium / Stredná | `[default values]` | `[moderate impairment]` |
-| Hard / Ťažká | `[faster timing, smaller targets, higher threshold]` | `[mild impairment, assessment]` |
-
-### 8.3 Scoring System / Bodovací systém
-
-```
-[Describe how score is calculated]
-[Opíšte, ako sa vypočítava skóre]
-
-Example:
-- Base points per correct response: 10
-- Time bonus: +5 points if reaction < 500ms
-- Streak bonus: 2x multiplier after 5 consecutive correct
-- Penalty for wrong response: -5 points
-```
-
-### 8.4 Algorithm / Algoritmus
-<!-- Pseudocode or flowchart of main game algorithm -->
-
-```javascript
-// Pseudocode example
-while (gameRunning) {
-    showStimulus(randomFinger);
-    startTimer();
-
-    waitForResponse(timeout);
-
-    if (correctFingerPressed) {
-        calculateReactionTime();
-        addScore();
-        playSuccessSound();
-    } else {
-        playErrorSound();
-    }
-
-    wait(intervalBetweenStimuli);
-}
-```
-
----
-
-## 9. Configuration Parameters / Konfiguračné parametre
-
-### 9.1 Doctor-Configurable Parameters / Parametre konfigurovateľné lekárom
-<!-- List parameters that doctors can adjust per patient -->
-<!-- Mark which are REQUIRED (max 10) vs OPTIONAL -->
-
-| Parameter | Type | Default | Range | Required | Description |
-|-----------|------|---------|-------|----------|-------------|
-| `game_duration_seconds` | integer | 60 | 30-300 | **YES** | Game duration |
-| `finger` | enum | 3 | 0-4 | **YES** | Active finger index |
-| `difficulty` | enum | medium | easy/medium/hard | **YES** | Difficulty level |
-| `force_threshold` | float | 100 | 50-500 | NO | Press detection threshold |
-| `haptic_feedback` | boolean | true | - | NO | Enable haptics |
-| `countdown_seconds` | integer | 3 | 1-10 | NO | Countdown duration |
-
-### 9.2 Hidden/Advanced Parameters / Skryté/pokročilé parametre
-<!-- Parameters not shown to doctors but can be configured -->
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `sample_rate_hz` | integer | 100 | Sensor polling rate |
-| `debug_mode` | boolean | false | Enable debug logging |
-
----
-
-## 10. Output Data / Výstupné dáta
-
-### 10.1 Result Schema / Schéma výsledkov
-<!-- What data does this game produce? -->
-
-| Field | Type | Required | Unit | Description |
-|-------|------|----------|------|-------------|
-| `final_score` | integer | YES | - | Total game score |
-| `actual_duration_seconds` | float | YES | s | Actual play time |
-| `total_stimuli` | integer | NO | - | Number of stimuli shown |
-| `correct_responses` | integer | NO | - | Correct response count |
-| `accuracy_percent` | float | NO | % | Accuracy rate |
-| `average_reaction_time_ms` | float | NO | ms | Mean reaction time |
-| `min_reaction_time_ms` | float | NO | ms | Fastest reaction |
-| `max_reaction_time_ms` | float | NO | ms | Slowest reaction |
-| `force_profile` | array | NO | - | Force values per response |
+# Rescue Helicopter — MVP specification
 
-### 10.2 Event Types Generated / Generované typy udalostí
-<!-- Which events will this game log? See EVENT_SCHEMA.md -->
-
-| Category | Event Types |
-|----------|-------------|
-| visual_stimulus | `target_shown`, `target_hidden`, `feedback_displayed` |
-| audio_stimulus | `beep_success`, `beep_error`, `cue_played` |
-| haptic_stimulus | `vibration_cue`, `vibration_feedback` |
-| user_input | `finger_press`, `finger_release` |
-| game_state | `round_start`, `round_end`, `difficulty_changed` |
+Status: agreed gameplay rules, with explicit open configuration/integration questions.
+Updated: 2026-10-31. This document describes the agreed MVP and identifies implemented three-attempt series and the page-local session lifecycle alongside boundary-only adaptation, with platform work still planned.
 
----
+## Scope and current implementation
 
-## 11. Accessibility / Prístupnosť
+The main page starts with SK/EN device calibration, then runs explicit three-valid-attempt series: pickup, carry, neutral preparation, a fixed stabilization window and confirmed release with a success/failure result. A 45-second timeout runs from attempt start, including pickup. Next attempt advances after a valid result; Retry repeats the same slot after invalid/interrupted input, without erasing records. Per-attempt and completed-series G/W/R/S/FIT are implemented. Sessions and their histories stay in page memory and can be downloaded as JSON. Boundary-only (1+1) ES adaptation is implemented; platform result submission remains deferred. The separate map preview and legacy movement-test screen remain available.
 
-### 11.1 Accessibility Features / Funkcie prístupnosti
+Implement gameplay and metrics from scratch with existing vanilla JavaScript modules and SDK helpers. Reference `../Rescue_Helicopter_Level_01` supplies requirements and graphics, not its gameplay loop. The user has selected device calibration, attempt metrics, series and session lifecycle; automatic force-band/zone-size mutations are now authorized with the settings below. Scores are game-performance measures, not validated clinical assessments. Do not invent clinical force limits or ranges of motion.
 
-- [ ] High contrast mode / Režim vysokého kontrastu
-- [ ] Large text option / Možnosť veľkého textu
-- [ ] Audio cues for visual impairment / Zvukové signály pre zrakovo postihnutých
-- [ ] Visual cues for hearing impairment / Vizuálne signály pre sluchovo postihnutých
-- [ ] Single-hand mode / Režim jednej ruky
-- [ ] Adjustable timing / Nastaviteľné časovanie
-- [ ] Screen reader compatible / Kompatibilné s čítačkou obrazovky
+## Input modes and hand selection
 
-### 11.2 Localization / Lokalizácia
+- Primary mode: RehaPiano device. One selected hand, left or right, controls both flight and grip force. The other hand does not affect gameplay; calibration profiles remain separate.
+- Simulation: a separate checking mode without hardware, using arbitrary force units. Never label them kilograms or implicit patient percentages. Mark simulation results and keep them separate from device results and adaptation comparisons. The main-page Test with WASD button opens independent keyboard attempts without a device or calibration. WASD/arrows command velocity (240 scene units/s, capped diagonals); released movement keys are neutral. Space supplies 50 arbitrary grip units while held and 0 when released, using the existing pickup/release confirmations, 20–80 target band, cargo physics, stabilization and 45-second timeout. These are synthetic game values, not patient force percentages. Stop, focus loss or hiding the page interrupts; Start again explicitly resets at A. Simulation has its own in-memory attempt records marked mode=simulation and hand=null; its events use frame_id=null; it has no series, adaptation or result export and never changes device profiles/history. The same soft building and ground collisions apply to keyboard and device attempts.
+- The previous device-preview-only restriction is superseded. Device gameplay is required in the playable MVP. The current authorized step includes connection, calibration and device-controlled three-valid-attempt series, session controls, attempt/series metrics and a 45-second timeout per attempt. Lightweight keyboard simulation is implemented separately from device gameplay.
+- Agreed movement calibration: capture neutral, Up, Left and Right; retain automatic Down mirrored from Up. Up/down means tilting the front of the hand-worn device upward/downward; left/right means tilting it onto the corresponding side. Translation without a change in orientation does not command flight. One IMU measures device orientation and cannot distinguish wrist movement from whole-arm movement producing the same orientation.
+- Force calibration on the main page is Rest → Squeeze → Apply. The single three-second Squeeze records peak signal and holding reference together; there is no separate Hold control. Squeeze comfortably and hold until the countdown ends, without requiring maximal effort. Aggregate all five fingers and express force as an individual percentage relative to calibrated holding response, not kilograms. Current action thresholds and force band are defined below. Outside B, neutral uses current flight dead zones (0.25 of each calibrated dead zone, inclusive). While attached cargo is inside B, both W and flight stopping use ±3° on each calibrated axis, or the original tolerance if it is wider. Further calibration changes remain open. Simulation settings must never silently become device settings.
+- Initial movement calibration retains the existing captures and learned local axes. Save/load a versioned JSON file containing complete movement and force mappings for each available hand and flight response settings. No browser storage or server profile service is used. The file excludes absolute orientations, raw captures, logs and personal identifiers. Loading validates all hands before changing live state, restores both calibrations, and requires fresh input and a new session neutral. Keep the same device, hand and attachment; recalibrate when fit, comfortable movement or force response changes.
+- On Start with a loaded profile or after signal loss, hold a comfortable neutral pose: settle for 0.5 seconds, then capture 1 second of valid stable orientation. Flight starts only after successful capture, with no attempt timing beforehand. Stability checks use quaternion dispersion and endpoint drift (0.035 rad technical limit, not a prescribed range of motion). A minimum of 80 samples is required. A failed/interrupted capture never starts flight. Set neutral position in the menu captures a reference without starting flight. When explicitly requested during flight, it records the current try as interrupted, captures a new reference and automatically starts a fresh try of the same slot after successful capture. It never resumes the old timed attempt midway. Never adapt neutral during active control. Fresh initial calibration already establishes neutral; subsequent attempts in the same session may reuse it.
+- Relative rotation uses Hamilton w,x,y,z and inverse(neutral) × current, projected onto the learned local axes. A common world rotation cancels mathematically. Actual device quaternion convention, fusion mode, drift and magnetic interference still require hardware verification; this change does not configure firmware fusion or add compass filtering.
 
-- [x] Slovak (SK) / Slovenčina
-- [x] English (EN) / Angličtina
-- [ ] Other / Iné: `[specify]`
+## Flight and scene
 
----
+Hand tilt controls velocity along both screen axes: left/right, up/down and diagonals. Outside a neutral dead zone, greater tilt increases speed up to a maximum. Neutral stops the helicopter at its current position without inertia. Altitude is retained: no automatic descent or separate thrust input. Grip force controls cargo, not altitude.
 
-## 12. Technical Requirements / Technické požiadavky
+Device flight uses the individual directional ranges from quaternion calibration. It uses 0.25 of the calibrated dead-zone width and a gain of 2. For left and right, the usable tilt range beyond the dead zone and the speed cap increase by 15%, including when a saved profile is loaded. Horizontal speed reaches 276 logical pixels per second, and vertical speed retains its original response and 240 cap. Diagonal commands are capped to unit length before scaling each axis to its own speed limit. Neutral stops immediately. Actual device axes, scaling and comfort still require hardware verification.
 
-### 12.1 Browser Support / Podpora prehliadačov
+The scene uses a 2400 × 1080 logical view with origin (-560, -180), adding 240 units on each side of the previous 1920-wide view. Background, ground and flight bounds cover the full expanded view. The outer buildings move 300 units outward each from the original layout (100 initially, then another 200), leaving gaps of 435 and 465 units to the unchanged central building. Move their shadows, zones, labels, platform, cargo and initial helicopter together; retain artwork sizes and the 120 × 120 delivery zone. Start over cargo A without attaching it: the player supplies pickup force. Pickup uses a 24-unit distance between the hook tip and cargo top-center; the initial 13-unit gap is inside this radius. On confirmed attachment, any initial fixed-rope cargo overlap with a roof is resolved upward by the minimum required flight-origin correction plus 0.001 scene units of numerical separation. The hull sweep and both final body rectangles must remain collision-free, otherwise pickup waits. This corrects allowed low pickup poses without spawning cargo inside A; route/path timing and reference lookup begin after this correction. `pickup_correction` is retained in attempt results and the carrying phase event; automatic separation is not counted as patient path or a collision.
 
-- [x] Chrome 90+
-- [x] Firefox 88+
-- [x] Edge 90+
-- [ ] Safari 14+ (if needed)
+All three existing buildings, including the central building, and the visible ground surface at scene y=662 are solid obstacles. The ground spans the complete map width; the hull or attached cargo stops at its surface, can slide horizontally and can move upward again. Soft collisions block penetration by the helicopter hull/rotors (a tight rectangle around the visible rotor tips, tail and skids, excluding transparent SVG margins and additional collision padding; the separate 14-unit scene-edge margin remains unchanged) and attached 48 × 48 cargo. Swept movement blocks only the component into a surface; tangential movement and retreat remain possible. Cargo swing is constrained along its circular path without shortening the rope, destroying the helicopter or detaching cargo. The rope itself has no independent collider; unattached cargo and post-release landing retain their existing behavior. Building and ground geometry is shared by collision checks, rendering and landing surfaces in `assets/building-collisions.js`. Collision resolution uses bounded steps of at most 1/120 second. Route scoring and penalized contacts use the rules below; no moving obstacles are introduced. For the flight check, clamp the complete helicopter, rotors, fixed rope and hook to the scene. Cargo stays at A until pickup, then swings on the fixed-length rope with a damped pendulum response to helicopter acceleration. While attached, clamp the cargo bottom to the scene bottom (flight translation y ≤399).
 
-### 12.2 Performance Targets / Výkonnostné ciele
+### Collision diagnostics
 
-| Metric | Target | Notes |
-|--------|--------|-------|
-| Frame rate | 60 FPS | Smooth animations |
-| Input latency | < 10ms | Critical for reaction time games |
-| Memory usage | < 100MB | Efficient for edge devices |
-| Load time | < 3s | Fast startup |
+Count one global contact episode when the hull or attached cargo first touches or is blocked by a building or the ground. Resting/sliding contact remains the same episode; separation followed by contact starts another. Simultaneous hull/cargo or multiple-obstacle contacts do not double-count time or start overlapping episodes. Contact time is the union of contact intervals, integrated using monotonic physics timestamps with observations at bounded substeps (at most 8.34 ms); numerical contact tolerance is 0.0001 scene units. Rendering FPS does not contribute time. No contact time is added after flight stops.
 
-### 12.3 External Dependencies / Externé závislosti
-<!-- List any external libraries or APIs -->
+Each attempt retains additive diagnostics `collisions: {count, contact_ms}`, separately from G/W/R/S/FIT and delivery outcome. Reset them for each new attempt; retain frozen snapshots in device history/JSON and `round_end`, including observed diagnostics on excluded attempts without giving them scored metrics. Configuration snapshots include obstacle geometry and collision rules. Keyboard diagnostics remain separate from device records. The UI shows localized contact/count/time feedback, highlights contacted buildings or ground and lights the left/right map edges during contact. Existing `feedback_warning`/`feedback_neutral` events mark contact start/end with `target=building_collision` (or `ground_collision` for ground-only contact), obstacle IDs, `contact_at_ms`, attempt-relative time and diagnostics. The existing `buildings` payload contains only building IDs; `obstacles` also includes the ground. Device events reference the real selected-hand command frame when available; simulation frames remain null. An attempt ending during contact retains the measured totals; contact events otherwise follow the physics-observed transitions.
 
-| Dependency | Version | Purpose | Required |
-|------------|---------|---------|----------|
-| None (vanilla JS) | - | - | - |
+### Detailed contacts and crane
 
----
+The static crane adds three independent solid rectangles: mast at (1730,-140), 40×802; boom at (870,-60), 920×30; suspended beam at (980,140), 180×40. Each has its own SVG asset/collider and shares geometry with rendering and landing. The crane artwork includes an open lattice mast/jib, tower head and stays, operator cab, counterweights, trolley, pulley hook and two lifting slings around a steel I-beam. Fine rigging and ornamental head/cab details are decorative without independent collision, like the cargo rope. The open space under the boom remains traversable. A verified route climbs above the middle building, clears it, descends before the suspended beam and continues underneath toward B; a loaded system cannot fit between beam and boom or over the boom within scene bounds. These are initial fixed game geometries, not automatic mutations.
 
-## 13. Testing Checklist / Kontrolný zoznam testovania
+Attempt diagnostics retain existing `count` and union `contact_ms`, adding `by_obstacle` (independent union episode counts/time per obstacle) and `details` (one bounded aggregate per obstacle/body/face). Body is `helicopter` or `cargo`; side is the contacted obstacle face `top`, `bottom`, `left` or `right`, not a patient movement classification. Each detailed record stores episode count, duration, first/last monotonic contact time and `command_ms`: left/right/up/down/neutral plus into/along/away relative to the face. Diagonals can contribute to two directional bins; simultaneous detailed contact durations must not be summed as global contact time. Commands are normalized requested flight velocities, including blocked commands, not measured clinical movement. No raw input history is retained by the contact tracker.
 
-### 13.1 Functional Tests / Funkčné testy
+Existing feedback events additionally log `target=obstacle_contact` on each detailed start/end with obstacle ID, body, side, timestamp and normalized command; ending an attempt closes remaining detailed episodes at the last observed physics timestamp without charging a lost-input interval. Frozen diagnostics remain in `round_end`, device history/JSON and separate simulation records, including excluded attempts with null scored metrics. A localized expandable contact-details panel shows per-face/body counts, duration and inward-command duration. Contact diagnostics feed the local passage tracking below; these local details do not directly select mutations; route-related FIT changes are specified below.
 
-- [ ] Game starts without hardware (shows appropriate error)
-- [ ] Game connects to streamer
-- [ ] Health check identifies connected hands
-- [ ] Calibration runs correctly
-- [ ] Countdown displays and counts down
-- [ ] Main gameplay responds to sensor input
-- [ ] Score updates correctly
-- [ ] Timer counts down accurately
-- [ ] Game ends at correct time
-- [ ] Results are saved to main-app
-- [ ] Exit button works correctly
-- [ ] All events are logged
+### Per-obstacle passage tracking
 
-### 13.2 Edge Cases / Hraničné prípady
+`assets/obstacle-passages.js` tracks horizontal bypasses only after confirmed pickup, from actual bounded physics observations, only for geometry explicitly marked `role=route_obstacle`: the middle building and suspended beam. A has role `pickup`, B `delivery`, mast/boom `support`, and ground `boundary`; these retain full collision diagnostics but do not create required bypasses or unfinished route rows. A near approach begins when the carried system is within 120 scene units horizontally and moves toward the obstacle. The occupied horizontal extent includes both hull and cargo. Pickup while already above A does not invent a prior entry side; departure first establishes a side. Completion requires the entire hull and cargo to clear the opposite horizontal side. Returning at least 24 scene units from the entry face while moving backward abandons the approach; a new same-side approach after that increments retries. Stopping alone neither abandons nor creates repeated approaches. These are versioned game-space observation settings, stored as `passage_rules` in frozen configurations, not clinical thresholds.
 
-- [ ] Device disconnection during gameplay
-- [ ] Rapid repeated inputs
-- [ ] Very slow/no inputs (timeout handling)
-- [ ] Maximum duration reached
-- [ ] Network disconnection
+A completed route is `above` only if every body remains above the obstacle whenever its horizontal extent overlaps it; `below` uses the corresponding lower face. `mixed` explicitly covers a straddling helicopter/cargo system or changing vertical relation; rope-only crossings are possible because the rope has no collider. Contact face is not used to infer a completed maneuver. Both left-to-right and right-to-left crossings are supported. The tracker finalizes on first carried cargo-center arrival in B, before stabilization/release waiting. Destination B never produces an unfinished bypass, and crane supports never require a whole-width crossing. Truly unfinished approaches to a route obstacle remain diagnostics, not delivery failures or score penalties.
 
----
+Each attempt adds `obstacle_passages`: bounded aggregates per obstacle (approaches, retries, completed/abandoned/unfinished counts, route counts, time and actual helicopter-origin path length, plus per-obstacle and body/face collision deltas). `last_passage` retains the latest local episode with direction, entry side, observed start/end times, outcome and contacts; active UI snapshots expose ongoing time/path and current collision deltas without mutating closed aggregates. Time is accumulated over observed active approach intervals, including stationary intervals. Length sums actual resolved helicopter translations; blocked input adds no path. Overlapping approach regions can share time/path and must not be summed as disjoint transfer totals. Initial approach detection is sampled at physics cadence; the preceding unobserved portion of its boundary-crossing interval is not inferred.
 
-## 14. Version History / História verzií
+Supported `phase_change` events with `phase=obstacle_passage` mark starts and closures with obstacle identity and exact observed monotonic times, reusing the existing selected-hand frame correlation (simulation frames remain null). Full historical episode transitions are in the event log; result records keep aggregates plus the last episode without raw sample history. Arrival in B or end/release/timeout/invalid input closes active approaches as unfinished at the last observed physics time, without charging a stale-input gap. Results, `round_end` and page-local device export retain independent frozen snapshots; retries reset the tracker. The localized expandable passage panel combines route, status, approaches/retries, total contact episodes/union time and body/face contact details. Time and path length appear on a separate line explicitly labeled diagnostic only, not a quality score. These measurements prepare future addressed geometry mutations. They do not independently penalize time/stops; the agreed route score is specified below.
 
-| Version | Date | Changes |
-|---------|------|---------|
-| 1.0.0 | YYYY-MM-DD | Initial release |
+### Current device attempt
 
----
+- Map preview is available from the calibration screen or directly with `?preview=true`. It shows the existing map and decorative animation without connecting hardware or starting flight; force remains unavailable and flight Start/Stop controls are hidden. Back to calibration returns to the normal device setup. This is a visual preview, not input simulation or a scored attempt.
+- Explicit Connect, selected hand, capture/apply both calibrations or load a saved JSON, then Start session. Calibration and game occupy mutually exclusive screens. A loaded profile first acquires session neutral before activating the attempt; Back to calibration interrupts it. The short neutral-capture instruction is separate from gameplay timing. Attempt timing starts only after neutral acquisition; the 45-second timeout and scoring then run.
+- Movement remains 3 seconds per captured pose; force Rest remains 4 seconds and the combined Squeeze lasts 3 seconds. Record peak ADC across the whole squeeze; derive the holding reference from the final second, retaining existing per-finger noise, sign and holding-stability validation. Store the observed peak separately from the holding reference defining 100%. The legacy movement-test preview retains its original three-stage force procedure.
+- Show an explicit blocker when connection, valid input or applied calibration is missing. During flight show detected tilt direction/neutral next to the active/stopped status. The animation toggle is decorative and does not start flight. Button availability must not require document.hasFocus(); losing focus after starting still stops flight.
+- The flight screen fills the browser viewport with a small outer border and uniformly scaled scene artwork. Compact bordered overlays contain grip force and Start/Stop/Back to calibration controls. Remove the long flight instruction panel and focus-loss explanation; retain only a short flying/stopped label and actual input/calibration blockers. Focus-loss stopping behavior remains unchanged. Calibration keeps its own separate screen.
+- Decorative helicopter pitch follows horizontal flight velocity: up to 8° nose-down to the right, nose-up to the left, easing back to level on stop. Rotate the hull and both rotors around the rope attachment; keep rope/hook independent of hull pitch; the loaded rope follows the cargo pendulum. Visual easing uses monotonic elapsed time, independently of flight physics. Disable pitch for reduced-motion preferences and reserve a 14-unit hull margin at the side/top scene boundaries to prevent clipping.
+- Preserve independent left/right profiles. Only the selected hand commands flight and the force display.
+- Missing/invalid required force or quaternion input, removal, disconnect or a 500 ms gap stops flight. Retain applied movement and force mappings, discard interrupted incomplete calibration and stale force filters, and invalidate the affected hand's session neutral. Restore valid input and start explicitly to capture neutral; no automatic continuation. The legacy movement-test calibration lifecycle remains unchanged.
+- Focus loss stops flight and cancels any active capture. Returning focus does not resume flight. Explicit Stop is available for the flight check; this does not add pause/resume to scored attempts.
+- Use existing StreamerClient, SensorSample and GameEventsLogger directly for this isolated check. Do not send the firmware calibration command with undocumented semantics. Full GameApp recording and platform result integration are deferred; the game owns its page-local session lifecycle.
+- Physics advances on a monotonic scheduler and on input changes; SVG rendering only reads state. Events use supported names and actual source frame IDs when present. UI-only events have null frame IDs.
 
-## 15. Additional Notes / Ďalšie poznámky
+## Attempt lifecycle
 
-<!-- Any additional information, constraints, or considerations -->
+1. Ready: connect the selected hand, capture/apply both calibrations and explicitly Start session. A series is created, with attempt timing only after session-neutral acquisition succeeds.
+2. Active approach/pickup: wait for hook proximity and confirmed force; the 45-second attempt timer is running.
+3. Carry: confirmed pickup attaches the cargo. Show the 20–80% target band; G measures in-band carrying time, including stabilization.
+4. Stabilization: first prepare by accumulating 500 ms with the attached cargo center inside B and both hand axes neutral, then start the single two-second window. Neutral excursions of at most 150 ms pause preparation without erasing it; longer excursions or any cargo exit from B reset preparation. Leaving/re-entering never restarts it. W measures simultaneous containment and neutral within that fixed window.
+5. After stabilization: the completed window remains eligible; position may be corrected before release.
+6. Result: confirmed release ends the attempt. Show success or the failure reason; no reattachment within the same attempt. Next attempt advances to the next predefined position after a valid result; Retry repeats an excluded attempt at the same position. The third valid result completes the series and waits for Next series or End session.
 
-```
-[Write any additional notes here]
-[Napíšte akékoľvek ďalšie poznámky sem]
-```
+### Pickup, carrying and release
 
----
+Pickup requires hook-tip proximity to cargo top-center within 24 logical units and calibrated force strictly above 30% continuously for 200 ms. Losing either condition resets confirmation.
 
-## 16. Attachments / Prílohy
+Cargo swings on a fixed-length, damped pendulum (116-unit rope, upright 48-unit cargo), with angular excursion limited to ±20°. Acceleration and stopping excite the swing; it settles while the helicopter stays still. Zone entry and release use the actual cargo center. On confirmed release the attempt ends immediately using the same delivery criteria. Cargo then falls and lands visually on a roof or ground surface below it; landing never re-evaluates the recorded result. Restart cancels the fall and resets the pendulum. Soft in-flight building and ground collisions apply to the hull and attached cargo; pickup and delivery remain possible above the roof surfaces. The default target force band is 20–80%, endpoints inclusive. Out-of-band force shows corrective feedback without detaching cargo. G uses this band throughout carrying, including stabilization and release confirmation.
 
-<!-- Link to additional documents, research papers, design files -->
+Release requires calibrated force strictly below 10% continuously for 200 ms. Returning to 10% or above resets confirmation. Pickup and release thresholds provide hysteresis.
 
-- [ ] Wireframes / mockups
-- [ ] Research papers / references
-- [ ] Clinical protocol documents
-- [ ] User testing feedback
+At confirmed release, success requires the cargo center inside B and completion of the first two-second stabilization window. W=100 is not required. Every other release ends unsuccessfully. Use position/time at confirmation, not at the start of force reduction. Zone edges are inclusive; complete the window before evaluating a simultaneous confirmed release. A perfect neutral hold is not a condition of delivery success, consistent with W=100 not being required.
 
----
+### Timeout and validity
 
-**Document Status / Stav dokumentu**: `[Draft / Review / Approved / Final]`
+The user has enabled a 45-second deadline from Start attempt, including pickup. Timeout is a valid failure (S=0), retaining accumulated G/W. Reliable input with no pickup gives G=W=0. The scheduler clips measurement at the exact deadline; timeout takes precedence over a simultaneous release. Invalid input or an expired 500 ms sensor gap invalidates rather than producing a scored timeout.
 
-**Last Reviewed By / Naposledy skontroloval**: `[Name, Date]`
+Loss of connection or invalid required data from the selected hand stops and invalidates the attempt. Preserve its reason, exclude it from the three valid attempts and do not convert missing data into zero scores. After recovery, explicit Retry restarts the same cargo, zone and configuration, never the invalid attempt midway. Use the existing 500 ms gap limit and required valid quaternion/force input. Focus loss or manual Stop interrupts the attempt; it is not a delivery failure.
+
+| Status | Series treatment | Result |
+|---|---|---|
+| Valid success | Counts | Retain G/W; S=100 |
+| Valid failure: early/outside release or timeout | Counts | Retain G/W; S=0 |
+| Invalid input | Excluded; retry same setup | Reason retained; no scored G/W/R/S/FIT |
+| Interrupted by session completion | Excluded | Retain reason and finished results; no scored attempt result |
+
+### No pause; no replacement of valid results
+
+There is no user pause/resume. The preview's decorative animation toggle is not a gameplay pause requirement. Input failure follows invalidation/retry rules, not pause/resume.
+
+The temporary unrestricted Restart policy is superseded. During an active attempt, Stop interrupts it; explicit Retry starts the same slot from pickup with fresh timing. A valid result is never replaced: Next attempt advances exactly one slot. Invalid and interrupted attempts retain their status/reason with null scores and never advance the valid count. Next series is an explicit action after exactly three valid outcomes. Ending the session does not erase records; New session appends a new history without resuming the ended session. The selected hand is fixed for the active session. Calibrations, force/zone difficulty, flight response and physical settings are frozen within each series; loading/changing calibrations is allowed again between completed series or after ending a session. Signal recovery can capture a fresh session-neutral reference without changing its learned calibration mapping.
+
+## Metrics and series
+
+Use elapsed time independent of rendering FPS; preserve calculation precision separately from UI rounding.
+
+- `G_i = 100 × inBandCarryingSeconds / carryingSeconds`, from confirmed pickup until the earliest of W-window completion, confirmed release or timeout, including preparation and stabilization. The force interval includes both endpoints. No pickup with reliable input gives G=0.
+- `W_i = 100 × insideAndNeutralSeconds / 2`, only during the two seconds after completing the 500 ms neutral preparation inside B. Both containment and hand-neutral tolerance must hold simultaneously. Leaving/re-entering never restarts the window. Afterward W never changes. If containment and neutral never coincide while carrying, W=0. Time before preparation completes does not reduce W, but carrying still contributes to G and the total attempt timeout. Early release leaves the unused window unsuccessful, retaining accumulated qualifying time.
+- S_i=100 for success, otherwise 0 for a valid failure. Valid failures retain accumulated G/W.
+- A series contains exactly three valid attempts, including failures, under one configuration. Invalid attempts do not advance the count.
+- Series G/W/R/E are arithmetic means of three attempt values, not pooled carrying durations. `S = 100 × successfulDeliveries / 3`.
+- `FIT = 0.80 × (G + W + R) / 3 + 0.20 × S`. Scores range 0–100; show delivery success separately from FIT.
+
+Acceptance examples: 8 correct-force seconds in 10 carrying seconds gives G=80; 1.5 qualifying seconds in the two-second window gives W=75; G=80, W=75, R=100, S=100 gives FIT=88. Missing input invalidates rather than scoring zero.
+
+### Route quality and FIT version 2
+
+User-approved game coefficients: `C = 100 * exp(-0.10*N - 0.05*T)`, where N is global penalized contact episodes and T their union time in seconds. Scoring starts at confirmed pickup and continues through stabilization/release to attempt end. Simultaneous body/obstacle contacts do not double count N or time. Cargo touching the top of building B while its center is inside the actual delivery zone is permitted and excluded; hull contacts, side contacts, ground contacts, and roof contacts outside B remain penalized. The existing raw contact diagnostics still record all contacts, so their totals can differ from scored totals.
+
+Actual helicopter-origin path length is accumulated from confirmed pickup until the first carried cargo-center arrival in B; it then freezes, while C continues. `E = 100 * min(1, 1.20*Lref/Lactual)`: the first 20% extra length is free. No speed, stopping or elapsed-time penalty is added. `R = 0.70*C + 0.30*E` after reaching B. Without pickup or without reaching B, E=R=0; C is null without pickup, otherwise measured. Reaching B followed by early/outside release retains measured R, while S follows the existing delivery rules. Invalid/interrupted input still has null metrics, never measured-zero scores. A reached-B transfer with unavailable reference is `route_reference_unavailable`; zero measurable path is `invalid_measurement`, rather than assigning a fabricated E. Both remain excluded attempts, and their localized retry messages distinguish calculation/measurement errors from signal loss.
+
+`assets/route-quality.js` prepares a visibility graph of obstacle-inflated configuration-space rectangles at attempt start, cached for at most 12 scene/zone/bounds combinations. At pickup, only a bounded graph-connection lookup uses the actual origin. Graph preparation is outside the high-rate sample callback. The planner uses all seven solids, inclusive scene bounds and a conservative whole-system envelope: hull left/right/top and cargo bottom at offset 501 (neutral center offset -47,+477; the full permitted cargo swing fits horizontally within the hull envelope). A 4-unit game-space margin is added. A physically valid pickup touching/near a roof may begin inside that margin: only the initial short departure segment may use zero additional clearance before joining the same padded graph. Every such segment is checked against the physical whole-system envelope, actual penetration remains unavailable, and `departure_clearance_relaxed` is retained in the result. Goals are safe neutral-cargo positions in B; paths use rectangle vertices, scene corners and goal projections, not a straight line through buildings. This is a deterministic shortest visibility-graph reference for a conservative static envelope, not a claimed optimum of full dynamic pendulum planning. Actual swing may reach B at a slightly different origin; the efficiency cap and allowance tolerate such shorter routes. Reference path, length and model are retained for inspection. A supported `phase_change` event with `phase=route_arrival` records first B arrival once with the observed timestamp and real selected-hand frame correlation; simulation retains null frame IDs.
+
+Results add C/E/R to the unchanged G/W/S components and use `FIT = 0.80 × (G + W + R) / 3 + 0.20S`. Attempt `route_quality` retains pickup/first-arrival state, actual/reference length, reference polyline/model and scored contact count/time. Frozen configurations include `route_scoring` with version 2 and all coefficients; page-local export version is now 2. Series R/E are arithmetic means of the three valid attempts; series C is the mean only if all three C values were measured, otherwise null, not a substituted zero. Validation/ES recomputes the new FIT and aggregates. The UI shows R/C/E and path/reference/scored-contact diagnostics in SK/EN.
+
+Existing force/zone mutation parameters and thresholds 70/85 remain unchanged in this step and use the new FIT. Their suitability for the new distribution requires gameplay review; no geometric mutation or new clinical threshold is introduced. Addressed obstacle mutation selection remains the next stage.
+
+### Measurement time convention
+
+`assets/attempt-metrics.js` integrates monotonic milliseconds (`performance.now()`), without counting frames or averaging observations. Each valid observation holds on the half-open interval `[t, nextT)`. At an update, first integrate the previous force/containment/neutral predicates up to the current time, then advance cargo physics and install the new predicates. Duplicate timestamps contribute zero duration; nonfinite or decreasing times invalidate. No interpolation or inferred crossing between observations is used: zone entry/exit is timestamped when first observed by input/scheduler, independent of SVG rendering. Changing the observation cadence can change detection precision near crossings; it does not change time weighting for the same timestamped states.
+
+G starts at confirmed pickup and ends at the earliest of W-window completion, confirmed release or the exact timeout deadline. Freeze both its in-band numerator and scored carrying-time denominator at the W deadline, clipping intervals exactly even when an update crosses that deadline. Pickup confirmation time before attachment is excluded; preparation and stabilization are included. Release confirmation contributes only if it occurs before that deadline. If W never starts, G continues until release/timeout as before. Later force changes cannot alter G or W; invalid required input still invalidates the attempt, and S is decided by the actual release/timeout outcome. The existing carrying_ms field denotes this scored interval, not post-window physical carrying time. Active force-band endpoints (initially 20 and 80) and zone edges are inclusive. W intersects each qualifying interval with `[preparationCompletedAt, preparationCompletedAt + 2000 ms)` and never extends/restarts on reentry into B or neutral. Preparation requires 500 ms of accumulated simultaneous containment and hand neutral while carrying. A neutral excursion of at most 150 ms pauses this accumulation and does not itself earn time; a longer excursion resets accumulated preparation as soon as the gap exceeds 150 ms, including while still outside neutral. Leaving B resets preparation immediately, even briefly. Neutral outside B does not earn time. Preparation never pauses an already-started W window and the 150 ms grace never forgives nonqualifying W time. Release before the window starts is an early-release failure with W=0; timeout before it starts retains accumulated G and gives W=0. G and the overall 45-second attempt deadline include this waiting time. Early release leaves the unused portion unsuccessful; later falling animation cannot change results. At the W deadline, complete the window before release evaluation; at the attempt deadline, timeout wins. Both neutral axes must be within the active inclusive tolerances. Outside B these are `0.25 * deadzoneX` and `0.25 * deadzoneY`; while attached cargo is inside B each becomes `max(originalTolerance, 3 * PI / 180)` radians. The user approved ±3° inside B for W and stopping. Select the tolerance after cargo physics resolves containment at the current timestamp, so entry/exit uses the correct predicate without an observation delay. Suppress the velocity command on each axis within its expanded tolerance in B; outside it retain the existing command, gain and speed cap. Exiting B immediately restores normal commands; no input timestamp is refreshed by this zone adjustment. This is a game response setting, not a clinical prescription.
+
+A valid failure without pickup has G=W=0. A transfer with confirmed pickup but zero measurable carrying duration is invalid (`invalid_measurement`), avoiding division by zero. Invalid/interrupted attempts have `metrics: null`, never measured zero scores. Valid result snapshots retain full-precision G/W/R/S/FIT plus carrying/in-band/inside-neutral/inside-not-neutral/outside-zone milliseconds in records and `round_end`; the UI rounds G/W/FIT to one decimal and S to an integer. FIT is a weighted performance score out of 100, separate from delivery success. Only completed three-valid-attempt series have aggregate metrics; adaptation runs only after completion. The elapsed-window bar is explicitly labelled as time, not W. A live/result W breakdown shows qualifying seconds, seconds inside B but outside neutral, seconds outside B, and the remaining/uncompleted portion of the fixed two-second window. After the window closes, later holding cannot improve W. These disjoint time buckets use the same accumulator and are frozen in the result; invalid/interrupted attempts hide the breakdown. At the calibration floor, the outside-B tolerance can be as narrow as ±0.072° per axis; this no longer limits W inside B. A fixed lower-left two-axis neutral chart shows a dot, a central target square and a correction arrow, using the actual active horizontal/vertical tolerances; the degree values are hidden from the main player flow. The dot is clipped at chart edges with an explicit off-scale message; text and target styling indicate whether both axes qualify. The chart uses unsmoothed calibrated angle projections, the same pose and tolerances as W, and hides when no measured pose is available or flight stops. No absolute sensor axis assumptions or clinical thresholds are introduced.
+
+## Session and series lifecycle
+
+A session starts on explicit Start session; a pending session-neutral capture creates no timed attempt or score. A series contains exactly three valid outcomes, including failures/timeouts. After each outcome the user explicitly chooses Next attempt or Retry. Invalid/interrupted records are retained in separate arrays with reasons and null scores; Retry uses the identical configuration, position and slot number with an incremented try number. Double clicks cannot create a fourth attempt or duplicate a result.
+
+After three valid attempts, show series means `G = sum(G_i)/3`, `W = sum(W_i)/3`, `S = 100 * successes/3`, and `FIT = 0.80 × (G + W + R) / 3 + 0.20S`. These are arithmetic per-attempt means, regardless of carrying duration. Wait for Next series or End session; there is no automatic advance, total session-duration limit or three-attempt session limit.
+
+The configuration is fixed at series creation and every attempt retains its own frozen snapshot. The position sequence is declared up front (`horizontal-v2`): B x offsets `[0,-40,40]` from initial x=1295, y=408 throughout, initial width/height=120; adaptation changes size around the same center. All three zones remain over the existing right-roof area. This is positional variety, not a change to ranked difficulty. Every series repeats the same sequence; retries use the same index. Rectangle, B label, caption and landing-platform horizontal position follow the recorded target. Cargo/pickup, rules, timers, force band, zone size, neutral tolerance, flight gain/speed and physical parameters do not change within a series. UI calibration/profile changes are blocked during a running series or a pending parent/candidate comparison, and configuration matching is checked at attempt transitions. The repeated full-configuration comparison in the game tick has been removed; it does not stop active flight.
+
+There is no pause/resume: Stop, focus loss and Back to calibration interrupt the active attempt and require explicit Retry from pickup. Explicit in-flight recentering instead captures neutral and automatically starts a fresh try of the same slot after successful capture; menu recentering leaves flight stopped and ready for Start. Device loss/invalid required input invalidates it and requires fresh input/session neutral. These excluded attempts leave the valid count unchanged. End session is available during play, between attempts/series and on calibration after returning there. It cancels pending neutral acquisition, stops any active attempt and then discards the unfinished series. Returning focus or restoring hardware never resumes an attempt automatically.
+
+On End session, discard the unfinished series and all its attempts from session and attempt history. Preserve completed series and their valid/excluded attempt records. If no series was completed, remove the session entirely. There is no unfinished-session state, result or message. Later sessions retain older completed histories, and session identifiers are not reused after deletion.
+
+Records are immutable snapshots in page memory. Download results (JSON) is available after a completed series or session end and works without hardware. The versioned file retains all sessions/series/attempts, excluded histories, configuration/zone snapshots, real source frame references where available, monotonic page-relative times and adaptation history. Ended exports contain completed series only; unfinished play is removed on end. It is not a platform result payload, and no server or browser storage is used. Page close records an in-memory session end before disposal but does not persist that memory across reloads; download results before leaving when persistence is needed.
+
+## Visible guidance
+
+Show current force/target band, mode, phase, valid-attempt progress out of three and remaining time. Before the W window starts, show the preparation ring in a fixed lower-left graphic-only neutral coach. A correction arrow points toward the centre; localized guidance remains available to screen readers. Short neutral excursions retain ring progress and the preparation message; long excursions reset it. On preparation completion, switch explicitly to the measured two-second ring/countdown. Show release only inside B after that window. The old small progress bar remains hidden. Hide degree values and live metric breakdown during active play; retain the detailed breakdown in results. During delivery show stabilization progress and guidance to return to B, return the hand to neutral or release when eligible. Indicate below/in/above the force band. An expired window alone must not prompt release while outside B.
+
+Attempt results show outcome/reason and scored G/W/R/S; single-attempt results also show FIT out of 100; completed-series results show arithmetic G/W/R/E means and measured C, delivery fraction S, FIT and successful delivery count; unfinished play is discarded on session end. Invalid or unavailable values must not appear as measured zeros. Use text plus graphics, accessible controls and SK/EN parity; do not rely on color alone. Exact wording, concurrent-cue priority and optional audio/haptics remain open. Neither audio nor haptics is required by these agreements.
+
+## Implemented adaptation
+
+The user authorized (1+1) ES and the numeric game settings below for device gameplay:
+
+- Parent FIT >85: harder; FIT <70: easier; 70–85 inclusive: retain. Target interval: 70–80, with an 80–85 buffer.
+- Change exactly one parameter: force-band width around an unchanged target, or zone width/height together around its center. Never automatically raise target force.
+- Retain the plan's selection rule: for |G−W| ≥10 points, prefer the stronger component for harder and weaker for easier. Otherwise use reproducible random selection. At bounds try the other parameter; if neither can change, retain configuration and log why.
+- Zone position is variety, not ranked difficulty. Compare parent/candidate with the same position sequence; fixed B is sufficient for the initial gameplay stage.
+- Evaluate a candidate through a separate three-valid-attempt series without changes inside a series. Distance D to [70,80] is 70−FIT below 70, zero inside, FIT−80 above 80.
+- Harder candidate: accept FIT >=70, including equal/higher D; reject FIT <70. If accepted FIT >85, propose another harder candidate immediately; 70–85 retains the accepted configuration. Easier candidate: accept only strictly smaller D; ties/worse retain parent. This directional acceptance supersedes the earlier universal strict-D rule.
+- Preserve parent/candidate settings, metrics, decision and reason. Never decide from an incomplete series or compare device and simulation results.
+
+Agreed device game settings: force target stays at the initial band midpoint 50%; full band width starts at 60 percentage points (20–80%), changes by 10 per mutation, and is bounded to [20,80]. Thus the narrowest band is 40–60% and the widest is 10–90%. This does not change pickup/release thresholds or calibrations. Zone starts at 120×120, changes both sides by 10 logical units, and is bounded to 80×80–160×160; center remains fixed. No other parameters mutate. These are game difficulty bounds, not clinical prescriptions. Keyboard simulation uses its own fixed checking preset above and does not participate in adaptation.
+
+Reproducible random selection uses a 32-bit LCG (a fresh random 32-bit seed per session from crypto.getRandomValues, multiplier 1664525, increment 1013904223, modulo 2^32; lower half selects force). Store the initial seed as session.adaptation_seed from explicit session start, before any scored result; also retain initial_seed and current RNG state in every adaptation record. Explicit seed injection is supported for deterministic replay/tests. Retries and candidate series reuse the same generator; each new session, including a new Start after discarding an empty session, draws a new seed. Independent 50/50 draws allow repeats; no alternating or anti-repeat rule is applied. Store preferred/chosen component, explicit settings, full parent/candidate configurations and completed records, distances, decision and reason. Validate aggregates against the three contributing records, input mode/hand, configuration and all three zone centers before comparison. Ignore incomplete/unreliable/incompatible or already processed series.
+
+On a completed parent, propose the next configuration; apply it only on explicit Next series. After a candidate completes, select the winner (candidate on acceptance, previous parent on rejection) and immediately propose from that winning completed measurement using FIT >85/<70. The next actual series evaluates the new candidate directly; there is no mandatory parent-only replay. With FIT 70–85 or exhausted bounds, retain the winner configuration. Record the evaluation and follow-up proposal/retention separately, both timestamped at the just-completed series end. Calibration/profile changes are blocked while a proposal is pending, as well as during running series; session-neutral recovery remains available. Ending during a pending proposal/candidate cancels it without scoring incomplete data, restores parent settings for future play and records cancellation; existing unfinished-series deletion still applies. UI shows the SK/EN evaluation decision together with the follow-up proposal/retention, including change values and reasons. Cancelling after an accepted candidate preserves that candidate as the new parent.
+
+The user explicitly deferred discomfort/fatigue controls in this stage. No such state is inferred from performance and no discomfort/fatigue control or automatic block is implemented.
+
+## Configuration, results and SDK boundary
+
+`game-config.yaml` records agreed settings and planned results. Unresolved parameters have no numeric defaults. YAML is a specification artifact: `js/config.js` currently reports that manifesto loading is not implemented.
+
+Implemented records retain mode, selected hand, session/series/slot/try identifiers, a frozen configuration snapshot, exact zone geometry, status/outcome/reason, monotonic start/end timing and scored attempt G/W/C/E/R/S/FIT. Configurations are taken from actual runtime rules, physical settings, flight response/bounds and the selected-hand calibration; absolute session-neutral quaternion and raw sensor history are excluded. Completed series retain three contributing attempts, G/W/C/E/R/S/FIT and adaptation history. Invalid/interrupted records remain distinct. Preserve device timestamps/frame correlation where available; do not fabricate sensor frames for simulation or store patient-identifying data.
+
+This is not a change to shared SDK APIs or platform payloads. Mapping to existing result fields (including `final_score`), platform save/export mapping must be verified during integration. The page-local JSON export is versioned separately and events use the existing game_start/game_end/round_start/round_end/phase_change/difficulty_changed vocabulary. Preserve existing APIs and consult `EVENT_SCHEMA.md` and `js/game-events.js` before event implementation. Use FINGER_MAP for future finger conversion and game.triggerHaptic(...) if haptics are later approved.
+
+## Remaining questions and implementation gates
+
+- Device/calibration: hardware verification, possible predefined device axes and hardware verification of scored W neutral tolerance. The current attempt uses the existing calibration and 500 ms gap limit. Force band and action thresholds are agreed above.
+- Gameplay: core single-attempt geometry, thresholds, confirmations, explicit start, carried bounds and inclusive zone edges are implemented. The temporary restart policy has been replaced by explicit Next attempt/Retry and End session controls.
+- Simulation: lightweight WASD/arrows/Space attempts are implemented; simulation series, adaptation, adjustable force and export are outside this step.
+- Adaptation: implemented with the settings above; discomfort/fatigue controls are explicitly deferred by the user.
+- Results/integration: SDK/platform mapping, save/export/recording lifecycle, precise timing fields, event contract and UI rounding.
+
+Do not silently fill these questions with reference examples, simulation settings or clinical assumptions.
+
+### Preparation interval boundaries
+
+Preparation uses the same `[t, nextT)` held-observation convention as G/W. If an interval completes the accumulated 500 ms at an intermediate instant, the accumulator splits that interval exactly: time before completion is preparation, and only the remainder can contribute to W. The attempt lifecycle mirrors this exact timestamp, also stored in the stabilization phase event; it does not round to the next scheduler tick. The 150 ms pause boundary is inclusive; a gap longer than 150 ms resets preparation. At a simultaneous preparation-completion and new exit observation, the preceding 500 ms have already completed preparation; the W interval then starts with the new nonqualifying observation. The overall timeout takes precedence as before. Preparation, its grace and the larger display are game usability settings, not clinical thresholds or tremor assessment. No filtered/smoothed signal replaces the measured W predicate.
+
+The neutral dot, correction arrow and neutral colouring render via requestAnimationFrame using the latest measured pose, independent of the 100 ms text-refresh cadence. This adds no interpolation, signal filtering, metric updates or geometry/layout reads to the motion renderer. Text, ring progress and stage events retain the existing UI cadence; the fixed lower-left placement is CSS-only. Actual visual refresh is limited by browser/display scheduling and available sensor samples, not a guaranteed measured FPS.
+
+### Current placement after sidebar rollback
+
+The user rejected relocating all controls. Restore the full-viewport map, force and timer at the top left, action buttons at the top right and result/status feedback at the bottom left. The neutral coach is now fixed in the lower-left corner and shows only the current ring, target, dot and correction arrow. Its localized headings/status/help remain screen-reader-only. While it is visible, hide the old lower-left feedback box to prevent overlap; on result/interruption the feedback returns in that same area. Preserve display-cadence marker updates and all scoring/preparation rules. No sidebar or bottom strip is implemented.

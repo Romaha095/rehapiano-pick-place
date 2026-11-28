@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 40">
+  <!-- Rolled steel I-beam, with a shaded web and heavy flanges. -->
+  <path d="M3 3H177V10H3Z" fill="#b6c7cc" stroke="#617d89" stroke-width="2"/>
+  <path d="M8 10H172V30H8Z" fill="#829eab" stroke="#617d89" stroke-width="2"/>
+  <path d="M3 30H177V37H3Z" fill="#9db3bd" stroke="#617d89" stroke-width="2"/>
+  <path d="M6 5H174M12 13H168" stroke="#d9e4e4" stroke-width="2"/>
+  <path d="M8 28H172M10 36H170" stroke="#66818f" stroke-width="2"/>
+  <path d="M33 3V10M141 3V10" stroke="#566e76" stroke-width="3"/>
+  <path d="M18 15V25M162 15V25" stroke="#75929f" stroke-width="3"/>
+</svg>
