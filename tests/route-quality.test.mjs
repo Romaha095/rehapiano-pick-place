@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { prepareReference, RouteQuality, referenceGeometry, referenceSegmentFree, ROUTE_RULES } from '../assets/route-quality.js';
-import { OBSTACLES, COLLISION_RULES, overlaps } from '../assets/building-collisions.js';
+import { OBSTACLES, COLLISION_RULES, overlaps, hullBox, cargoBox } from '../assets/building-collisions.js';
 import { calculateFit } from '../assets/attempt-metrics.js';
 import { calculateSeriesMetrics } from '../assets/helicopter-session.js';
+import { CARGO_PHYSICS_RULES } from '../assets/cargo-physics.js';
 
 const bounds = { minX: -408, maxX: 1806, minY: -436.5, maxY: 447 };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} != ${b}`);
@@ -17,7 +18,7 @@ function quality(referenceLength = 1000) {
 test('reference paths clear the full carried envelope for all three target positions and sizes', () => {
     for (const offset of [0, -40, 40]) for (const size of [80, 120, 160]) {
         const zone = { x: 1355 + offset - size / 2, y: 468 - size / 2, width: size, height: size };
-        const plan = prepareReference(zone, bounds).from({ x: 0, y: 0, unwanted: () => {} });
+        const plan = prepareReference(zone, bounds).from({ x: 0, y: -7.401, unwanted: () => {} });
         assert.ok(plan && plan.path.length >= 4);
         assert.doesNotThrow(() => structuredClone(plan));
         let length = 0;
@@ -27,14 +28,18 @@ test('reference paths clear the full carried envelope for all three target posit
             for (let t = 0; t <= 100; t++) {
                 const x = a.x + (b.x - a.x) * t / 100, y = a.y + (b.y - a.y) * t / 100;
                 const m = ROUTE_RULES.plannerMargin, h = COLLISION_RULES.hull;
-                const box = { left: x + h.left - m, right: x + h.right + m, top: y + h.top - m, bottom: y + 501 + m };
-                assert.ok(OBSTACLES.every((o) => !overlaps(box, o)), 'reference must not cross a building, beam or ground');
+                const swing = CARGO_PHYSICS_RULES.ropeLength * Math.sin(CARGO_PHYSICS_RULES.maximumAngle);
+                const box = { left: x + Math.min(h.left, -47 - swing - COLLISION_RULES.cargoHalfSize) - m,
+                    right: x + Math.max(h.right, -47 + swing + COLLISION_RULES.cargoHalfSize) + m,
+                    top: y + h.top - m, bottom: y + 453 + 2 * COLLISION_RULES.cargoHalfSize + m };
+                const bodies = i <= (plan.departure_segments || 0) ? [hullBox(x, y), cargoBox(x - 47, y + 453 + COLLISION_RULES.cargoHalfSize)] : [box];
+                assert.ok(bodies.every((body) => OBSTACLES.every((o) => !overlaps(body, o))), 'reference must not cross a building, beam or ground');
             }
         }
         near(length, plan.length);
         const end = plan.path.at(-1);
         assert.ok(end.x - 47 >= zone.x - 1e-6 && end.x - 47 <= zone.x + zone.width + 1e-6);
-        assert.ok(end.y + 477 >= zone.y - 1e-6 && end.y + 477 <= zone.y + zone.height + 1e-6);
+        assert.ok(end.y + 453 + COLLISION_RULES.cargoHalfSize >= zone.y - 1e-6 && end.y + 453 + COLLISION_RULES.cargoHalfSize <= zone.y + zone.height + 1e-6);
     }
 });
 
@@ -126,15 +131,23 @@ test('valid roof-adjacent pickup gets a short physical departure into padded spa
     const field = prepareReference({ x: 1295, y: 408, width: 120, height: 120 }, bounds);
     const physical = referenceGeometry(OBSTACLES, 0);
     const padded = referenceGeometry();
-    for (const y of [4, 4.8, 6, 7]) {
+    for (const y of [-11.4, -10.6, -9.4, -7.4]) {
         const start = { x: 0, y };
         const plan = field.from(start);
         assert.ok(plan, `valid pickup at y=${y} must have a reference`);
         assert.equal(plan.departure_clearance_relaxed, true);
         assert.deepEqual(plan.path[0], start);
         assert.ok(plan.length > 1400);
-        assert.ok(referenceSegmentFree(plan.path[0], plan.path[1], physical, bounds));
-        for (let i = 2; i < plan.path.length; i++) assert.ok(referenceSegmentFree(plan.path[i - 1], plan.path[i], padded, bounds));
+        if (plan.departure_segments) {
+            for (let i = 1; i <= plan.departure_segments; i++) {
+                const a = plan.path[i - 1], b = plan.path[i];
+                for (let t = 0; t <= 100; t++) {
+                    const x = a.x + (b.x - a.x) * t / 100, y = a.y + (b.y - a.y) * t / 100;
+                    assert.ok([hullBox(x, y), cargoBox(x - 47, y + 453 + COLLISION_RULES.cargoHalfSize)].every((body) => OBSTACLES.every((o) => !overlaps(body, o))));
+                }
+            }
+        } else assert.ok(referenceSegmentFree(plan.path[0], plan.path[1], physical, bounds));
+        for (let i = (plan.departure_segments || 1) + 1; i < plan.path.length; i++) assert.ok(referenceSegmentFree(plan.path[i - 1], plan.path[i], padded, bounds));
     }
-    assert.equal(field.from({ x: 0, y: 8 }), null, 'an actually penetrating start must not be disguised as safe');
+    assert.equal(field.from({ x: 0, y: -6.4 }), null, 'an actually penetrating start must not be disguised as safe');
 });

@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OBSTACLES, GROUND, CollisionTracker, cargoBox, hullBox, overlaps, slideBodies, contactDetails, constrainSwing } from '../assets/building-collisions.js';
+import { OBSTACLES, GROUND, COLLISION_RULES, CollisionTracker, cargoBox, hullBox, overlaps, slideBodies, contactDetails, constrainSwing } from '../assets/building-collisions.js';
+
+test('decorative solids block movement and report the supporting object', () => {
+    const checks = [
+        { box: { left: 700, right: 720, top: 240, bottom: 260 }, dy: 70, parent: 'building-middle' },
+        { box: { left: 1030, right: 1050, top: 230, bottom: 250 }, dy: -90, parent: 'crane-beam' },
+        { box: { left: 300, right: 320, top: 340, bottom: 360 }, dy: 80, parent: 'ground' },
+    ];
+    for (const { box, dy, parent } of checks) {
+        const hits = new Set();
+        const details = [];
+        const movement = slideBodies([box], 0, dy, OBSTACLES, hits, details);
+        assert.ok(Math.abs(movement.y) < Math.abs(dy));
+        assert.ok(hits.has(parent));
+        assert.ok(details.some((detail) => detail.obstacle_id === parent));
+    }
+});
 import { HelicopterFlight } from '../assets/helicopter-flight.js';
 import { HelicopterAttempt } from '../assets/helicopter-attempt.js';
 import { CargoPhysics, CARGO_PHYSICS_RULES } from '../assets/cargo-physics.js';
@@ -38,7 +54,7 @@ test('cargo swing is constrained without shortening the rope or penetrating a wa
     const cargo = { x: 0, y: 0 };
     const physics = new CargoPhysics(cargo);
     physics.attach(0, 0, 0);
-    const wall = { id: 'wall', x: 30, y: 80, width: 20, height: 100 };
+    const wall = { id: 'wall', x: 40, y: 80, width: 20, height: 100 };
     physics.angle = constrainSwing(physics, 0, 0.3, CARGO_PHYSICS_RULES.ropeLength, [wall]);
     physics.place();
     assert.ok(physics.angle > 0 && physics.angle < 0.3);
@@ -73,9 +89,10 @@ function setup() {
 test('attached cargo blocks below the hull; pushing, sliding, retreat and a second impact preserve attachment', () => {
     const r = setup();
     r.move(0, 0, 240);
-    r.move(0, -1, 400); // Hull clears the middle roof; cargo still cannot clear it.
+    r.move(0, -1, 400); // The hull clears the scaffolding, but the cargo hits it.
     r.move(1, 0, 4000);
-    assert.ok(r.flight.x > 480 && r.flight.x < 590);
+    assert.ok(r.flight.x > 250 && r.flight.x < 300);
+    assert.ok(r.attempt.collisions.detailsSnapshot().some((c) => c.obstacle_id === 'ground' && c.body === 'cargo'));
     assert.equal(r.attempt.collisions.count, 1);
     assert.ok(r.attempt.collisions.contactMs > 1000);
     assert.equal(r.attempt.physics.mode, 'attached');
@@ -87,8 +104,8 @@ test('attached cargo blocks below the hull; pushing, sliding, retreat and a seco
     r.move(1, 0, 1000);
     assert.ok(r.attempt.collisions.count > count);
     assert.equal(r.attempt.active, true);
-    assert.ok(r.events.some((e) => e.data.target === 'building_collision' && e.data.state === 'contact_start'));
-    assert.ok(r.events.some((e) => e.data.target === 'building_collision' && e.data.state === 'contact_end'));
+    assert.ok(r.events.some((e) => e.data.target === 'ground_collision' && e.data.state === 'contact_start'));
+    assert.ok(r.events.some((e) => e.data.target === 'ground_collision' && e.data.state === 'contact_end'));
 });
 
 test('pickup and delivery roofs remain usable; results freeze diagnostics and restart resets them', () => {
@@ -97,17 +114,20 @@ test('pickup and delivery roofs remain usable; results freeze diagnostics and re
     r.move(0, 1, 1000);
     assert.ok(r.flight.y <= 7.000001);
     assert.equal(r.attempt.phase, 'carrying');
-    r.move(0, -1, 1000);
-    r.move(1, 0, 3660);
-    r.move(0, 1, 1000);
-    r.move(1, 0, 2140);
+    r.move(0, -1, 1050);
+    r.move(0, 0, 300);
+    r.move(1, 0, 3834);
+    r.move(0, 0, 300);
+    r.move(0, 1, (-48 - r.flight.y) / 240 * 1000);
+    r.move(0, 0, 300);
+    r.move(1, 0, 1950);
     r.move(0, 0, 4000);
     r.move(0, 0, 240, 0);
     assert.equal(r.attempt.result.status, 'success');
     const passages = r.attempt.result.obstacle_passages;
     assert.ok(passages.find((p) => p.obstacle_id === 'building-middle').routes.above >= 1);
     assert.ok(passages.find((p) => p.obstacle_id === 'crane-beam').routes.below >= 1);
-    assert.ok(r.attempt.result.collisions.count >= 2);
+    assert.ok(r.attempt.result.collisions.count >= 1);
     const saved = structuredClone(r.attempt.result.collisions);
     r.attempt.advanceVisual(30000);
     assert.deepEqual(r.attempt.result.collisions, saved);
@@ -117,14 +137,14 @@ test('pickup and delivery roofs remain usable; results freeze diagnostics and re
 
 test('unloaded helicopter stops on visible ground, slides, takes off and counts another landing', () => {
     const r = setup();
-    r.move(1, 0, 1600, 0); // Fly into the gap between A and the middle building without pickup.
+    r.flight.x = 1700; // Start above a clear section of ground beyond B.
     r.move(0, 1, 2000, 0);
     assert.ok(Math.abs(hullBox(r.flight.x, r.flight.y).bottom - GROUND.y) < 1e-6);
     assert.equal(r.attempt.collisions.count, 1);
     assert.ok(r.attempt.collisions.contactMs > 500);
     const x = r.flight.x;
-    r.move(1, 0, 100, 0);
-    assert.ok(r.flight.x > x);
+    r.move(-1, 0, 20, 0);
+    assert.ok(r.flight.x < x);
     assert.equal(r.attempt.collisions.count, 1);
     r.move(0, -1, 200, 0);
     assert.deepEqual(r.attempt.collisions.contacts, []);
@@ -138,10 +158,11 @@ test('unloaded helicopter stops on visible ground, slides, takes off and counts 
 test('attached cargo blocks descent at ground level while preserving flight, rope length and grip', () => {
     const r = setup();
     r.move(0, 0, 240);
-    r.move(1, 0, 1600);
+    r.flight.x = 1700;
+    r.attempt.physics.attach(240, r.flight.x - 47, r.flight.y + 337);
     r.move(0, 1, 2000);
-    assert.ok(r.attempt.cargo.y + 24 <= GROUND.y + 1e-6);
-    assert.ok(r.flight.y > 160 && r.flight.y < 163);
+    assert.ok(r.attempt.cargo.y + COLLISION_RULES.cargoHalfSize <= GROUND.y + 1e-6);
+    assert.ok(r.flight.y > 145 && r.flight.y < 148);
     assert.equal(r.attempt.collisions.count, 1);
     assert.ok(r.attempt.collisions.contactMs > 1000);
     assert.ok(hullBox(r.flight.x, r.flight.y).bottom < GROUND.y);
@@ -150,7 +171,7 @@ test('attached cargo blocks descent at ground level while preserving flight, rop
     r.move(1, 0, 100);
     assert.ok(r.flight.x > x);
     r.move(0, -1, 300);
-    assert.ok(r.attempt.cargo.y + 24 < GROUND.y);
+    assert.ok(r.attempt.cargo.y + COLLISION_RULES.cargoHalfSize < GROUND.y);
     assert.ok(!r.attempt.collisions.contacts.includes('ground'));
     assert.equal(r.attempt.physics.mode, 'attached');
     assert.ok(Math.abs(Math.hypot(r.attempt.physics.hook.x - (r.flight.x - 47),
@@ -194,15 +215,17 @@ test('swept and resting attribution use obstacle faces including corner contacts
 test('crane beam blocks high flight but permits descent underneath and identifies an underside impact', () => {
     const r = setup();
     r.move(0, 0, 240);
-    r.move(0, -1, 800);
+    r.move(0, -1, 1050);
     r.move(1, 0, 4300);
-    assert.ok(hullBox(r.flight.x, r.flight.y).right <= 980.000001);
-    assert.ok(r.attempt.collisions.detailsSnapshot().some((c) => c.obstacle_id === 'crane-beam' && c.side === 'left'));
-    r.move(0, 1, 800);
-    r.move(1, 0, 600);
+    assert.ok(r.attempt.collisions.detailsSnapshot().some((c) => c.obstacle_id === 'crane-beam' && c.side === 'left' && c.body === 'cargo'));
+    r.move(-1, 0, 300); // Back away from the suspended module before descending.
+    r.move(0, 0, 300);
+    r.move(0, 1, (-48 - r.flight.y) / 240 * 1000);
+    r.move(0, 0, 300);
+    r.move(1, 0, 900);
     assert.ok(r.flight.x > 1080);
     r.move(0, -1, 500);
-    assert.ok(Math.abs(hullBox(r.flight.x, r.flight.y).top - 180) < 1e-6);
+    assert.ok(Math.abs(hullBox(r.flight.x, r.flight.y).top - 224) < 1e-6);
     assert.ok(r.attempt.collisions.detailsSnapshot().some((c) => c.obstacle_id === 'crane-beam' && c.side === 'bottom' && c.body === 'helicopter'));
     r.move(0, 1, 200);
     assert.ok(r.attempt.active);

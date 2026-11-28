@@ -22,7 +22,7 @@ export class HelicopterAttempt {
         this.id = 0;
         this.records = [];
         this.phase = 'idle';
-        this.cargo = { x: -47, y: 490 };
+        this.cargo = { x: -47, y: 508 - COLLISION_RULES.cargoHalfSize };
         this.physics = new CargoPhysics(this.cargo);
         this.physics.constrainAngle = (previous, target) => constrainSwing(this.physics, previous, target, CARGO_PHYSICS_RULES.ropeLength);
         this.collisions = new CollisionTracker(0);
@@ -74,12 +74,12 @@ export class HelicopterAttempt {
             preparationMs: CARGO_RULES.preparationMs, graceMs: CARGO_RULES.neutralGraceMs,
         });
         this.cargo.x = -47;
-        this.cargo.y = 490;
+        this.cargo.y = 508 - COLLISION_RULES.cargoHalfSize;
         this.physics.reset();
         this.collisions = new CollisionTracker(now);
         this.passages = new ObstaclePassages();
         this.flight.x = 0;
-        this.flight.y = 0;
+        this.flight.y = -16;
         this.flight.bounds.maxY = 447;
         this.route = new RouteQuality(prepareReference(this.zone, this.flight.bounds));
         this.event('game_state', 'round_start', { rules: this.rules, timeout: this.timeoutMs });
@@ -99,15 +99,15 @@ export class HelicopterAttempt {
         // Pickup can succeed below the final fixed-rope clearance. Resolve that initial overlap
         // upward, with a tiny numerical separation rather than spawning cargo inside a roof.
         for (let iteration = 0; iteration <= OBSTACLES.length; iteration++) {
-            const box = cargoBox(flight.x - 47, y + 477);
+            const box = cargoBox(flight.x - 47, y + 453 + COLLISION_RULES.cargoHalfSize);
             const intersecting = OBSTACLES.filter((obstacle) => overlaps(box, obstacle));
             if (!intersecting.length) break;
-            y = Math.min(...intersecting.map((obstacle) => obstacle.y - 501 - 0.001));
+            y = Math.min(...intersecting.map((obstacle) => obstacle.y - 453 - 2 * COLLISION_RULES.cargoHalfSize - 0.001));
         }
         if (y < flight.bounds.minY || y > flight.bounds.maxY) return false;
         const displacement = slideBodies([hullBox(flight.x, originalY)], 0, y - originalY);
         if (Math.abs(displacement.y - (y - originalY)) > 1e-6 || OBSTACLES.some((obstacle) =>
-            overlaps(hullBox(flight.x, y), obstacle) || overlaps(cargoBox(flight.x - 47, y + 477), obstacle))) return false;
+            overlaps(hullBox(flight.x, y), obstacle) || overlaps(cargoBox(flight.x - 47, y + 453 + COLLISION_RULES.cargoHalfSize), obstacle))) return false;
         flight.y = y;
         this.pickupCorrection = y === originalY ? null : { from_y: originalY, to_y: y, reason: 'cargo_surface_clearance' };
         this.physics.attach(now, flight.x - 47, y + 337);
@@ -232,7 +232,7 @@ export class HelicopterAttempt {
         }
         if (this.phase === 'pickup') {
             this.metrics.observe(now, { carrying: false, inBand: band === 'in', inside: false, neutral });
-            const distance = Math.hypot(this.flight.x - 47 - this.cargo.x, this.flight.y + 453 - (this.cargo.y - 24));
+            const distance = Math.hypot(this.flight.x - 47 - this.cargo.x, this.flight.y + 453 - (this.cargo.y - COLLISION_RULES.cargoHalfSize));
             if (distance > CARGO_RULES.pickupRadius || force <= CARGO_RULES.pickupThreshold) {
                 this.pickupSince = null;
                 return;
@@ -253,7 +253,7 @@ export class HelicopterAttempt {
             this.route.begin(now, this.flight);
             this.observeRoute(now, this.filterPickupContacts(now, contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)])));
             this.passages.begin(now, this.flight, [hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)]);
-            this.flight.bounds.maxY = 399; // Cargo bottom is 501 units below the initial flight origin.
+            this.flight.bounds.maxY = 900 - 453 - 2 * COLLISION_RULES.cargoHalfSize;
             this.event('user_input', 'finger_press', { action: 'pickup', source: 'aggregate_grip', force_percent: force }, true);
             this.event('game_state', 'phase_change', { phase: 'carrying', pickup_correction: this.pickupCorrection }, true);
         }

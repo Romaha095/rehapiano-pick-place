@@ -24,25 +24,22 @@ function run() {
     };
 }
 
+function flyToDelivery(r) {
+    for (const [key, duration] of [['KeyW', 1050], ['KeyD', 3834]]) {
+        r.key(key); r.advance(duration); r.key(key, false); r.advance(300);
+    }
+    r.key('KeyS'); r.advance((-48 - r.simulation.flight.y) / 240 * 1000); r.key('KeyS', false); r.advance(300);
+    r.key('KeyD'); r.advance(1950); r.key('KeyD', false); r.advance(300);
+    r.advance(4000);
+}
+
 test('keyboard delivers cargo through real physics and metrics, without device frames or series', () => {
     const r = run();
     const s = r.simulation;
     r.key('Space');
     r.advance(240);
     assert.equal(s.attempt.phase, 'carrying');
-    r.key('KeyW');
-    r.advance(900);
-    r.key('KeyW', false);
-    r.key('KeyD');
-    r.advance(3660);
-    r.key('KeyD', false);
-    r.key('KeyS');
-    r.advance(900);
-    r.key('KeyS', false);
-    r.key('KeyD');
-    r.advance(2140);
-    r.key('KeyD', false);
-    r.advance(4000);
+    flyToDelivery(r);
     assert.equal(s.attempt.inside(), true);
     assert.equal(s.attempt.windowComplete, true);
     r.key('Space', false);
@@ -105,7 +102,7 @@ test('stop clears held keys, excludes interruption, and repeat starts a fresh at
     assert.equal(r.key('KeyD'), false);
     r.restart();
     assert.equal(s.flight.x, 0);
-    assert.equal(s.flight.y, 0);
+    assert.equal(s.flight.y, -16);
     assert.equal(s.force, 0);
     assert.equal(s.flight.vx, 0);
     assert.equal(s.attempt.phase, 'pickup');
@@ -133,11 +130,7 @@ test('delivery after a valid pickup close to the roof remains scored instead of 
     r.key('KeyS'); r.advance(20); r.key('KeyS', false); // Valid y=4.8, inside the planner margin only.
     r.key('Space'); r.advance(240);
     assert.equal(r.simulation.attempt.route.reference.departure_clearance_relaxed, true);
-    r.key('KeyW'); r.advance(900); r.key('KeyW', false);
-    r.key('KeyD'); r.advance(3660); r.key('KeyD', false);
-    r.key('KeyS'); r.advance(900); r.key('KeyS', false);
-    r.key('KeyD'); r.advance(2140); r.key('KeyD', false);
-    r.advance(4000);
+    flyToDelivery(r);
     r.key('Space', false); r.advance(240);
     const result = r.simulation.attempt.result;
     assert.equal(result.status, 'success');
@@ -146,17 +139,13 @@ test('delivery after a valid pickup close to the roof remains scored instead of 
 });
 
 test('low but permitted pickups no longer spawn in the roof or invalidate an otherwise completed transfer', () => {
-    for (const downMs of [100, 150]) {
+    for (const downMs of [60, 100]) {
         const r = run();
         r.key('KeyS'); r.advance(downMs); r.key('KeyS', false);
         r.key('Space'); r.advance(240);
         assert.ok(r.simulation.attempt.pickupCorrection);
-        assert.ok(r.simulation.attempt.cargo.y + 24 < 508);
-        r.key('KeyW'); r.advance(900); r.key('KeyW', false);
-        r.key('KeyD'); r.advance(3660); r.key('KeyD', false);
-        r.key('KeyS'); r.advance(900); r.key('KeyS', false);
-        r.key('KeyD'); r.advance(2140); r.key('KeyD', false);
-        r.advance(4000);
+        assert.ok(r.simulation.attempt.cargo.y + 31.2 < 508);
+        flyToDelivery(r);
         r.key('Space', false); r.advance(240);
         const result = r.simulation.attempt.result;
         assert.equal(result.status, 'success');

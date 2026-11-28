@@ -10,6 +10,7 @@ const { ForceController } = await import('../assets/force.js');
 const { MovementController } = await import('../assets/movement.js');
 const { ADAPTATION_OPTIONS } = await import('../assets/adaptation-settings.js');
 const { SensorSample } = await import('../js/data-model.js');
+const { OBSTACLES } = await import('../assets/building-collisions.js');
 
 const newFlight = () => new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
 const quaternion = (axis, angle) => {
@@ -777,7 +778,7 @@ for (const hand of ['left', 'right']) {
         for (let i = 0; i < 400; i++) send(quaternion('Y', 0.3), 1100);
         assert.equal(input.attempt.collisions.count, 1);
         assert.ok(input.attempt.collisions.contactMs > 1000);
-        const contacts = input.events.events.filter((event) => event.data.target === 'building_collision');
+        const contacts = input.events.events.filter((event) => event.data.target === 'ground_collision');
         assert.ok(contacts.length > 0);
         for (const event of contacts) {
             assert.equal(event.data.hand, hand);
@@ -785,15 +786,14 @@ for (const hand of ['left', 'right']) {
             assert.ok(Number.isFinite(event.frame_id));
             assert.ok(event.data.contact_at_ms >= event.frame_id - 10 && event.data.contact_at_ms <= event.frame_id);
             assert.equal(event.data.attempt_time_ms, event.data.contact_at_ms - input.attempt.startedAt);
-            assert.ok(event.data.buildings.includes('building-middle'));
+            assert.ok(event.data.obstacles.includes('ground'));
         }
         for (let i = 0; i < 100; i++) send(quaternion('X', 0), 1000); // Confirm an ordinary failed release.
         const record = input.session.current.attempts[0];
         assert.equal(record.status, 'failure');
-        assert.ok(record.obstacle_passages.some((p) => p.obstacle_id === 'building-middle' && p.unfinished === 1));
+        assert.deepEqual(record.obstacle_passages, []); // Scaffolding stops the cargo before the middle-building approach.
         assert.ok(Object.isFrozen(record.obstacle_passages));
         const passageEvents = input.events.events.filter((event) => event.data.phase === 'obstacle_passage');
-        assert.ok(passageEvents.some((event) => event.data.state === 'started'));
         for (const event of passageEvents) {
             assert.equal(event.data.hand, hand);
             assert.equal(event.data.mode, 'device');
@@ -803,7 +803,7 @@ for (const hand of ['left', 'right']) {
         assert.deepEqual(JSON.parse(input.session.exportJson()).sessions[0].attempts[0].obstacle_passages, record.obstacle_passages);
         assert.ok(record.collisions.count >= 1);
         assert.ok(record.collisions.contact_ms > 1000);
-        assert.ok(record.collisions.details.some((detail) => detail.obstacle_id === 'building-middle' && detail.command_ms.into > 0));
+        assert.ok(record.collisions.details.some((detail) => detail.obstacle_id === 'ground' && detail.command_ms.into > 0));
         assert.ok(Object.isFrozen(record.collisions.details));
         const detailEvents = input.events.events.filter((event) => event.data.target === 'obstacle_contact');
         assert.ok(detailEvents.length > 0);
@@ -818,7 +818,7 @@ for (const hand of ['left', 'right']) {
         assert.deepEqual(roundEnd.data.collisions, record.collisions);
         const exported = JSON.parse(input.session.exportJson());
         assert.deepEqual(exported.sessions[0].attempts[0].collisions, record.collisions);
-        assert.equal(exported.sessions[0].series[0].configuration.obstacles.length, 7);
+        assert.deepEqual(exported.sessions[0].series[0].configuration.obstacles, OBSTACLES);
         assert.ok(exported.sessions[0].series[0].configuration.obstacles.some((obstacle) => obstacle.id === 'ground' && obstacle.y === 662));
         const saved = structuredClone(record.collisions);
         input.restart(now());

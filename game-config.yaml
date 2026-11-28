@@ -111,8 +111,13 @@ scene:
   remaining_buildings: solid_obstacles
   movement_bounded: true
   rope: fixed_length_damped_pendulum
+  cargo_artwork_by_force_band_width:
+    concrete_block: [60, 70, 80]
+    ceramic_tiles: [40, 50]
+    glass_window: [20, 30]
   cargo_physics:
     rope_length_scene_units: 116
+    cargo_size_scene_units: 62.4
     maximum_swing_degrees: 20
     gravity_scene_units_per_second_squared: 1000
     damping_per_second: 2
@@ -122,6 +127,8 @@ scene:
     in_flight_building_collisions: soft
   collisions:
     geometry_module: assets/building-collisions.js
+    construction_decor: collides_as_supporting_building_ground_or_crane_beam
+    city_skyline: background_only
     surfaces: [three_buildings, visible_ground, crane_mast, crane_boom, suspended_beam]
     crane:
       mast: {x: 1730, y: -140, width: 40, height: 802}

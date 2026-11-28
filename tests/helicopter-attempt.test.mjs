@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HelicopterFlight } from '../assets/helicopter-flight.js';
 import { HelicopterAttempt } from '../assets/helicopter-attempt.js';
+import { COLLISION_RULES } from '../assets/building-collisions.js';
 
 function setup() {
     const flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
@@ -79,9 +80,9 @@ test('cargo swings on a fixed-length rope; out-of-band force does not detach it'
     attempt.update(600, 95, false);
     assert.ok(Math.abs(Math.hypot(attempt.physics.hook.x - (flight.x - 47), attempt.physics.hook.y - (flight.y + 337)) - 116) < 1e-9);
     assert.equal(attempt.cargo.x, attempt.physics.hook.x);
-    assert.equal(attempt.cargo.y - attempt.physics.hook.y, 24);
+    assert.ok(Math.abs(attempt.cargo.y - attempt.physics.hook.y - COLLISION_RULES.cargoHalfSize) < 1e-9);
     assert.equal(attempt.phase, 'carrying');
-    assert.equal(flight.bounds.maxY, 399);
+    assert.ok(Math.abs(flight.bounds.maxY - (900 - 453 - 2 * COLLISION_RULES.cargoHalfSize)) < 1e-9);
 });
 
 test('release requires strictly below 10%; brief pulses and exactly 10% reset confirmation', () => {
@@ -138,7 +139,7 @@ test('confirmed release position determines the result, including inclusive zone
     const other = setup();
     pickup(other.attempt);
     other.flight.x = 1295 + 47;
-    other.flight.y = 408 - 477;
+    other.flight.y = 408 - 453 - COLLISION_RULES.cargoHalfSize;
     other.attempt.physics.attach(1000, other.flight.x - 47, other.flight.y + 337);
     other.attempt.update(1000, 50, true);
     assert.equal(other.attempt.inside(), true);
@@ -156,7 +157,7 @@ test('45-second timeout; restart resets geometry/window but retains prior result
     assert.equal(attempt.result.reason, 'timeout');
     assert.equal(attempt.result.metrics.S, 0);
     attempt.start(120100);
-    assert.deepEqual(attempt.cargo, { x: -47, y: 490 });
+    assert.deepEqual(attempt.cargo, { x: -47, y: 508 - COLLISION_RULES.cargoHalfSize });
     assert.equal(attempt.windowStartedAt, null);
     assert.equal(flight.bounds.maxY, 447);
     assert.equal(attempt.records[0].status, 'failure');
@@ -204,7 +205,7 @@ test('delivery is final immediately at release; later landing never changes its 
     assert.ok(events.some((event) => event.type === 'animation_end'));
     attempt.start(7000);
     assert.equal(attempt.physics.mode, 'idle');
-    assert.deepEqual(attempt.cargo, { x: -47, y: 490 });
+    assert.deepEqual(attempt.cargo, { x: -47, y: 508 - COLLISION_RULES.cargoHalfSize });
 });
 
 test('candidate force band drives actual G, inclusive endpoints, feedback and recorded runtime rules', () => {
@@ -243,17 +244,17 @@ test('reference calculation failure is identified separately from signal loss', 
 
 test('every sampled permitted pickup position produces nonpenetrating cargo and a usable reference', () => {
     let checked = 0;
-    for (let x = -24; x <= 24; x += 4) for (let y = -11; y <= 37; y += 4) {
-        if (Math.hypot(x, y - 13) > 24) continue;
+    for (let x = -24; x <= 24; x += 4) for (let y = -31.4; y <= 16.6; y += 4) {
+        if (Math.hypot(x, y + 7.4) > 24) continue;
         const { flight, attempt } = setup();
         flight.x = x;
         flight.y = y;
         attempt.update(0, 50, true);
         attempt.update(200, 50, true);
         assert.equal(attempt.phase, 'carrying', `pickup x=${x}, y=${y}`);
-        assert.ok(attempt.cargo.y + 24 <= 508 + 1e-6);
+        assert.ok(attempt.cargo.y + COLLISION_RULES.cargoHalfSize <= 508 + 1e-6);
         assert.ok(attempt.route.reference, `reference x=${x}, y=${y}`);
-        if (y > 7) {
+        if (y > -7.4 + 1e-6) {
             assert.ok(attempt.pickupCorrection);
             assert.equal(attempt.route.count, 0, 'spawn correction must not create a scored contact');
         } else assert.equal(attempt.pickupCorrection, null);

@@ -48,7 +48,7 @@ async function initializeFlight() {
     let profileLoading = false;
     let downloadUrl = null;
     let resultsDownloadUrl = null;
-    const previewState = { x: 0, y: 0 };
+    const previewState = { x: 0, y: -16 };
     const previewReading = { kind: 'missing', value: null };
 
     /** Switch views in place, retaining the live connection and per-hand profiles. */

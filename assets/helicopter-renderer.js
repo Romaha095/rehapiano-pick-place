@@ -1,5 +1,12 @@
 import { setUiText } from './ui-text.js';
-import { OBSTACLES, CRANE_PARTS } from './building-collisions.js';
+import { SCENE_OBSTACLES, CRANE_PARTS } from './building-collisions.js';
+
+/** Choose the cargo artwork from the active force-band width, in percentage points. */
+export function cargoImageForBand(min, max) {
+    const width = max - min;
+    const cargo = !Number.isFinite(width) || width >= 60 ? 'concrete-block' : width >= 40 ? 'ceramic-tiles' : 'glass-window';
+    return `assets/images/cargo/cargo-${cargo}.svg?v=2`;
+}
 
 /** Render the SVG and decorative pitch without owning sensor input or flight physics. */
 export class HelicopterRenderer {
@@ -13,6 +20,8 @@ export class HelicopterRenderer {
         this.forceMarker = root.getElementById('force-marker');
         this.forceStatus = root.getElementById('force-status');
         this.cargo = root.getElementById('cargo');
+        this.cargoImage = root.getElementById('cargo-image');
+        this.cargoImagePath = null;
         this.pickupMarker = root.getElementById('pickup-marker');
         this.rope = root.getElementById('cargo-rope');
         this.hook = root.getElementById('cargo-hook');
@@ -24,6 +33,7 @@ export class HelicopterRenderer {
         this.progress = root.getElementById('stabilization-progress');
         this.progressFill = root.getElementById('stabilization-fill');
         this.collisionGlow = root.getElementById('collision-glow');
+        this.decorations = [...(root.querySelectorAll?.('[data-collision-owner]') || [])];
         const boom = CRANE_PARTS.find((part) => part.id === 'crane-boom');
         const beam = CRANE_PARTS.find((part) => part.id === 'crane-beam');
         const cable = root.getElementById('crane-cables');
@@ -39,7 +49,7 @@ export class HelicopterRenderer {
         const rig = root.getElementById('crane-rig');
         rig?.setAttribute('x', String(boom.x));
         rig?.setAttribute('y', String(boom.y - 110));
-        this.buildings = OBSTACLES.map((building) => {
+        this.buildings = SCENE_OBSTACLES.map((building) => {
             const element = root.getElementById(building.id);
             if (element) for (const key of ['x', 'y', 'width', 'height']) element.setAttribute(key, String(building[key]));
             return { id: building.id, element };
@@ -52,6 +62,8 @@ export class HelicopterRenderer {
             String(Boolean(attempt?.active && attempt.collisions.contacts.length)));
         for (const building of this.buildings) building.element?.setAttribute('data-collision',
             String(Boolean(attempt?.active && attempt.collisions.contacts.includes(building.id))));
+        for (const decoration of this.decorations) decoration.setAttribute('data-collision',
+            String(Boolean(attempt?.active && attempt.collisions.contacts.includes(decoration.dataset.collisionOwner))));
         this.aircraft.setAttribute('transform', `translate(${flight.x} ${flight.y})`);
         const horizontal = flight.running && Number.isFinite(flight.vx) && flight.maxSpeed > 0
             ? Math.max(-1, Math.min(1, flight.vx / flight.maxSpeed)) : 0;
@@ -67,7 +79,12 @@ export class HelicopterRenderer {
         this.forceMarker.hidden = !calibrated;
         if (calibrated) this.forceMarker.style.left = `${reading.value}%`;
         setUiText(this.forceStatus, forceMessage);
-        this.cargo.setAttribute('transform', attempt ? `translate(${attempt.cargo.x + 47} ${attempt.cargo.y - 490})` : 'translate(0 0)');
+        this.cargo.setAttribute('transform', attempt ? `translate(${attempt.cargo.x + 47} ${attempt.cargo.y - 476.8})` : 'translate(0 0)');
+        const cargoImagePath = cargoImageForBand(attempt?.rules?.forceMin, attempt?.rules?.forceMax);
+        if (this.cargoImage && this.cargoImagePath !== cargoImagePath) {
+            this.cargoImage.setAttribute('href', cargoImagePath);
+            this.cargoImagePath = cargoImagePath;
+        }
         this.pickupMarker?.setAttribute('visibility', !attempt || attempt.phase === 'pickup' ? 'visible' : 'hidden');
         const attached = attempt?.physics.mode === 'attached';
         const hookX = attached ? attempt.physics.hook.x - flight.x : -47;

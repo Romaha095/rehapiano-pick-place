@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { COLLISION_RULES } from '../assets/building-collisions.js';
 import { CargoPhysics } from '../assets/cargo-physics.js';
 
 test('acceleration causes lag and oscillations decay when the anchor stops', () => {
@@ -25,7 +26,7 @@ test('released cargo accelerates downward and lands on a roof from above', () =>
     assert.ok(physics.vy > 0);
     for (let now = 120; now <= 2000; now += 20) physics.fall(now);
     assert.equal(physics.mode, 'landed');
-    assert.equal(cargo.y + 24, 508);
+    assert.equal(cargo.y + COLLISION_RULES.cargoHalfSize, 508);
     assert.equal(physics.vy, 0);
 });
 
@@ -36,7 +37,7 @@ test('scenery below already-crossed ground still has a visible landing limit', (
     physics.release(0);
     for (let now = 20; now <= 2000; now += 20) physics.fall(now);
     assert.equal(physics.mode, 'landed');
-    assert.equal(cargo.y + 24, 900);
+    assert.equal(cargo.y + COLLISION_RULES.cargoHalfSize, 900);
 });
 
 test('swing results are consistent across input scheduler frequencies', () => {

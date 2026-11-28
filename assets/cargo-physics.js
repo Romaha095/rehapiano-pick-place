@@ -1,4 +1,4 @@
-import { OBSTACLES } from './building-collisions.js';
+import { OBSTACLES, COLLISION_RULES } from './building-collisions.js';
 
 export const CARGO_PHYSICS_RULES = Object.freeze({ ropeLength: 116, gravity: 1000, damping: 2,
     maximumAngle: Math.PI / 9, stepSeconds: 1 / 120 });
@@ -40,7 +40,7 @@ export class CargoPhysics {
         this.hook.x = this.anchorX + ropeLength * Math.sin(this.angle);
         this.hook.y = this.anchorY + ropeLength * Math.cos(this.angle);
         this.cargo.x = this.hook.x;
-        this.cargo.y = this.hook.y + 24;
+        this.cargo.y = this.hook.y + COLLISION_RULES.cargoHalfSize;
     }
 
     /** Actual anchor displacement supplies the acceleration impulse, including stops at scene edges. */
@@ -50,14 +50,14 @@ export class CargoPhysics {
         const dt = (now - this.lastTime) / 1000;
         const vx = (x - this.anchorX) / dt;
         const vy = (y - this.anchorY) / dt;
-        this.angularVelocity += (-(vx - this.vx) * Math.cos(this.angle) + (vy - this.vy) * Math.sin(this.angle)) / (ropeLength + 24);
+        this.angularVelocity += (-(vx - this.vx) * Math.cos(this.angle) + (vy - this.vy) * Math.sin(this.angle)) / (ropeLength + COLLISION_RULES.cargoHalfSize);
         this.vx = vx;
         this.vy = vy;
         // Bound catch-up work after scheduler delays; active sensor gaps are invalidated separately.
         let remaining = Math.min(dt, 0.5);
         while (remaining > 1e-9) {
             const step = Math.min(stepSeconds, remaining);
-            this.angularVelocity += -gravity / (ropeLength + 24) * Math.sin(this.angle) * step;
+            this.angularVelocity += -gravity / (ropeLength + COLLISION_RULES.cargoHalfSize) * Math.sin(this.angle) * step;
             this.angularVelocity *= Math.exp(-damping * step);
             this.angle += this.angularVelocity * step;
             if (Math.abs(this.angle) > maximumAngle) {
@@ -91,15 +91,16 @@ export class CargoPhysics {
         this.lastTime = now;
         while (remaining > 1e-9) {
             const step = Math.min(stepSeconds, remaining);
-            const previousBottom = this.cargo.y + 24;
+            const half = COLLISION_RULES.cargoHalfSize;
+            const previousBottom = this.cargo.y + half;
             this.vy += gravity * step;
-            this.cargo.x = Math.max(-536, Math.min(1816, this.cargo.x + this.vx * step));
+            this.cargo.x = Math.max(-560 + half, Math.min(1840 - half, this.cargo.x + this.vx * step));
             this.cargo.y += this.vy * step;
-            if (this.cargo.x === -536 || this.cargo.x === 1816) this.vx = 0;
+            if (this.cargo.x === -560 + half || this.cargo.x === 1840 - half) this.vx = 0;
             const surface = surfaces.find((item) => this.vy >= 0 && this.cargo.x >= item.left && this.cargo.x <= item.right &&
-                previousBottom <= item.y && this.cargo.y + 24 >= item.y);
+                previousBottom <= item.y && this.cargo.y + half >= item.y);
             if (surface) {
-                this.cargo.y = surface.y - 24;
+                this.cargo.y = surface.y - half;
                 this.vx = 0;
                 this.vy = 0;
                 this.mode = 'landed';

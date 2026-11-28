@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="5.35 2.9 45.3 50.2" preserveAspectRatio="none" role="img" aria-label="Glazed window">
+<title>Glazed window</title>
+<rect x="7" y="4" width="42" height="48" rx="2" fill="#b7c8d1" stroke="#536f7e" stroke-width="2.2"/>
+<rect x="12" y="9" width="32" height="38" rx=".5" fill="#9bc5d5" stroke="#658e9f" stroke-width="1.4"/>
+<path d="M13 29 31 10H38L13 38ZM22 46 43 24V32L30 46Z" fill="#dceef3" opacity=".9"/>
+<path d="M28 9V47" stroke="#6a8795" stroke-width="2.5"/><path d="M12 28H44" stroke="#6a8795" stroke-width="2.5"/>
+<g fill="#d9b383" stroke="#94714c" stroke-width="1.3"><path d="M6 4H17V9H11V16H6Z"/><path d="M50 4H39V9H45V16H50Z"/><path d="M6 52H17V47H11V40H6Z"/><path d="M50 52H39V47H45V40H50Z"/></g>
+</svg>

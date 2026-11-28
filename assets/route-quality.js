@@ -1,4 +1,5 @@
-import { OBSTACLES, COLLISION_RULES } from './building-collisions.js';
+import { OBSTACLES, COLLISION_RULES, cargoBox, hullBox, overlaps, slideBodies } from './building-collisions.js';
+import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
 
 export const ROUTE_RULES = Object.freeze({ version: 2, contactPenalty: 0.10, contactSecondPenalty: 0.05,
     efficiencyAllowance: 1.20, collisionWeight: 0.70, efficiencyWeight: 0.30, plannerMargin: 4,
@@ -7,12 +8,17 @@ const epsilon = 1e-6;
 const cache = new Map();
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const cargoCenterOffset = 453 + COLLISION_RULES.cargoHalfSize;
+const cargoBottomOffset = cargoCenterOffset + COLLISION_RULES.cargoHalfSize;
 
 /** Conservative whole carried-system envelope (including the full permitted pendulum swing). */
 export function referenceGeometry(obstacles = OBSTACLES, margin = ROUTE_RULES.plannerMargin) {
     const h = COLLISION_RULES.hull;
-    return obstacles.map((o) => ({ left: o.x - h.right - margin,
-        right: o.x + o.width - h.left + margin, top: o.y - 501 - margin,
+    const swingExtent = CARGO_PHYSICS_RULES.ropeLength * Math.sin(CARGO_PHYSICS_RULES.maximumAngle);
+    const left = Math.min(h.left, -47 - swingExtent - COLLISION_RULES.cargoHalfSize);
+    const right = Math.max(h.right, -47 + swingExtent + COLLISION_RULES.cargoHalfSize);
+    return obstacles.map((o) => ({ left: o.x - right - margin,
+        right: o.x + o.width - left + margin, top: o.y - cargoBottomOffset - margin,
         bottom: o.y + o.height - h.top + margin }));
 }
 
@@ -45,13 +51,13 @@ export function referenceSegmentFree(a, b, rectangles, bounds) {
 
 /** Build a reverse visibility graph at attempt boundaries; never run graph search in onSample. */
 export function prepareReference(zone, flightBounds, obstacles = OBSTACLES) {
-    const bounds = { ...flightBounds, maxY: Math.min(flightBounds.maxY, 399) };
+    const bounds = { ...flightBounds, maxY: Math.min(flightBounds.maxY, 900 - cargoBottomOffset) };
     const key = JSON.stringify([zone, bounds, obstacles, ROUTE_RULES]);
     if (cache.has(key)) return cache.get(key);
     const rectangles = referenceGeometry(obstacles);
     const physicalRectangles = referenceGeometry(obstacles, 0);
     const goal = { left: zone.x + 47, right: zone.x + zone.width + 47,
-        top: zone.y - 477, bottom: zone.y + zone.height - 477 };
+        top: zone.y - cargoCenterOffset, bottom: zone.y + zone.height - cargoCenterOffset };
     const project = (p) => ({ x: clamp(p.x, goal.left, goal.right), y: clamp(p.y, goal.top, goal.bottom) });
     const corners = (r) => [{ x: r.left, y: r.top }, { x: r.right, y: r.top }, { x: r.left, y: r.bottom }, { x: r.right, y: r.bottom }];
     const base = [...rectangles.flatMap(corners), ...corners({ left: bounds.minX, right: bounds.maxX, top: bounds.minY, bottom: bounds.maxY })];
@@ -79,7 +85,35 @@ export function prepareReference(zone, flightBounds, obstacles = OBSTACLES) {
         // A valid pickup may touch the roof: relax only the tiny departure segment,
         // then rejoin the same padded graph. Never allow a segment through a solid.
         if (!pointFree(start, rectangles, bounds)) {
-            if (!pointFree(start, physicalRectangles, bounds)) return null;
+            if (!pointFree(start, physicalRectangles, bounds)) {
+                // The whole-system envelope can overlap a rooftop fitting even when both
+                // bodies are clear. Find a short, physically swept departure into it.
+                const boxes = [hullBox(start.x, start.y), cargoBox(start.x - 47, start.y + cargoCenterOffset)];
+                if (boxes.some((box) => obstacles.some((obstacle) => overlaps(box, obstacle)))) return null;
+                const containing = rectangles.filter((r) => start.x > r.left + epsilon && start.x < r.right - epsilon &&
+                    start.y > r.top + epsilon && start.y < r.bottom - epsilon);
+                const xs = [start.x, ...containing.flatMap((r) => [r.left, r.right])];
+                const ys = [start.y, ...containing.flatMap((r) => [r.top, r.bottom])];
+                let best = null;
+                for (const x of xs) for (const y of ys) {
+                    const exit = { x, y };
+                    if (!pointFree(exit, rectangles, bounds)) continue;
+                    const dx = x - start.x;
+                    const dy = y - start.y;
+                    const horizontal = slideBodies(boxes, dx, 0, obstacles);
+                    if (Math.abs(horizontal.x - dx) > epsilon) continue;
+                    const moved = boxes.map((box) => ({ left: box.left + dx, right: box.right + dx, top: box.top, bottom: box.bottom }));
+                    const vertical = slideBodies(moved, 0, dy, obstacles);
+                    if (Math.abs(vertical.y - dy) > epsilon) continue;
+                    const tail = field.from(exit);
+                    if (!tail) continue;
+                    const length = Math.abs(dx) + Math.abs(dy) + tail.length;
+                    if (!best || length < best.length) best = { ...tail, length,
+                        path: [{ ...start }, { x, y: start.y }, ...tail.path], departure_clearance_relaxed: true,
+                        departure_segments: 2 };
+                }
+                return best;
+            }
             const xs = [start.x], ys = [start.y];
             for (const r of rectangles) {
                 if (Math.abs(r.left - start.x) <= ROUTE_RULES.plannerMargin + epsilon) xs.push(r.left);

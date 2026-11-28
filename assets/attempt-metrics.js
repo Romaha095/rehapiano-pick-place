@@ -88,8 +88,8 @@ export class AttemptMetrics {
     result(status, route = { C: null, E: 0, R: 0 }) {
         if (!route || !this.valid || !this.state || !['success', 'failure'].includes(status) ||
             (this.state?.carrying && this.carryingMs === 0)) return null;
-        const G = this.carryingMs > 0 ? 100 * this.inBandMs / this.carryingMs : 0;
-        const W = 100 * this.insideNeutralMs / this.windowMs;
+        const G = this.carryingMs > 0 ? Math.min(100, 100 * this.inBandMs / this.carryingMs) : 0;
+        const W = Math.min(100, 100 * this.insideNeutralMs / this.windowMs);
         const S = status === 'success' ? 100 : 0;
         return { G, W, S, ...route, FIT: calculateFit(G, W, S, route.R), carrying_ms: this.carryingMs,
             in_band_ms: this.inBandMs, inside_neutral_ms: this.insideNeutralMs,
