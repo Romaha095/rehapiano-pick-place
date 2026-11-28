@@ -12,6 +12,13 @@ import { EvolutionStrategy } from './evolution-strategy.js';
 import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
 import { OBSTACLES, COLLISION_RULES } from './building-collisions.js';
 
+const DEVICE_FLIGHT_HORIZONTAL_RANGE_SCALE = 1.15;
+const DEVICE_FLIGHT_VERTICAL_MAX_SPEED = 240;
+export const DEVICE_FLIGHT_SPEEDS = Object.freeze({
+    maxSpeed: DEVICE_FLIGHT_VERTICAL_MAX_SPEED * DEVICE_FLIGHT_HORIZONTAL_RANGE_SCALE,
+    verticalMaxSpeed: DEVICE_FLIGHT_VERTICAL_MAX_SPEED,
+});
+
 /** Device input and calibration lifecycle, independent of the SVG scene. */
 export class HelicopterInput {
     constructor(flight, hand = 'left', adaptationOptions = {}) {
@@ -33,7 +40,8 @@ export class HelicopterInput {
         });
         this.baseZone = { ...this.attempt.zone };
         this.baseBounds = { ...flight.bounds };
-        this.movement = new MovementController({ commandGain: 2, commandDeadzoneScale: 0.25 });
+        this.movement = new MovementController({ commandGain: 2, commandDeadzoneScale: 0.25,
+            commandHorizontalRangeScale: DEVICE_FLIGHT_HORIZONTAL_RANGE_SCALE });
         this.force = new ForceController({ combinedCapture: true, retainCalibrationOnReconnect: true });
         this.pendingStart = null;
         this.connecting = false;
@@ -227,6 +235,7 @@ export class HelicopterInput {
         this.lastLogged = null;
         this.log('game_state', 'phase_change', { phase: 'flight_check',
             command_gain: this.movement.commandGain, command_deadzone_scale: this.movement.commandDeadzoneScale,
+            command_horizontal_range_scale: this.movement.commandHorizontalRangeScale,
             delivery_neutral_degrees: CARGO_RULES.deliveryNeutralRadians * 180 / Math.PI });
         return true;
     }
@@ -253,9 +262,11 @@ export class HelicopterInput {
         const calibration = JSON.parse(serializeCalibrationProfile(this.movement, this.force));
         return { mode: 'device', hand: this.hand, rules: { ...this.runtimeRules }, physics: { ...CARGO_PHYSICS_RULES },
             route_scoring: structuredClone(ROUTE_RULES), passage_rules: { ...PASSAGE_RULES }, obstacles: structuredClone(OBSTACLES), collision_rules: structuredClone(COLLISION_RULES), timeout_ms: this.attempt.timeoutMs,
-            zone: { ...this.baseZone }, flight: { max_speed: this.flight.maxSpeed, stale_ms: this.flight.staleMs,
+            zone: { ...this.baseZone }, flight: { max_speed: this.flight.maxSpeed,
+                vertical_max_speed: this.flight.verticalMaxSpeed, stale_ms: this.flight.staleMs,
                 bounds: { ...this.baseBounds }, command_gain: this.movement.commandGain,
-                command_deadzone_scale: this.movement.commandDeadzoneScale }, calibration: calibration.hands[this.hand] };
+                command_deadzone_scale: this.movement.commandDeadzoneScale,
+                command_horizontal_range_scale: this.movement.commandHorizontalRangeScale }, calibration: calibration.hands[this.hand] };
     }
 
     /** A recovery-neutral capture may change its reference, but never the frozen calibrated mapping. */

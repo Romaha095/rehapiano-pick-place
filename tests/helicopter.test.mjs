@@ -4,7 +4,7 @@ import test from 'node:test';
 // Only the SDK configuration reader needs a browser global for these logic checks.
 globalThis.window = { location: { search: '' } };
 const { HelicopterFlight } = await import('../assets/helicopter-flight.js');
-const { HelicopterInput } = await import('../assets/helicopter-input.js');
+const { DEVICE_FLIGHT_SPEEDS, HelicopterInput } = await import('../assets/helicopter-input.js');
 const { EventTypes } = await import('../js/game-events.js');
 const { ForceController } = await import('../assets/force.js');
 const { MovementController } = await import('../assets/movement.js');
@@ -20,7 +20,8 @@ const quaternion = (axis, angle) => {
 
 /** Drive the real controllers through all captures with deterministic synthetic samples. */
 function calibratedInput(hand = 'left', adaptationOptions = {}) {
-    const input = new HelicopterInput(newFlight(), hand, adaptationOptions);
+    const flight = new HelicopterFlight({ ...DEVICE_FLIGHT_SPEEDS, staleMs: 500 });
+    const input = new HelicopterInput(flight, hand, adaptationOptions);
     input.streamer.connected = true;
     input.events.start();
     let now = 100;
@@ -464,6 +465,7 @@ test('separate movement-test preview retains the original three-stage force proc
 
 test('flight detects small tilts previously inside the preview dead zone, while neutral stays stopped', () => {
     const { input, send, now } = calibratedInput();
+    input.start(now());
     const preview = new MovementController();
     preview.profiles.left.mapping = input.movement.profiles.left.mapping;
     const compare = (angle) => {
@@ -476,20 +478,40 @@ test('flight detects small tilts previously inside the preview dead zone, while 
     assert.equal(preview.command.x, 0);
     assert.ok(input.movement.command.x > 0);
     compare(0.03);
-    assert.ok(input.movement.command.x > preview.command.x * 2);
+    assert.ok(input.flight.vx > 240 * preview.command.x * 2);
     compare(0);
     assert.equal(input.movement.command.x, 0);
     assert.equal(input.movement.command.y, 0);
 });
 
-test('increased sensitivity retains the speed cap and records response settings', () => {
+test('device flight extends horizontal tilt and speed while retaining the vertical response', () => {
     const { input, send, now } = calibratedInput();
     input.start(now());
-    send(quaternion('Y', 0.3), 1200);
-    assert.equal(input.flight.vx, 240);
+    const { left, right, up, down, deadzoneX, deadzoneY } = input.movement.profiles.left.mapping;
+    for (const [sign, horizontalRange, verticalRange] of [[-1, left, up], [1, right, down]]) {
+        const xDeadzone = deadzoneX * 0.25;
+        const oldXSpan = (horizontalRange - xDeadzone) / 2;
+        for (const [spanScale, expectedSpeed] of [[0.5, 120], [1, 240], [1.1, 264], [1.15, 276], [1.2, 276]]) {
+            send(quaternion('Y', sign * (xDeadzone + oldXSpan * spanScale)), 1200);
+            assert.ok(Math.abs(input.flight.vx - sign * expectedSpeed) < 1e-9);
+        }
+        const yDeadzone = deadzoneY * 0.25;
+        const ySpan = (verticalRange - yDeadzone) / 2;
+        for (const [spanScale, expectedSpeed] of [[0.5, 120], [1, 240], [1.15, 240]]) {
+            send(quaternion('X', -sign * (yDeadzone + ySpan * spanScale)), 1200);
+            assert.ok(Math.abs(input.flight.vy - sign * expectedSpeed) < 1e-9);
+        }
+    }
+    input.flight.setCommand(1, 1);
+    assert.ok(Math.abs(input.flight.vx / 276 - Math.SQRT1_2) < 1e-9);
+    assert.ok(Math.abs(input.flight.vy / 240 - Math.SQRT1_2) < 1e-9);
     const start = input.events.events.find((event) => event.type === 'phase_change' && event.data.phase === 'flight_check');
     assert.equal(start.data.command_gain, 2);
     assert.equal(start.data.command_deadzone_scale, 0.25);
+    assert.equal(start.data.command_horizontal_range_scale, 1.15);
+    assert.equal(input.session.series.configuration.flight.command_horizontal_range_scale, 1.15);
+    assert.equal(input.session.series.configuration.flight.max_speed, 276);
+    assert.equal(input.session.series.configuration.flight.vertical_max_speed, 240);
 });
 
 for (const hand of ['left', 'right']) {
@@ -541,7 +563,7 @@ for (const heading of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
             multiplyQuaternion(quaternion('Y', 0.1), quaternion('X', 0.1)));
         for (let i = 0; i < 300; i++) send(diagonal);
         assert.ok(input.flight.vx > 0 && input.flight.vy < 0);
-        assert.ok(Math.abs(input.movement.command.x + input.movement.command.y) < 0.001);
+        assert.ok(Math.abs(input.flight.vx + input.flight.vy) < 0.24);
         assert.deepEqual(input.movement.profiles.left.mapping.neutral.map((value) => Math.round(value * 1e8)),
             Object.values(neutral).map((value) => Math.round(value * 1e8)));
         send(neutral);

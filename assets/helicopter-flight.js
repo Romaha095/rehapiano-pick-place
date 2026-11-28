@@ -1,8 +1,11 @@
 /** Flight state in logical scene pixels; independent of SVG and rendering frequency. */
 export class HelicopterFlight {
-    constructor({ maxSpeed, staleMs }) {
-        if (!(maxSpeed > 0) || !(staleMs > 0)) throw new Error('Invalid flight settings');
+    constructor({ maxSpeed, verticalMaxSpeed = maxSpeed, staleMs }) {
+        if (!(maxSpeed > 0) || !(verticalMaxSpeed > 0 && verticalMaxSpeed <= maxSpeed) || !(staleMs > 0)) {
+            throw new Error('Invalid flight settings');
+        }
         this.maxSpeed = maxSpeed;
+        this.verticalMaxSpeed = verticalMaxSpeed;
         this.staleMs = staleMs;
         this.x = 0;
         this.y = 0;
@@ -43,9 +46,9 @@ export class HelicopterFlight {
             this.stop();
             return;
         }
-        const scale = this.maxSpeed / Math.max(1, Math.hypot(x, y));
-        this.vx = x * scale;
-        this.vy = y * scale;
+        const magnitude = Math.max(1, Math.hypot(x, y));
+        this.vx = x * (this.maxSpeed / magnitude);
+        this.vy = y * (this.verticalMaxSpeed / magnitude);
     }
 
     /** Advance using monotonic elapsed time. Never integrate across an expired input gap. */

@@ -142,7 +142,7 @@ export class HelicopterAttempt {
             const previousContacts = this.collisions.contacts;
             details.push(...contactDetails(bodies));
             const changed = this.collisions.observe(now, [...hits], details,
-                { x: flight.vx / flight.maxSpeed, y: flight.vy / flight.maxSpeed });
+                { x: flight.vx / flight.maxSpeed, y: flight.vy / flight.verticalMaxSpeed });
             this.logContactDetails();
             if (attached) {
                 this.observeRoute(now, details);

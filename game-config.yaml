@@ -264,10 +264,12 @@ device:
     standalone_hold_control: false
   down_calibration: mirrored_from_up
   flight_check:
-    maximum_speed_scene_units_per_second: 240
+    maximum_speed_scene_units_per_second: 276
+    vertical_maximum_speed_scene_units_per_second: 240
     command_gain: 2
     command_deadzone_scale: 0.25
-    diagonal_speed: capped_at_maximum
+    command_horizontal_range_scale: 1.15
+    diagonal_speed: capped_in_normalized_command_space
     neutral: immediate_stop
     input_gap_ms: 500
     bounds: complete_helicopter_rotors_rope_and_hook

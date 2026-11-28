@@ -2,7 +2,7 @@ import { ROUTE_RULES } from './route-quality.js';
 import { setUiText } from './ui-text.js';
 import { i18n, t } from '../js/translations.js';
 import { HelicopterFlight } from './helicopter-flight.js';
-import { HelicopterInput } from './helicopter-input.js';
+import { DEVICE_FLIGHT_SPEEDS, HelicopterInput } from './helicopter-input.js';
 import { HelicopterRenderer } from './helicopter-renderer.js';
 import { CARGO_RULES } from './helicopter-attempt.js';
 import { updateDeliveryCoach, renderDeliveryMotion } from './delivery-coach.js';
@@ -27,7 +27,7 @@ async function initializeFlight() {
         element.title = t(element.dataset.i18nTitle);
     });
 
-    const flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
+    const flight = new HelicopterFlight({ ...DEVICE_FLIGHT_SPEEDS, staleMs: 500 });
     const hand = new URLSearchParams(window.location.search).get('hand') === 'right' ? 'right' : 'left';
     const input = new HelicopterInput(flight, hand, ADAPTATION_OPTIONS);
     const keyboard = new KeyboardSimulation();
@@ -320,7 +320,7 @@ async function initializeFlight() {
             input.log('visual_stimulus', 'cue_instruction', { instruction: cueKey });
             lastCue = cue;
         }
-        const command = { x: flight.vx / flight.maxSpeed, y: flight.vy / flight.maxSpeed };
+        const command = { x: flight.vx / flight.maxSpeed, y: flight.vy / flight.verticalMaxSpeed };
         const directions = [];
         if (command.x !== 0) directions.push(t(command.x > 0 ? 'movement.step.right' : 'movement.step.left'));
         if (command.y !== 0) directions.push(t(command.y > 0 ? 'movement.step.down' : 'movement.step.up'));
@@ -332,7 +332,6 @@ async function initializeFlight() {
             lastForce = reading.value;
         } else if (reading.kind !== 'calibrated') lastForce = null;
         if (flight.running) {
-            const command = { x: flight.vx / flight.maxSpeed, y: flight.vy / flight.maxSpeed };
             const neutral = command.x === 0 && command.y === 0;
             if (!lastTilt || neutral !== lastTilt.neutral || Math.hypot(command.x - lastTilt.x, command.y - lastTilt.y) >= 0.05) {
                 input.log('user_input', neutral ? 'hand_stable' : 'hand_tilt', { x: command.x, y: command.y, neutral }, true);

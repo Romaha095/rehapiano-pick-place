@@ -63,14 +63,17 @@ export class MovementController {
      * @param {Object} options
      * @param {number} options.commandGain - Gain for flight commands; preview position is unchanged.
      * @param {number} options.commandDeadzoneScale - Fraction of the calibrated dead zone for commands.
+     * @param {number} options.commandHorizontalRangeScale - Scale for horizontal tilt beyond the command dead zone.
      */
-    constructor({ commandGain = 1, commandDeadzoneScale = 1 } = {}) {
+    constructor({ commandGain = 1, commandDeadzoneScale = 1, commandHorizontalRangeScale = 1 } = {}) {
         if (!Number.isFinite(commandGain) || commandGain <= 0 ||
-            !Number.isFinite(commandDeadzoneScale) || commandDeadzoneScale <= 0) {
+            !Number.isFinite(commandDeadzoneScale) || commandDeadzoneScale <= 0 ||
+            !Number.isFinite(commandHorizontalRangeScale) || commandHorizontalRangeScale <= 0) {
             throw new Error('Invalid movement response settings');
         }
         this.commandGain = commandGain;
         this.commandDeadzoneScale = commandDeadzoneScale;
+        this.commandHorizontalRangeScale = commandHorizontalRangeScale;
         this.profiles = { left: { poses: {} }, right: { poses: {} } };
         this.capture = null;
         this.lastSeen = { left: -Infinity, right: -Infinity };
@@ -145,14 +148,16 @@ export class MovementController {
         this.tilt ??= { x: 0, y: 0 };
         this.tilt.x = horizontal;
         this.tilt.y = vertical;
-        const target = (value, positive, negative, deadzone) => {
+        const target = (value, positive, negative, deadzone, rangeScale = 1) => {
             const magnitude = Math.abs(value);
             if (magnitude <= deadzone) return 0;
-            return Math.sign(value) * Math.min(1, (magnitude - deadzone) / ((value > 0 ? positive : negative) - deadzone));
+            const range = (value > 0 ? positive : negative) - deadzone;
+            return Math.sign(value) * Math.min(1, (magnitude - deadzone) / (range * rangeScale));
         };
         const x = target(horizontal, mapping.right, mapping.left, mapping.deadzoneX);
         const y = target(vertical, mapping.down, mapping.up, mapping.deadzoneY);
-        const commandX = target(horizontal, mapping.right, mapping.left, mapping.deadzoneX * this.commandDeadzoneScale);
+        const commandX = target(horizontal, mapping.right, mapping.left,
+            mapping.deadzoneX * this.commandDeadzoneScale, this.commandHorizontalRangeScale);
         const commandY = target(vertical, mapping.down, mapping.up, mapping.deadzoneY * this.commandDeadzoneScale);
         this.command.x = Math.max(-1, Math.min(1, commandX * this.commandGain));
         this.command.y = Math.max(-1, Math.min(1, commandY * this.commandGain));
