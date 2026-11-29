@@ -14,7 +14,7 @@ const movementKeys = {
 /** Lightweight keyboard-only attempts; no device samples, profiles, series or adaptation. */
 export class KeyboardSimulation {
     constructor(course = MEDIUM_COURSE) {
-        this.flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
+        this.flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500, scene: course.scene });
         this.keys = new Set();
         this.events = new GameEventsLogger();
         this.attempt = new HelicopterAttempt(this.flight, (category, type, data) => {

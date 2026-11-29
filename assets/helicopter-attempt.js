@@ -26,14 +26,14 @@ export class HelicopterAttempt {
         this.phase = 'idle';
         this.cargo = { x: -47, y: 508 - COLLISION_RULES.cargoHalfSize };
         this.course = course;
-        this.physics = new CargoPhysics(this.cargo, course.landingSurfaces);
+        this.physics = new CargoPhysics(this.cargo, course.landingSurfaces, course.scene);
         this.physics.constrainAngle = (previous, target) =>
             constrainSwing(this.physics, previous, target, CARGO_PHYSICS_RULES.ropeLength, this.course.obstacles);
         this.collisions = new CollisionTracker(0);
         this.passages = new ObstaclePassages(course.obstacles, course.routeObstacles);
         this.route = new RouteQuality(null);
         this.flight.resolveMotion = (from, to) => this.resolveMotion(from, to);
-        this.zone = { x: 1295, y: 408, width: 120, height: 120 };
+        this.zone = course.defaultZone;
         this.windowStartedAt = null;
         this.windowComplete = false;
         this.lastNow = 0;
@@ -59,9 +59,10 @@ export class HelicopterAttempt {
         if (this.physics.mode === 'falling') this.event('visual_stimulus', 'animation_end', { target: 'cargo', animation: 'fall', reason: 'restart' });
         this.id++;
         this.context = context;
+        if (context.zone) this.zone = Object.freeze({ ...context.zone });
+        else if (course !== this.course) this.zone = course.defaultZone;
         this.course = course;
         this.rules = { ...CARGO_RULES, ...context.configuration?.rules };
-        if (context.zone) this.zone = Object.freeze({ ...context.zone });
         this.phase = 'pickup';
         this.startedAt = now;
         this.lastNow = now;
@@ -81,6 +82,7 @@ export class HelicopterAttempt {
         this.cargo.x = -47;
         this.cargo.y = 508 - COLLISION_RULES.cargoHalfSize;
         this.physics.landingSurfaces = course.landingSurfaces;
+        this.physics.scene = course.scene;
         this.physics.reset();
         this.collisions = new CollisionTracker(now);
         this.passages = new ObstaclePassages(course.obstacles, course.routeObstacles);

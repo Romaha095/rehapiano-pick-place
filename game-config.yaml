@@ -103,9 +103,11 @@ parameters:
 scene:
   logical_left: -560
   logical_top: -180
-  logical_width: 2400
+  logical_width: 2580
   logical_height: 1080
-  initial_positions: outer_buildings_and_attached_layout_shifted_outward_by_300
+  initial_positions: shared_structural_course_layout
+  delivery_building: {x: 1600, y: 508, width: 250, height: 154}
+  delivery_zone: {x: 1665, y: 408, width: 120, height: 120}
   initial_helicopter: over_cargo_A_unattached
   central_building: retained_solid_obstacle
   remaining_buildings: solid_obstacles
@@ -131,13 +133,14 @@ scene:
     course: MEDIUM
     construction_decor: collides_as_supporting_building_ground_or_scaffolding
     city_skyline: background_only
-    surfaces: [three_buildings, visible_ground, scaffolding, crane_mast, crane_boom, two_suspended_modules]
+    surfaces: active_course_collision_rectangles
     crane:
-      mast: {x: 1730, y: -140, width: 40, height: 802}
-      boom: {x: 155, y: -60, width: 1635, height: 30}
+      mast: {x: 1900, y: -140, width: 40, height: 802}
+      boom: {x: 155, y: -60, width: 1805, height: 30}
       first_module: {id: crane-beam-1, x: 185, y: 18.126, width: 100, height: 71.874}
-      second_module: {id: crane-beam-2, x: 1010, y: 168.126, width: 130, height: 71.874}
+      second_module: {id: crane-beam-2, x: 1010, y: 158.126, width: 130, height: 71.874}
       cables: decorative_non_colliding
+    hard_building: {id: building-over-2, x: 1375, y: 340, width: 100, height: 322}
     ground_y_scene_units: 662
     ground_spans_full_map_width: true
     bodies: [helicopter_visible_bounds_without_padding, attached_cargo, attached_rope_segment]
@@ -159,11 +162,29 @@ scene:
     scoring_effect: route_C_with_pickup_immunity_and_permitted_B_cargo_roof_exemptions
     reset: each_attempt
     modes: [device, simulation]
+  geometry_mutation:
+    genotype_version: 2
+    layout_version: 3
+    course_level: 1
+    minimum_clearance_scene_units: 20
+    source: explicit_development_request
+    effective: next_series
+    genes:
+      firstModuleBottom: {start: 90, min: 70, max: 110, step: 10, harder: increase}
+      secondModuleBottom: {start: 230, min: 220, max: 240, step: 10, harder: increase}
+      secondModuleX: {start: 1010, min: 990, max: 1030, step: 10, harder: decrease}
+      buildingHeight: {start: 322, min: 302, max: 342, step: 10, harder: increase}
+      courseLevel: {start: 1, min: 0, max: 2, step: 1, harder: increase}
   passages:
     module: assets/obstacle-passages.js
     version: 3
     required_role: route_obstacle
     tracked_obstacles: [crane-beam-1, building-middle, crane-beam-2]
+    expected_route_order: [below, above, below]
+    levels:
+      EASY: {level: 0, obstacles: [crane-beam-1, building-middle], expected_routes: [below, above]}
+      MEDIUM: {level: 1, obstacles: [crane-beam-1, building-middle, crane-beam-2], expected_routes: [below, above, below]}
+      HARD: {level: 2, obstacles: [crane-beam-1, building-middle, crane-beam-2, building-over-2], expected_routes: [below, above, below, above]}
     collision_only_roles: [pickup, delivery, support, boundary, decoration]
     stop: first_carried_cargo_center_arrival_in_B_or_attempt_end
     start: confirmed_pickup
@@ -172,7 +193,6 @@ scene:
     retreat_distance_scene_units: 24
     completion: entire_hull_cargo_and_rope_clear_group_in_expected_direction_and_route
     route_types: [above, below, mixed]
-    expected_route_order: [below, above, below]
     ground_tracked: false
     path_reference: helicopter_origin_actual_resolved_translation
     storage: per_obstacle_aggregates_and_last_episode

@@ -7,9 +7,10 @@ const { ropeLength, gravity, damping, maximumAngle, stepSeconds } = CARGO_PHYSIC
 
 /** A damped fixed-length pendulum and a post-release fall in logical scene units. */
 export class CargoPhysics {
-    constructor(cargo, landingSurfaces = BASELINE_COURSE.landingSurfaces) {
+    constructor(cargo, landingSurfaces = BASELINE_COURSE.landingSurfaces, scene = BASELINE_COURSE.scene) {
         this.cargo = cargo;
         this.landingSurfaces = landingSurfaces;
+        this.scene = scene;
         this.reset();
     }
 
@@ -92,14 +93,16 @@ export class CargoPhysics {
         if (this.mode !== 'falling' || now <= this.lastTime) return false;
         let remaining = Math.min((now - this.lastTime) / 1000, 0.5);
         this.lastTime = now;
+        const half = COLLISION_RULES.cargoHalfSize;
+        const left = this.scene.left + half;
+        const right = this.scene.right - half;
         while (remaining > 1e-9) {
             const step = Math.min(stepSeconds, remaining);
-            const half = COLLISION_RULES.cargoHalfSize;
             const previousBottom = this.cargo.y + half;
             this.vy += gravity * step;
-            this.cargo.x = Math.max(-560 + half, Math.min(1840 - half, this.cargo.x + this.vx * step));
+            this.cargo.x = Math.max(left, Math.min(right, this.cargo.x + this.vx * step));
             this.cargo.y += this.vy * step;
-            if (this.cargo.x === -560 + half || this.cargo.x === 1840 - half) this.vx = 0;
+            if (this.cargo.x === left || this.cargo.x === right) this.vx = 0;
             const surface = this.landingSurfaces.find((item) => this.vy >= 0 && this.cargo.x >= item.left && this.cargo.x <= item.right &&
                 previousBottom <= item.y && this.cargo.y + half >= item.y);
             if (surface) {

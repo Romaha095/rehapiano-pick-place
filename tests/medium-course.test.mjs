@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { COLLISION_RULES, cargoBox, hullBox, overlaps } from '../assets/building-collisions.js';
 import { CARGO_PHYSICS_RULES } from '../assets/cargo-physics.js';
 import { MEDIUM_COURSE } from '../assets/course-geometry.js';
+import { freeAtCut } from '../assets/course-validation.js';
 import { HelicopterAttempt } from '../assets/helicopter-attempt.js';
 import { HelicopterFlight } from '../assets/helicopter-flight.js';
 import { POSITION_OFFSETS } from '../assets/helicopter-session.js';
@@ -19,19 +20,6 @@ const gates = passageIds.map((id) => {
     return x + width / 2 + 47;
 });
 const epsilon = 1e-6;
-
-/** Complement of all blocked vertical intervals at a continuous cut in the configuration space. */
-function freeAtCut(x, rectangles, { minY, maxY }) {
-    const blocked = rectangles.filter((rect) => rect.left < x && x < rect.right).sort((a, b) => a.top - b.top);
-    const gaps = [];
-    let top = minY;
-    for (const rect of blocked) {
-        if (rect.top > top && top < maxY) gaps.push([top, Math.min(maxY, rect.top)]);
-        top = Math.max(top, rect.bottom);
-    }
-    if (top < maxY) gaps.push([top, maxY]);
-    return gaps;
-}
 
 test('MEDIUM has clearance and each vertical cut enforces its designated side', () => {
     const flight = new HelicopterFlight({ maxSpeed: 276, verticalMaxSpeed: 240, staleMs: 500 });

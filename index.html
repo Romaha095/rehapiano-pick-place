@@ -167,26 +167,27 @@
                     </div>
                     <p id="coach-hint" class="sr-only"></p>
                 </section>
-                <svg id="rescue-scene" class="rescue-scene" viewBox="-560 -342 2400 1080" role="img" data-i18n-label="helicopter.scene">
+                <svg id="rescue-scene" class="rescue-scene" viewBox="-560 -342 2580 1080" role="img" data-i18n-label="helicopter.scene">
                     <g aria-hidden="true">
-                        <rect x="-560" y="-180" width="2400" height="1080" fill="#fbfcfa"/>
+                        <rect id="scene-background" x="-560" y="-180" width="2580" height="1080" fill="#fbfcfa"/>
                         <rect id="ground" fill="#f0f3f0"/>
                         <g class="construction-decor" pointer-events="none">
                             <image href="construction-svg-assets/decor/city-skyline.svg" x="-560" y="397" width="800" height="265" preserveAspectRatio="none"/>
                             <image href="construction-svg-assets/decor/city-skyline.svg" x="240" y="397" width="800" height="265" preserveAspectRatio="none"/>
-                            <image href="construction-svg-assets/decor/city-skyline.svg" x="1040" y="397" width="800" height="265" preserveAspectRatio="none"/>
+                            <image id="skyline-right" href="construction-svg-assets/decor/city-skyline.svg" x="1040" y="397" width="980" height="265" preserveAspectRatio="none"/>
                             <image id="fence-left" href="construction-svg-assets/decor/construction-fence.svg"/>
                             <image id="fence-middle" href="construction-svg-assets/decor/construction-fence.svg"/>
                             <image id="fence-right" href="construction-svg-assets/decor/construction-fence.svg"/>
                         </g>
-                        <path d="M-560 663H1840" stroke="#dee5e1" stroke-width="2"/>
+                        <path id="scene-horizon" d="M-560 663H2020" stroke="#dee5e1" stroke-width="2"/>
                         <g fill="#e0e6e3">
                             <ellipse cx="-45" cy="666" rx="137" ry="7"/>
                             <ellipse cx="640" cy="666" rx="137" ry="7"/>
-                            <ellipse cx="1355" cy="666" rx="137" ry="7"/>
+                            <ellipse id="delivery-shadow" cx="1725" cy="666" rx="137" ry="7"/>
                         </g>
                         <image id="building-a" href="assets/images/helicopter/building-low.svg" preserveAspectRatio="none"/>
-                        <image id="building-middle" href="assets/images/helicopter/building-tall.svg"/>
+                        <image id="building-middle" href="assets/images/helicopter/building-tall.svg" preserveAspectRatio="none"/>
+                        <image id="building-over-2" href="assets/images/helicopter/building-tall.svg" preserveAspectRatio="none" display="none"/>
                         <image id="building-b" href="assets/images/helicopter/building-low.svg" preserveAspectRatio="none"/>
                         <g class="construction-decor" pointer-events="none">
                             <image id="pickup-vent" href="construction-svg-assets/obstacles/roof-ventilation.svg"/>
@@ -214,20 +215,27 @@
                         </g>
                         <image id="crane-mast" href="assets/images/helicopter/crane-mast.svg"/>
                         <image id="crane-boom" href="assets/images/helicopter/crane-boom.svg" preserveAspectRatio="none"/>
-                        <image id="crane-rig" href="assets/images/helicopter/crane-rig.svg"/>
+                        <image id="crane-rig" href="assets/images/helicopter/crane-rig.svg?v=2"/>
                         <path id="crane-stay" fill="none" stroke="#7e8b8e" stroke-width="2"/>
                         <path id="crane-cables-1" fill="none" stroke="#667c84" stroke-width="2"/>
                         <image id="crane-hook-1" href="assets/images/helicopter/crane-hook.svg"/>
                         <image id="crane-beam-1" href="construction-svg-assets/obstacles/construction-module.svg" preserveAspectRatio="none"/>
-                        <path id="crane-cables-2" fill="none" stroke="#667c84" stroke-width="2"/>
-                        <image id="crane-hook-2" href="assets/images/helicopter/crane-hook.svg"/>
-                        <image id="crane-beam-2" href="construction-svg-assets/obstacles/construction-module.svg" preserveAspectRatio="none"/>
+                        <g id="crane-trolley-2" display="none">
+                            <circle cx="-14" cy="0" r="5" fill="#586b72"/>
+                            <circle cx="14" cy="0" r="5" fill="#586b72"/>
+                            <path d="M-21 6H21V30H-21Z" fill="#d9a745" stroke="#8f733e" stroke-width="2"/>
+                            <path d="M-16 16H16" stroke="#f7d486" stroke-width="3"/>
+                            <circle cy="23" r="4" fill="#60747b"/>
+                        </g>
+                        <path id="crane-cables-2" fill="none" stroke="#667c84" stroke-width="2" display="none"/>
+                        <image id="crane-hook-2" href="assets/images/helicopter/crane-hook.svg" display="none"/>
+                        <image id="crane-beam-2" href="construction-svg-assets/obstacles/construction-module.svg" preserveAspectRatio="none" display="none"/>
                         <rect class="pickup-zone" x="-109" y="425" width="124" height="98"/>
-                        <rect id="delivery-zone" class="delivery-zone" x="1295" y="408" width="120" height="120"/>
+                        <rect id="delivery-zone" class="delivery-zone" x="1665" y="408" width="120" height="120"/>
                         <text class="zone-letter pickup-letter" x="-103" y="410">A</text>
-                        <text id="delivery-letter" class="zone-letter delivery-letter" x="1301" y="393">B</text>
+                        <text id="delivery-letter" class="zone-letter delivery-letter" x="1671" y="393">B</text>
                         <text class="zone-caption" x="-45" y="696" data-i18n="helicopter.pickup_zone"></text>
-                        <text id="delivery-caption" class="zone-caption" x="1355" y="696" data-i18n="helicopter.delivery_zone"></text>
+                        <text id="delivery-caption" class="zone-caption" x="1725" y="696" data-i18n="helicopter.delivery_zone"></text>
                         <g id="cargo">
                             <image id="cargo-image" href="assets/images/cargo/cargo-concrete-block.svg?v=2" x="-78.2" y="447.2" width="62.4" height="62.4"/>
                             <g id="pickup-marker">

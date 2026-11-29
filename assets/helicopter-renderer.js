@@ -40,11 +40,24 @@ export class HelicopterRenderer {
     /** Update course artwork only when the immutable geometry changes. */
     applyCourse(course) {
         if (this.course === course) return;
+        if (this.course) {
+            const visibleIds = new Set(course.visuals.map((part) => part.id));
+            for (const { id } of this.course.visuals) {
+                if (!visibleIds.has(id)) {
+                    const element = this.root.getElementById(id);
+                    element?.setAttribute('display', 'none');
+                    element?.setAttribute('data-collision', 'false');
+                }
+            }
+        }
         this.course = course;
+        const { left, right, top, height } = course.scene;
+        this.root.getElementById('rescue-scene')?.setAttribute('viewBox', `${left} ${top} ${right - left} ${height}`);
         this.collisionParts = [];
         for (const { id, attributes, collisionOwner } of course.visuals) {
             const element = this.root.getElementById(id);
             if (!element) continue;
+            element.setAttribute('display', 'inline');
             for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
             if (collisionOwner) {
                 if (collisionOwner !== id) element.setAttribute('data-collision-owner', collisionOwner);
@@ -93,13 +106,11 @@ export class HelicopterRenderer {
         this.hook.setAttribute('y', String(hookY - 21));
         this.hook.setAttribute('transform', `rotate(${-angle * 180 / Math.PI} ${hookX} ${hookY})`);
         this.zone.setAttribute('data-state', attempt?.result?.status || (attempt?.inside() ? 'inside' : 'waiting'));
-        if (attempt) {
-            const zone = attempt.zone;
-            for (const key of ['x', 'y', 'width', 'height']) this.zone.setAttribute(key, String(zone[key]));
-            this.deliveryLetter.setAttribute('x', String(zone.x + 6));
-            this.deliveryLetter.setAttribute('y', String(zone.y - 15));
-            this.deliveryCaption.setAttribute('x', String(zone.x + zone.width / 2));
-        }
+        const zone = attempt?.zone ?? course.defaultZone;
+        for (const key of ['x', 'y', 'width', 'height']) this.zone.setAttribute(key, String(zone[key]));
+        this.deliveryLetter.setAttribute('x', String(zone.x + 6));
+        this.deliveryLetter.setAttribute('y', String(zone.y - 15));
+        this.deliveryCaption.setAttribute('x', String(zone.x + zone.width / 2));
         const progress = attempt ? attempt.progress * 100 : 0;
         this.window.hidden = true; // The large coach ring now presents preparation and measured-window progress.
         this.progress.setAttribute('aria-valuenow', String(Math.round(progress)));

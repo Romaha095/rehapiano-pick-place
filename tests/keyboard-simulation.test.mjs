@@ -26,7 +26,7 @@ function run() {
 
 function flyToDelivery(r) {
     for (const [key, duration] of [['KeyW', 600], ['KeyD', 1840], ['KeyW', 440],
-        ['KeyD', 2040], ['KeyS', 1000], ['KeyD', 1960]]) {
+        ['KeyD', 2040], ['KeyS', 1000], ['KeyD', 3500]]) {
         r.key(key); r.advance(duration); r.key(key, false);
     }
     r.advance(4000);

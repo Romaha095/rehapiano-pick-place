@@ -30,6 +30,7 @@
     "collision.side.right": "right face",
     "obstacle.building-a": "Building A",
     "obstacle.building-middle": "Middle building",
+    "obstacle.building-over-2": "Second building",
     "obstacle.building-b": "Building B",
     "obstacle.ground": "Ground",
     "obstacle.crane-mast": "Crane mast",

@@ -28,8 +28,12 @@ async function initializeFlight() {
     });
 
     const flight = new HelicopterFlight({ ...DEVICE_FLIGHT_SPEEDS, staleMs: 500 });
-    const hand = new URLSearchParams(window.location.search).get('hand') === 'right' ? 'right' : 'left';
+    const launch = new URLSearchParams(window.location.search);
+    const hand = launch.get('hand') === 'right' ? 'right' : 'left';
     const input = new HelicopterInput(flight, hand, ADAPTATION_OPTIONS);
+    if (launch.get('dev') === 'true' && launch.has('course_gene')) {
+        input.requestCourseMutation(launch.get('course_gene'), launch.get('course_direction'));
+    }
     const keyboard = new KeyboardSimulation();
     const renderer = new HelicopterRenderer(document, {
         reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,

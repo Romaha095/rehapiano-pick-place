@@ -23,7 +23,7 @@ const quaternion = (axis, angle) => {
 
 /** Drive the real controllers through all captures with deterministic synthetic samples. */
 function calibratedInput(hand = 'left', adaptationOptions = {}, course = BASELINE_COURSE) {
-    const flight = new HelicopterFlight({ ...DEVICE_FLIGHT_SPEEDS, staleMs: 500 });
+    const flight = new HelicopterFlight({ ...DEVICE_FLIGHT_SPEEDS, staleMs: 500, scene: course.scene });
     const input = new HelicopterInput(flight, hand, adaptationOptions, course);
     input.streamer.connected = true;
     input.events.start();
@@ -145,6 +145,120 @@ test('a MEDIUM series distinguishes repeated first-passage trouble from unreache
     assert.ok(observed.length >= 4);
     assert.ok(observed.every((entry) => entry.data.hand === 'right' && Number.isFinite(entry.frame_id)));
 });
+
+for (const [hand, finishCandidate] of [['left', true], ['right', false]]) {
+    test(`${hand}: explicit MEDIUM mutation applies only on Next series and locks all three slots and retries`, () => {
+        const { input, send, now } = calibratedInput(hand, { ...ADAPTATION_OPTIONS, seed: 1 }, MEDIUM_COURSE);
+        assert.equal(input.requestCourseMutation('secondModuleBottom', 'harder'), true);
+        assert.equal(input.start(now()), true);
+        for (let i = 0; i < 180 && !input.attempt.active; i++) send();
+        assert.ok(input.attempt.active);
+        const parent = input.session.series;
+        assert.equal(input.requestCourseMutation('buildingHeight', 'harder'), false);
+        const timeout = () => {
+            send();
+            input.attempt.timeout(now());
+            assert.equal(input.attempt.result.reason, 'timeout');
+        };
+        for (let i = 0; i < 3; i++) {
+            timeout();
+            if (i < 2) assert.equal(input.restart(now()), true);
+        }
+        assert.equal(input.course, MEDIUM_COURSE);
+        assert.equal(input.session.current.course_mutation, undefined);
+        assert.equal(input.adaptation.pending, null);
+        assert.equal(input.nextSeries(now() - 1), false);
+        assert.equal(input.course, MEDIUM_COURSE);
+        assert.equal(input.nextSeries(now()), true);
+
+        const candidate = input.course;
+        const series = input.session.series;
+        assert.equal(candidate.config.genotype.secondModuleBottom, 240);
+        assert.equal(input.attempt.course, candidate);
+        assert.equal(input.attempt.physics.landingSurfaces, candidate.landingSurfaces);
+        assert.deepEqual(series.configuration, { ...parent.configuration, course_config: candidate.config, obstacles: candidate.obstacles });
+        assert.deepEqual(series.position_sequence, parent.position_sequence);
+        const record = input.session.current.course_mutation;
+        assert.equal(record.decision, 'applied');
+        assert.deepEqual(record.feasibility.positions.map(({ zone }) => zone), series.position_sequence.zones);
+        assert.equal(input.events.events.filter((entry) => entry.type === 'difficulty_changed' &&
+            entry.data.component === 'course_geometry').length, 1);
+
+        input.stop('focus_lost', now());
+        assert.equal(input.restart(now()), true);
+        assert.equal(input.attempt.context.try_number, 2);
+        assert.equal(input.attempt.course, candidate);
+        assert.equal(input.endSession(NaN), false);
+        assert.equal(input.attempt.course, candidate);
+        assert.equal(input.attempt.active, true);
+        if (finishCandidate) {
+            for (let i = 0; i < 3; i++) {
+                assert.equal(input.attempt.course, candidate);
+                assert.deepEqual(input.attempt.zone, series.position_sequence.zones[i]);
+                timeout();
+                if (i < 2) assert.equal(input.restart(now()), true);
+            }
+        }
+        assert.equal(input.endSession(now()), true);
+        const session = JSON.parse(input.session.exportJson()).sessions[0];
+        assert.equal(session.course_mutation.decision, finishCandidate ? 'applied' : 'cancelled');
+        assert.equal(input.course, finishCandidate ? candidate : MEDIUM_COURSE);
+        assert.equal(input.attempt.course, input.course);
+        assert.equal(session.series.length, finishCandidate ? 2 : 1);
+    });
+}
+
+test('an invalid explicit geometry change retains the parent at Next series and records the rejection', () => {
+    const { input, send, now } = calibratedInput('left', { seed: 1 }, MEDIUM_COURSE);
+    input.requestCourseMutation('ropeLength', 'harder');
+    assert.equal(input.start(now()), true);
+    for (let i = 0; i < 180 && !input.attempt.active; i++) send();
+    const parent = input.session.series.configuration;
+    for (let i = 0; i < 3; i++) {
+        send();
+        input.attempt.timeout(now());
+        if (i < 2) assert.equal(input.restart(now()), true);
+    }
+    assert.equal(input.nextSeries(now()), true);
+    assert.equal(input.course, MEDIUM_COURSE);
+    assert.deepEqual(input.session.series.configuration, parent);
+    assert.equal(input.session.current.course_mutation.decision, 'rejected');
+    assert.equal(input.session.current.course_mutation.reason, 'inactive_gene');
+    assert.equal(input.session.current.course_mutation.candidate_series_id, null);
+});
+
+for (const [hand, direction, level, routeIds] of [
+    ['left', 'easier', 0, ['crane-beam-1', 'building-middle']],
+    ['right', 'harder', 2, ['crane-beam-1', 'building-middle', 'crane-beam-2', 'building-over-2']],
+]) {
+    test(`${hand}: Next series applies the requested adjacent layout with the same goals`, () => {
+        const { input, send, now } = calibratedInput(hand, { ...ADAPTATION_OPTIONS, seed: 1 }, MEDIUM_COURSE);
+        assert.equal(input.requestCourseMutation('courseLevel', direction), true);
+        assert.equal(input.start(now()), true);
+        for (let i = 0; i < 180 && !input.attempt.active; i++) send();
+        assert.equal(input.attempt.active, true);
+        const parent = input.session.series;
+        for (let i = 0; i < 3; i++) {
+            send();
+            input.attempt.timeout(now());
+            if (i < 2) assert.equal(input.restart(now()), true);
+        }
+        assert.equal(input.course, MEDIUM_COURSE);
+        assert.equal(input.nextSeries(now()), true);
+        const candidate = input.course;
+        assert.equal(candidate.config.genotype.courseLevel, level);
+        assert.equal(input.attempt.course, candidate);
+        assert.deepEqual(input.session.series.position_sequence, parent.position_sequence);
+        assert.deepEqual(input.attempt.passages.entries.map(({ obstacle }) => obstacle.id), routeIds);
+        assert.deepEqual(input.session.current.course_mutation.feasibility.passage_order, routeIds);
+        input.stop('focus_lost', now());
+        assert.equal(input.restart(now()), true);
+        assert.equal(input.attempt.context.try_number, 2);
+        assert.equal(input.attempt.course, candidate);
+        assert.equal(input.endSession(now()), true);
+        assert.equal(input.course, MEDIUM_COURSE);
+    });
+}
 
 test('three actual attempt results advance slots once, preserve zone/config snapshots and wait for Next series', () => {
     const { input, send, now } = calibratedInput();

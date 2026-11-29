@@ -12,17 +12,40 @@ const baseline = {
     scaffolding: { x: 250, y: 416 },
 };
 
-const medium = {
-    ...baseline,
-    version: 2,
-    structures: [
-        ...baseline.structures.filter((part) => !['crane-boom', 'crane-beam'].includes(part.id)),
-        { id: 'crane-boom', role: 'support', passageGroup: 'building-middle', x: 155, y: -60, width: 1635, height: 30 },
-        { id: 'crane-beam-1', role: 'route_obstacle', expectedRoute: 'below', x: 185, y: 18.126, width: 100, height: 71.874 },
-        { id: 'crane-beam-2', role: 'route_obstacle', expectedRoute: 'below', x: 1010, y: 168.126, width: 130, height: 71.874 },
-    ],
-    scaffolding: { ...baseline.scaffolding, id: 'scaffolding', passageGroup: 'crane-beam-1' },
-};
+export const MEDIUM_GENOTYPE = Object.freeze({
+    version: 2, courseLevel: 1, firstModuleBottom: 90, secondModuleBottom: 230, secondModuleX: 1010, buildingHeight: 322,
+});
+
+export const COURSE_LEVELS = Object.freeze(['EASY', 'MEDIUM', 'HARD']);
+const moduleHeight = 71.874;
+
+const sharedStructures = baseline.structures.filter((part) => !['crane-boom', 'crane-beam'].includes(part.id)).map((part) => {
+    if (part.id === 'ground') return { ...part, width: 2580 };
+    if (part.id === 'building-b') return { ...part, x: 1600 };
+    if (part.id === 'crane-mast') return { ...part, x: 1900 };
+    return part;
+});
+
+/** Resolve the nested course genotype into the geometry shared by play and preview. */
+export function buildCourse(genotype = MEDIUM_GENOTYPE) {
+    if (!Number.isInteger(genotype.courseLevel) || !COURSE_LEVELS[genotype.courseLevel]) throw new Error('Invalid course level');
+    const structures = sharedStructures.map((part) => part.id === 'building-middle'
+        ? { ...part, y: part.y + part.height - genotype.buildingHeight, height: genotype.buildingHeight } : part);
+    structures.push(
+        { id: 'crane-boom', role: 'support', passageGroup: 'building-middle', x: 155, y: -60, width: 1805, height: 30 },
+        { id: 'crane-beam-1', role: 'route_obstacle', expectedRoute: 'below', x: 185,
+            y: genotype.firstModuleBottom - moduleHeight, width: 100, height: moduleHeight },
+    );
+    if (genotype.courseLevel >= 1) structures.push(
+        { id: 'crane-beam-2', role: 'route_obstacle', expectedRoute: 'below', x: genotype.secondModuleX,
+            y: genotype.secondModuleBottom - moduleHeight, width: 130, height: moduleHeight });
+    if (genotype.courseLevel === 2) structures.push(
+        { id: 'building-over-2', role: 'route_obstacle', expectedRoute: 'above', x: 1375, y: 340, width: 100, height: 322 });
+    return buildCourseGeometry({ version: 3, genotype, structures,
+        scaffolding: { ...baseline.scaffolding, id: 'scaffolding', passageGroup: 'crane-beam-1' } });
+}
+
+export { buildCourse as buildMediumCourse };
 
 const rect = (x, y, width, height) => ({ x, y, width, height });
 
@@ -30,15 +53,19 @@ const rect = (x, y, width, height) => ({ x, y, width, height });
 export function buildCourseGeometry(configuration = baseline) {
     const structures = Object.freeze(configuration.structures.map((part) => Object.freeze({ ...part })));
     const scaffolding = Object.freeze({ ...configuration.scaffolding });
-    const config = Object.freeze({ version: configuration.version, structures, scaffolding });
+    const config = Object.freeze({ version: configuration.version, structures, scaffolding,
+        ...(configuration.genotype ? { genotype: Object.freeze({ ...configuration.genotype }) } : {}) });
     const byId = Object.fromEntries(structures.map((part) => [part.id, part]));
     const ground = byId.ground;
     const pickup = byId['building-a'];
     const middle = byId['building-middle'];
+    const delivery = byId['building-b'];
     const boom = byId['crane-boom'];
     const mast = byId['crane-mast'];
     const visuals = [];
     const decorationColliders = [];
+    const scene = Object.freeze({ left: ground.x, right: ground.x + ground.width, top: -342, height: 1080 });
+    const defaultZone = Object.freeze({ x: delivery.x + 65, y: delivery.y - 100, width: 120, height: 120 });
 
     function addVisual(id, attributes, collisionOwner = null) {
         visuals.push(Object.freeze({ id, attributes: Object.freeze(attributes), collisionOwner }));
@@ -51,6 +78,10 @@ export function buildCourseGeometry(configuration = baseline) {
     }
 
     for (const { id, x, y, width, height } of structures) addVisual(id, rect(x, y, width, height), id);
+    addVisual('scene-background', { width: ground.width });
+    addVisual('scene-horizon', { d: `M${scene.left} 663H${scene.right}` });
+    addVisual('skyline-right', { width: scene.right - 1040 });
+    addVisual('delivery-shadow', { cx: delivery.x + delivery.width / 2 });
 
     addDecoration('pickup-vent', pickup.id, rect(pickup.x + 12, pickup.y - 34.5, 54, 38));
     addDecoration('middle-railing', middle.id, rect(middle.x + 15, middle.y - 25.3, 145, 28));
@@ -81,7 +112,7 @@ export function buildCourseGeometry(configuration = baseline) {
     addDecoration('barrier-right', ground.id, rect(930, ground.y - 37, 68, 37));
     addDecoration('cone-left', ground.id, rect(900, ground.y - 34, 29, 34));
     addDecoration('cone-right', ground.id, rect(1154, ground.y - 34, 29, 34));
-    addDecoration('bricks-right', ground.id, rect(1505, ground.y - 28, 50, 28));
+    addDecoration('bricks-right', ground.id, rect(delivery.x + delivery.width + 25, ground.y - 28, 50, 28));
 
     // Anchor the reusable cab/tower-head artwork to the mast even when the jib is extended.
     const rigX = mast.x + mast.width / 2 - 880;
@@ -92,6 +123,7 @@ export function buildCourseGeometry(configuration = baseline) {
     for (const beam of structures.filter((part) => part.id.startsWith('crane-beam'))) {
         const suffix = beam.id.slice('crane-beam'.length);
         const loadX = beam.x + beam.width / 2;
+        if (suffix === '-2') addVisual('crane-trolley-2', { transform: `translate(${loadX} ${boom.y})` });
         const jibBottom = boom.y + boom.height;
         const scale = Math.min(1, (beam.y - jibBottom) / 105);
         addVisual(`crane-cables${suffix}`, { d: [
@@ -109,10 +141,10 @@ export function buildCourseGeometry(configuration = baseline) {
         // Fallback floor when released cargo has already passed through a surface.
         Object.freeze({ left: ground.x, right: ground.x + ground.width, y: ground.y + ground.height }),
     ]);
-    return Object.freeze({ config, structures, decorationColliders: Object.freeze(decorationColliders), obstacles,
+    return Object.freeze({ config, scene, defaultZone, structures, decorationColliders: Object.freeze(decorationColliders), obstacles,
         routeObstacles: Object.freeze(structures.filter((part) => part.role === 'route_obstacle').sort((a, b) => a.x - b.x)),
         visuals: Object.freeze(visuals), landingSurfaces });
 }
 
 export const BASELINE_COURSE = buildCourseGeometry();
-export const MEDIUM_COURSE = buildCourseGeometry(medium);
+export const MEDIUM_COURSE = buildCourse();

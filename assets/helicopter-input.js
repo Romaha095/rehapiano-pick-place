@@ -12,6 +12,7 @@ import { EvolutionStrategy } from './evolution-strategy.js';
 import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
 import { COLLISION_RULES } from './building-collisions.js';
 import { MEDIUM_COURSE } from './course-geometry.js';
+import { mutateCourse } from './course-mutations.js';
 
 const DEVICE_FLIGHT_HORIZONTAL_RANGE_SCALE = 1.15;
 const DEVICE_FLIGHT_VERTICAL_MAX_SPEED = 240;
@@ -30,6 +31,8 @@ export class HelicopterInput {
         this.flight = flight;
         this.hand = hand;
         this.course = course;
+        this.courseMutationRequest = null;
+        this.courseMutationParent = null;
         this.streamer = new StreamerClient();
         this.events = new GameEventsLogger();
         this.session = new HelicopterSession((type, data, frameId) => this.log('game_state', type, data, Number.isFinite(frameId)));
@@ -280,6 +283,7 @@ export class HelicopterInput {
 
     /** Process completed real series only; the next setup is applied at an explicit series start. */
     completeSeries(sensor = false) {
+        if (this.courseMutationRequest) return;
         const outcome = this.adaptation.complete(this.session.series);
         if (!outcome) return;
         this.nextConfiguration = outcome.configuration;
@@ -297,11 +301,58 @@ export class HelicopterInput {
         this.baseZone = { ...configuration.zone };
     }
 
+    /** Select one geometry-only comparison before starting a development session. */
+    requestCourseMutation(gene, direction) {
+        if (this.session.active) return false;
+        this.courseMutationRequest = Object.freeze({ gene, direction });
+        return true;
+    }
+
+    /** Validate the explicit request outside the sensor callback against the completed parent setup. */
+    prepareCourseMutation(configuration) {
+        const parent = this.session.series;
+        if (!this.courseMutationRequest || parent?.series_id !== 1) return null;
+        const { gene, direction } = this.courseMutationRequest;
+        if (JSON.stringify(configuration) !== JSON.stringify(parent.configuration)) {
+            return { ok: false, mutation: { gene, direction, from: null, to: null },
+                reason: 'parent_configuration_changed', feasibility: null };
+        }
+        return mutateCourse(this.course, gene, direction, {
+            zones: parent.position_sequence.zones,
+            flight: { maxSpeed: this.flight.maxSpeed, verticalMaxSpeed: this.flight.verticalMaxSpeed,
+                staleMs: this.flight.staleMs, bounds: this.baseBounds },
+            timeoutMs: configuration.timeout_ms, rules: configuration.rules,
+        });
+    }
+
     /** Explicitly begin the next series with the proposal, retained setup or rollback. */
     nextSeries(now) {
-        if (!this.ready(now) || this.session.series?.status !== 'complete') return false;
-        if (this.nextConfiguration) this.applyDifficulty(this.nextConfiguration);
-        if (!this.session.nextSeries(now, this.sessionConfiguration())) return false;
+        const parent = this.session.series;
+        if (!this.ready(now) || parent?.status !== 'complete' || !Number.isFinite(now) || now < parent.ended_at_ms) return false;
+        const configuration = this.sessionConfiguration();
+        const proposal = this.prepareCourseMutation(configuration);
+        if (proposal?.ok) {
+            configuration.course_config = proposal.course.config;
+            configuration.obstacles = proposal.course.obstacles;
+        } else if (this.nextConfiguration) {
+            configuration.rules.forceMin = this.nextConfiguration.rules.forceMin;
+            configuration.rules.forceMax = this.nextConfiguration.rules.forceMax;
+            configuration.zone = { ...this.nextConfiguration.zone };
+        }
+        if (!this.session.nextSeries(now, configuration)) return false;
+        this.applyDifficulty(configuration);
+        if (proposal) {
+            if (proposal.ok) {
+                this.courseMutationParent = this.course;
+                this.course = proposal.course;
+            }
+            const record = { ...proposal.mutation, decision: proposal.ok ? 'applied' : 'rejected',
+                reason: proposal.ok ? 'validated' : proposal.reason, feasibility: proposal.feasibility,
+                parent_series_id: parent.series_id, candidate_series_id: proposal.ok ? this.session.series.series_id : null,
+                decided_at_ms: now };
+            this.session.updateCurrent({ course_mutation: record });
+            this.log('game_state', 'difficulty_changed', { ...record, component: 'course_geometry', effective: 'next_series' });
+        }
         this.nextConfiguration = null;
         return this.start(now, 'next_series');
     }
@@ -326,6 +377,7 @@ export class HelicopterInput {
 
     /** End explicitly and remove unfinished play from both session and attempt histories. */
     endSession(now, reason = 'user_end') {
+        if (!Number.isFinite(now)) return false;
         this.stop('session_ended', now);
         const cancelled = this.adaptation.cancel(now);
         if (cancelled && this.session.active) {
@@ -334,6 +386,17 @@ export class HelicopterInput {
         }
         if (cancelled || this.nextConfiguration) this.applyDifficulty(cancelled?.configuration || this.nextConfiguration);
         this.nextConfiguration = null;
+        if (this.courseMutationParent && this.session.series?.series_id === 2 && this.session.series.status !== 'complete') {
+            this.course = this.courseMutationParent;
+            this.attempt.course = this.course;
+            this.attempt.physics.landingSurfaces = this.course.landingSurfaces;
+            this.attempt.physics.scene = this.course.scene;
+            const record = { ...this.session.current.course_mutation, decision: 'cancelled',
+                reason: 'unfinished_candidate', decided_at_ms: now };
+            this.session.updateCurrent({ course_mutation: record });
+            this.log('game_state', 'difficulty_changed', { ...record, component: 'course_geometry', effective: 'session_end' });
+        }
+        this.courseMutationParent = null;
         const ended = this.session.end(now, reason);
         if (ended) {
             const retained = new Set(this.session.sessions.flatMap((s) => s.attempts.map((a) => a.attempt_id)));

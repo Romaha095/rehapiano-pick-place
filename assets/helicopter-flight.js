@@ -1,6 +1,8 @@
+import { MEDIUM_COURSE } from './course-geometry.js';
+
 /** Flight state in logical scene pixels; independent of SVG and rendering frequency. */
 export class HelicopterFlight {
-    constructor({ maxSpeed, verticalMaxSpeed = maxSpeed, staleMs }) {
+    constructor({ maxSpeed, verticalMaxSpeed = maxSpeed, staleMs, scene = MEDIUM_COURSE.scene }) {
         if (!(maxSpeed > 0) || !(verticalMaxSpeed > 0 && verticalMaxSpeed <= maxSpeed) || !(staleMs > 0)) {
             throw new Error('Invalid flight settings');
         }
@@ -16,7 +18,7 @@ export class HelicopterFlight {
         this.lastSample = -Infinity;
         // Reserve room for the drone's visible horizontal extent (-133..39).
         // Reserve 14 pixels around the hull for its decorative pitch of up to 8 degrees.
-        this.bounds = { minX: -413, maxX: 1787, minY: -436.5, maxY: 447 };
+        this.bounds = { minX: scene.left + 147, maxX: scene.right - 53, minY: -436.5, maxY: 447 };
     }
 
     /** Begin a flight check explicitly; no previous command is carried into a new run. */

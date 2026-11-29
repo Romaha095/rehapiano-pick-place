@@ -279,3 +279,24 @@ Six synthetic deliveries at the keyboard and device speed caps reached all three
 `obstacle_passages` includes every active group. Reach requires movement toward the group within 120 scene units or a qualifying blocked contact there after pickup. Local contacts stop at the first B observation. `passage_summary` aggregates Q, completion and repeated evidence after three valid attempts. Route planning uses the geometry-keyed cache and the actual pickup position. Q remains a diagnostic outside FIT.
 
 All 17 Node test files passed. Focused checks cover simultaneous grouped contacts and commands, rope clearance, wrong-side and reverse motion, retry, the first-B cutoff and global C, and versioned series evidence. Synthetic MEDIUM trials distinguish first-passage timeouts from unreached later passages, retain local observations on excluded trials without scoring them, and verify frame correlation and JSON export. YAML and SK/EN parity passed. Physical-device verification remains pending.
+
+### 4. One-gene geometry candidates
+
+- [x] Implement immutable genotype, V3's initial values, candidate mutations, bounds, direction checks and feasibility rejection. A candidate changes exactly one active gene and preserves all other series settings.
+- [x] Enable and verify genes sequentially: first module bottom, second module bottom, second module X, then building height with its roof decorations. Check that each direction actually changes the intended clearance and does not damage other passages.
+- [x] Check every enabled value, boundary, step, permitted combination and all three B positions; reject infeasible, bypass-producing or wrongly ordered candidates with a recorded reason. Explicitly resolve the second module's initial upper bound before enabling two-way mutation.
+- [x] Reuse the same candidate configuration and position sequence for all three valid attempts; retries repeat the same slot and geometry. Apply changes only on Next series.
+
+MEDIUM uses the V3 option of starting the second module at bottom 230, with bounds 220–240. Bottom 250 reduces the conservative reserve above the B roof to 12.2 units. All four genes use 10-unit grid steps. A development request through `course_gene` and `course_direction` applies one checked step on the first Next series and records the result or rejection reason. The parent and candidate share force, zone and position order. Ending an unfinished comparison restores the parent course.
+
+All 375 combinations passed clearance, topology and timed delivery checks. The game physics completed 2,250 synthetic deliveries covering all three B positions at both speed caps. The validator uses a slower final approach to clear the last module before the first B observation. Tests cover both mutation directions, bounds and rejected cases, visual alignment and retry and cancellation with synthetic left- and right-hand input. All 18 Node test files passed. The starting layout was inspected in Chrome. Physical-device verification remains pending.
+
+### 5. Structural levels
+
+- [x] After MEDIUM and individual genes are verified, build and validate nested EASY `UNDER → OVER` and HARD `UNDER → OVER → UNDER → OVER` templates. Find and check the second building's placement; disable HARD with a recorded reason if it cannot be made feasible.
+- [x] Add `courseLevel` only after verifying transitions 0↔1↔2, bounds, all active gene combinations, required topology and all three target positions. Add/remove the corresponding visuals and colliders together and retain inactive gene values.
+- [x] Verify each structural change adds/removes the intended functional obstacle and transition, preserves common geometry, produces no forbidden bypass and recalculates reference paths; do not infer difficulty solely from object count or path length.
+
+The shared layout extends the right boundary from x=1840 to x=2020. The delivery roof moved to x=1600, base B to x=1665 and the crane mast to x=1900 for all three levels. HARD adds a 100 × 322 second building at (1375,340), with at least 35 units of extra horizontal transition clearance after the second module. The layout keeps all three B positions beyond the final obstacle with the full permitted swing. A horizontal module mutation in HARD is rejected because its two transition clearances change in opposite directions. Values inherited from MEDIUM remain valid when switching levels.
+
+All four adjacent transitions passed geometry, topology and reference-path checks. The full matrix covered 775 active combinations and 4,650 contact-free synthetic flights to the three B positions at both speed caps. All 18 Node test files passed. Tests covered separate SVG and collision removal, retained genes, retries and cancellation with both synthetic hands, and omitted passage records on easier levels. Chrome preview confirmed the shared layout. SK/EN parity and YAML passed. Physical-device verification remains pending.
