@@ -25,11 +25,10 @@ function run() {
 }
 
 function flyToDelivery(r) {
-    for (const [key, duration] of [['KeyW', 1050], ['KeyD', 3834]]) {
-        r.key(key); r.advance(duration); r.key(key, false); r.advance(300);
+    for (const [key, duration] of [['KeyW', 600], ['KeyD', 1840], ['KeyW', 440],
+        ['KeyD', 2040], ['KeyS', 1000], ['KeyD', 1960]]) {
+        r.key(key); r.advance(duration); r.key(key, false);
     }
-    r.key('KeyS'); r.advance((-28 - r.simulation.flight.y) / 240 * 1000); r.key('KeyS', false); r.advance(300);
-    r.key('KeyD'); r.advance(1950); r.key('KeyD', false); r.advance(300);
     r.advance(4000);
 }
 

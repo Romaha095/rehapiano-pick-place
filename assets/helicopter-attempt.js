@@ -2,8 +2,9 @@ import { prepareReference, RouteQuality } from './route-quality.js';
 import { CargoPhysics, CARGO_PHYSICS_RULES } from './cargo-physics.js';
 import { ObstaclePassages } from './obstacle-passages.js';
 import { AttemptMetrics } from './attempt-metrics.js';
-import { COLLISION_RULES, CollisionTracker, hullBox, cargoBox, slideBodies, touchingBuildings, contactDetails, constrainSwing, overlaps } from './building-collisions.js';
+import { COLLISION_RULES, CollisionTracker, hullBox, cargoBox, slideBodies, contactDetails, constrainSwing, overlaps } from './building-collisions.js';
 import { BASELINE_COURSE } from './course-geometry.js';
+import { ropeOverlaps, ropeSegment } from './rope-collisions.js';
 
 export const CARGO_RULES = Object.freeze({
     forceMin: 20, forceMax: 80, pickupThreshold: 30, releaseThreshold: 10,
@@ -112,8 +113,10 @@ export class HelicopterAttempt {
         }
         if (y < flight.bounds.minY || y > flight.bounds.maxY) return false;
         const displacement = slideBodies([hullBox(flight.x, originalY)], 0, y - originalY, obstacles);
+        const rope = ropeSegment(flight.x - 47, y + 337, CARGO_PHYSICS_RULES.ropeLength);
         if (Math.abs(displacement.y - (y - originalY)) > 1e-6 || obstacles.some((obstacle) =>
-            overlaps(hullBox(flight.x, y), obstacle) || overlaps(cargoBox(flight.x - 47, y + 453 + COLLISION_RULES.cargoHalfSize), obstacle))) return false;
+            overlaps(hullBox(flight.x, y), obstacle) || ropeOverlaps(rope, obstacle) ||
+            overlaps(cargoBox(flight.x - 47, rope.hookY + COLLISION_RULES.cargoHalfSize), obstacle))) return false;
         flight.y = y;
         this.pickupCorrection = y === originalY ? null : { from_y: originalY, to_y: y, reason: 'cargo_surface_clearance' };
         this.physics.attach(now, flight.x - 47, y + 337);
@@ -150,7 +153,7 @@ export class HelicopterAttempt {
             if (attached) bodies.push(cargoBox(this.cargo.x, this.cargo.y));
             const hits = new Set();
             const details = [];
-            const movement = slideBodies(bodies, dx, dy, obstacles, hits, details);
+            const movement = slideBodies(bodies, dx, dy, obstacles, hits, details, attached ? this.physics.rope : null);
             flight.x += movement.x;
             flight.y += movement.y;
             if (attached) {
@@ -158,9 +161,11 @@ export class HelicopterAttempt {
                 bodies[1] = cargoBox(this.cargo.x, this.cargo.y);
             }
             bodies[0] = hullBox(flight.x, flight.y);
-            for (const id of touchingBuildings(bodies, obstacles)) hits.add(id);
+            for (const detail of contactDetails(bodies, obstacles, attached ? this.physics.rope : null)) {
+                hits.add(detail.obstacle_id);
+                details.push(detail);
+            }
             const previousContacts = this.collisions.contacts;
-            details.push(...contactDetails(bodies, obstacles));
             const observedDetails = this.filterPickupContacts(now, details);
             if (this.pickupImmunityUntil !== null && now < this.pickupImmunityUntil) hits.delete('building-a');
             const changed = this.collisions.observe(now, [...hits], observedDetails,
@@ -259,7 +264,7 @@ export class HelicopterAttempt {
             this.phase = 'carrying';
             this.route.begin(now, this.flight);
             this.observeRoute(now, this.filterPickupContacts(now,
-                contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)], this.course.obstacles)));
+                contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)], this.course.obstacles, this.physics.rope)));
             this.passages.begin(now, this.flight, [hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)]);
             this.flight.bounds.maxY = 900 - 453 - 2 * COLLISION_RULES.cargoHalfSize;
             this.event('user_input', 'finger_press', { action: 'pickup', source: 'aggregate_grip', force_percent: force }, true);
@@ -272,7 +277,7 @@ export class HelicopterAttempt {
         }
         if (this.route.previous && this.route.previous.now < now) this.observeRoute(now,
             this.filterPickupContacts(now,
-                contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)], this.course.obstacles)));
+                contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)], this.course.obstacles, this.physics.rope)));
         if (this.inside() && !this.passages.finished) {
             this.passages.finish(this.collisions);
             this.logPassages(true);

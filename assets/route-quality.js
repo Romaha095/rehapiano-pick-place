@@ -1,5 +1,6 @@
 import { OBSTACLES, COLLISION_RULES, cargoBox, hullBox, overlaps, slideBodies } from './building-collisions.js';
 import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
+import { ropeOverlaps, ropeSegment } from './rope-collisions.js';
 
 export const ROUTE_RULES = Object.freeze({ version: 2, contactPenalty: 0.10, contactSecondPenalty: 0.05,
     efficiencyAllowance: 1.20, collisionWeight: 0.80, efficiencyWeight: 0.20, plannerMargin: 4,
@@ -89,7 +90,8 @@ export function prepareReference(zone, flightBounds, obstacles = OBSTACLES) {
                 // The whole-system envelope can overlap a rooftop fitting even when both
                 // bodies are clear. Find a short, physically swept departure into it.
                 const boxes = [hullBox(start.x, start.y), cargoBox(start.x - 47, start.y + cargoCenterOffset)];
-                if (boxes.some((box) => obstacles.some((obstacle) => overlaps(box, obstacle)))) return null;
+                const rope = ropeSegment(start.x - 47, start.y + 337, CARGO_PHYSICS_RULES.ropeLength);
+                if (obstacles.some((obstacle) => boxes.some((box) => overlaps(box, obstacle)) || ropeOverlaps(rope, obstacle))) return null;
                 const containing = rectangles.filter((r) => start.x > r.left + epsilon && start.x < r.right - epsilon &&
                     start.y > r.top + epsilon && start.y < r.bottom - epsilon);
                 const xs = [start.x, ...containing.flatMap((r) => [r.left, r.right])];
@@ -100,10 +102,11 @@ export function prepareReference(zone, flightBounds, obstacles = OBSTACLES) {
                     if (!pointFree(exit, rectangles, bounds)) continue;
                     const dx = x - start.x;
                     const dy = y - start.y;
-                    const horizontal = slideBodies(boxes, dx, 0, obstacles);
+                    const horizontal = slideBodies(boxes, dx, 0, obstacles, null, null, rope);
                     if (Math.abs(horizontal.x - dx) > epsilon) continue;
                     const moved = boxes.map((box) => ({ left: box.left + dx, right: box.right + dx, top: box.top, bottom: box.bottom }));
-                    const vertical = slideBodies(moved, 0, dy, obstacles);
+                    const movedRope = ropeSegment(rope.x + dx, rope.y, CARGO_PHYSICS_RULES.ropeLength);
+                    const vertical = slideBodies(moved, 0, dy, obstacles, null, null, movedRope);
                     if (Math.abs(vertical.y - dy) > epsilon) continue;
                     const tail = field.from(exit);
                     if (!tail) continue;

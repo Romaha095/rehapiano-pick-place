@@ -255,3 +255,15 @@ Final verification for series/session stage: **97 automated checks passed** (8 s
 - [x] Render crane boom, suspended modules, cables, hook, buildings, decorations and contact highlights from the active configuration; keep SVG, collision rectangles and reference planner synchronized.
 
 The baseline and the implementation passed all 15 Node test files. All 27 collision rectangles and 35 SVG bindings match the original runtime geometry and order. A synthetic device series with a moved beam verified the collision, reference planner, passage and landing inputs, and retry configuration. Browser and hardware checks are still pending.
+
+### 2. Fixed MEDIUM course and feasibility
+
+- [x] Build the initial `UNDER-1 → OVER-1 → UNDER-2` course using V3's proposed coordinates and existing construction artwork; give the two suspended modules and scaffolding stable independent IDs.
+- [x] Implement rope/obstacle collision and motion blocking while preserving fixed rope length and avoiding penetration or teleportation; validate helicopter, swinging cargo and rope together.
+- [x] Validate the full scene and all three B positions: static geometry, swing envelope, passage margins, scene bounds, pickup/departure, destination and transitions. Treat V3 dimensions and margins as provisional until checked.
+- [x] Check that the intended ordered passages are feasible and examine possible bypasses within the stated planning model; use the existing reference planner and add topology checks. Test candidate paths using actual game physics and admissible commands, including the existing timeout. Record the scope and limits of each check.
+- [x] Verify blocked penetration, sliding, rope/cargo/hull contacts, high-speed motion, roof exceptions and visual/physics alignment with focused synthetic tests; inspect browser presentation where available.
+
+MEDIUM uses the proposed V3 coordinates. With the full-swing envelope and 4 units of margin per side, the three vertical clearances are 40.2, 70.8 and 22.2 scene units. The last figure uses the B roof as the conservative lower limit. The horizontal transition reserves are 40 and 65 units. Continuous vertical cuts in the static reference model each admit only the intended side. Removing the boom in the topology test opens an upper bypass at the second module. The proof covers first left-to-right crossings in the reference model and checks the compact physical stack against the boom gaps.
+
+Six synthetic deliveries at the keyboard and device speed caps reached all three B positions without contact in 10.95–12.03 seconds against the 45-second limit, including pickup, stabilization and release. The tests exercised fixed-length rope translation and swing, sliding and retreat, roof exceptions, and passage order. All 17 Node test files passed. The Chrome map preview showed both modules, the boom and scaffolding at the configured coordinates. Physical-device testing remains pending.

@@ -34,6 +34,11 @@ export class CargoPhysics {
         this.place();
     }
 
+    /** Current world-space segment, valid while the cargo is attached. */
+    get rope() {
+        return { x: this.anchorX, y: this.anchorY, hookX: this.hook.x, hookY: this.hook.y };
+    }
+
     place() {
         this.hook.x = this.anchorX + ropeLength * Math.sin(this.angle);
         this.hook.y = this.anchorY + ropeLength * Math.cos(this.angle);

@@ -4,7 +4,7 @@ import { HelicopterFlight } from './helicopter-flight.js';
 import { HelicopterAttempt } from './helicopter-attempt.js';
 import { GameEventsLogger } from '../js/game-events.js';
 import { COLLISION_RULES } from './building-collisions.js';
-import { BASELINE_COURSE } from './course-geometry.js';
+import { MEDIUM_COURSE } from './course-geometry.js';
 
 const movementKeys = {
     KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
@@ -13,7 +13,7 @@ const movementKeys = {
 
 /** Lightweight keyboard-only attempts; no device samples, profiles, series or adaptation. */
 export class KeyboardSimulation {
-    constructor(course = BASELINE_COURSE) {
+    constructor(course = MEDIUM_COURSE) {
         this.flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
         this.keys = new Set();
         this.events = new GameEventsLogger();

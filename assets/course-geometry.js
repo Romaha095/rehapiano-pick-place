@@ -12,6 +12,18 @@ const baseline = {
     scaffolding: { x: 250, y: 416 },
 };
 
+const medium = {
+    ...baseline,
+    version: 2,
+    structures: [
+        ...baseline.structures.filter((part) => !['crane-boom', 'crane-beam'].includes(part.id)),
+        { id: 'crane-boom', role: 'support', x: 155, y: -60, width: 1635, height: 30 },
+        { id: 'crane-beam-1', role: 'route_obstacle', x: 185, y: 18.126, width: 100, height: 71.874 },
+        { id: 'crane-beam-2', role: 'route_obstacle', x: 1010, y: 168.126, width: 130, height: 71.874 },
+    ],
+    scaffolding: { ...baseline.scaffolding, id: 'scaffolding' },
+};
+
 const rect = (x, y, width, height) => ({ x, y, width, height });
 
 /** Build the immutable collision, passage and SVG geometry for one course configuration. */
@@ -24,7 +36,7 @@ export function buildCourseGeometry(configuration = baseline) {
     const pickup = byId['building-a'];
     const middle = byId['building-middle'];
     const boom = byId['crane-boom'];
-    const beam = byId['crane-beam'];
+    const mast = byId['crane-mast'];
     const visuals = [];
     const decorationColliders = [];
 
@@ -45,17 +57,17 @@ export function buildCourseGeometry(configuration = baseline) {
     addDecoration('middle-pipes', middle.id, rect(middle.x + 105, middle.y - 50.4, 57, 53));
     addDecoration('middle-ladder', middle.id, rect(middle.x - 10, middle.y - 6, 33, middle.height + 9));
 
-    const { x, y } = scaffolding;
+    const { x, y, id: scaffoldId = ground.id } = scaffolding;
     // The three drawn sections share one solid rectangle, with the original conservative top.
-    addDecoration('scaffold-top', ground.id, rect(x, y + 30, 160, 72), rect(x, y, 160, 246));
-    addDecoration('scaffold-middle', ground.id, rect(x, y + 102, 160, 72), null);
-    addDecoration('scaffold-base', ground.id, rect(x, y + 174, 160, 72), null);
-    addDecoration('scaffold-railing', ground.id, rect(x, y, 160, 30), rect(x, y - 30, 160, 30));
-    addDecoration('scaffold-light-left', ground.id, rect(x + 5, y - 40, 32, 48));
-    addDecoration('scaffold-light-right', ground.id, rect(x + 124, y - 40, 32, 48));
-    addDecoration('scaffold-tarp', ground.id, rect(x + 75, y + 107, 76, 55), null);
-    addDecoration('scaffold-bricks', ground.id, rect(x + 52, y + 65, 70, 40), null);
-    addDecoration('scaffold-planks', ground.id, rect(x + 37, y + 214, 72, 31), null);
+    addDecoration('scaffold-top', scaffoldId, rect(x, y + 30, 160, 72), rect(x, y, 160, 246));
+    addDecoration('scaffold-middle', scaffoldId, rect(x, y + 102, 160, 72), null);
+    addDecoration('scaffold-base', scaffoldId, rect(x, y + 174, 160, 72), null);
+    addDecoration('scaffold-railing', scaffoldId, rect(x, y, 160, 30), rect(x, y - 30, 160, 30));
+    addDecoration('scaffold-light-left', scaffoldId, rect(x + 5, y - 40, 32, 48));
+    addDecoration('scaffold-light-right', scaffoldId, rect(x + 124, y - 40, 32, 48));
+    addDecoration('scaffold-tarp', scaffoldId, rect(x + 75, y + 107, 76, 55), null);
+    addDecoration('scaffold-bricks', scaffoldId, rect(x + 52, y + 65, 70, 40), null);
+    addDecoration('scaffold-planks', scaffoldId, rect(x + 37, y + 214, 72, 31), null);
 
     addDecoration('fence-left', ground.id, rect(-490, ground.y - 85, 144, 85));
     addDecoration('fence-middle', ground.id, rect(300, ground.y - 85, 144, 85));
@@ -69,14 +81,25 @@ export function buildCourseGeometry(configuration = baseline) {
     addDecoration('cone-right', ground.id, rect(1154, ground.y - 34, 29, 34));
     addDecoration('bricks-right', ground.id, rect(1505, ground.y - 28, 50, 28));
 
-    const loadX = beam.x + beam.width / 2;
-    addVisual('crane-rig', rect(boom.x, boom.y - 110, boom.width + 40, 180));
-    addVisual('crane-cables', { d: [
-        `M${loadX - 3} ${boom.y + boom.height}V${beam.y - 87}`,
-        `M${loadX + 3} ${boom.y + boom.height}V${beam.y - 87}`,
-        ...[20 / 320, 300 / 320].map((fraction) => `M${loadX} ${beam.y - 60}L${beam.x + beam.width * fraction} ${beam.y + beam.height * 0.0625}`),
-    ].join('') });
-    addVisual('crane-hook', rect(loadX - 15, beam.y - 90, 30, 34));
+    // Anchor the reusable cab/tower-head artwork to the mast even when the jib is extended.
+    const rigX = mast.x + mast.width / 2 - 880;
+    addVisual('crane-rig', rect(rigX, boom.y - 110, 960, 180));
+    if (boom.x < rigX) {
+        addVisual('crane-stay', { d: `M${boom.x + 12} ${boom.y}L${mast.x + mast.width / 2} ${boom.y - 88}` });
+    }
+    for (const beam of structures.filter((part) => part.id.startsWith('crane-beam'))) {
+        const suffix = beam.id.slice('crane-beam'.length);
+        const loadX = beam.x + beam.width / 2;
+        const jibBottom = boom.y + boom.height;
+        const scale = Math.min(1, (beam.y - jibBottom) / 105);
+        addVisual(`crane-cables${suffix}`, { d: [
+            `M${loadX - 3} ${jibBottom}V${beam.y - 87 * scale}`,
+            `M${loadX + 3} ${jibBottom}V${beam.y - 87 * scale}`,
+            ...[20 / 320, 300 / 320].map((fraction) =>
+                `M${loadX} ${beam.y - 60 * scale}L${beam.x + beam.width * fraction} ${beam.y + beam.height * 0.0625}`),
+        ].join('') });
+        addVisual(`crane-hook${suffix}`, rect(loadX - 15 * scale, beam.y - 90 * scale, 30 * scale, 34 * scale));
+    }
 
     const obstacles = Object.freeze([...structures, ...decorationColliders]);
     const landingSurfaces = Object.freeze([
@@ -85,8 +108,9 @@ export function buildCourseGeometry(configuration = baseline) {
         Object.freeze({ left: ground.x, right: ground.x + ground.width, y: ground.y + ground.height }),
     ]);
     return Object.freeze({ config, structures, decorationColliders: Object.freeze(decorationColliders), obstacles,
-        routeObstacles: Object.freeze(structures.filter((part) => part.role === 'route_obstacle')),
+        routeObstacles: Object.freeze(structures.filter((part) => part.role === 'route_obstacle').sort((a, b) => a.x - b.x)),
         visuals: Object.freeze(visuals), landingSurfaces });
 }
 
 export const BASELINE_COURSE = buildCourseGeometry();
+export const MEDIUM_COURSE = buildCourseGeometry(medium);

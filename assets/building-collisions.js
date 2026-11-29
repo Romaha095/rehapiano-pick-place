@@ -1,4 +1,5 @@
 import { BASELINE_COURSE } from './course-geometry.js';
+import { ropeContacts, ropeSectorBlocked, sweepRope } from './rope-collisions.js';
 
 // Baseline exports keep standalone collision and planning callers compatible.
 export const SCENE_OBSTACLES = BASELINE_COURSE.structures;
@@ -13,6 +14,7 @@ export const COLLISION_RULES = Object.freeze({
     // Visible drone body and rotor housings, excluding transparent SVG margins.
     hull: Object.freeze({ left: -133, right: 39, top: 277.6, bottom: 337 }),
     cargoHalfSize: 31.2,
+    ropeCollision: true,
     pickupImmunityMs: 750,
 });
 const epsilon = 1e-7;
@@ -42,8 +44,8 @@ function sweep(box, building, dx, dy) {
     return { time: Math.max(0, enter), x: x[0] >= y[0] - epsilon, y: y[0] >= x[0] - epsilon };
 }
 
-/** Move the rigidly translated hull/cargo as one system, retaining unblocked tangential displacement. */
-export function slideBodies(bodies, dx, dy, buildings = OBSTACLES, contacts = null, details = null) {
+/** Move the hull and any attached cargo and rope together, retaining unblocked tangential motion. */
+export function slideBodies(bodies, dx, dy, buildings = OBSTACLES, contacts = null, details = null, rope = null) {
     let x = 0;
     let y = 0;
     // At most two independent normals are needed in this 2D rectangular scene.
@@ -53,23 +55,36 @@ export function slideBodies(bodies, dx, dy, buildings = OBSTACLES, contacts = nu
         let blockY = false;
         let hitBuildings = [];
         let hitDetails = [];
-        for (const [index, box] of bodies.entries()) for (const building of buildings) {
-            const moved = { left: box.left + x, right: box.right + x, top: box.top + y, bottom: box.bottom + y };
-            const hit = sweep(moved, building, dx, dy);
-            if (!hit || hit.time > first + epsilon) continue;
+        let cornerNormals = [];
+        const record = (hit, building, body) => {
+            if (!hit || hit.time > first + epsilon) return;
             if (hit.time < first - epsilon) {
-                first = hit.time;
                 blockX = false;
                 blockY = false;
                 hitBuildings = [];
                 hitDetails = [];
+                cornerNormals = [];
             }
+            first = Math.min(first, hit.time);
             blockX ||= hit.x;
             blockY ||= hit.y;
             hitBuildings.push(building.id);
-            const body = index === 0 ? 'helicopter' : 'cargo';
             if (hit.x) hitDetails.push({ obstacle_id: building.id, body, side: dx > 0 ? 'left' : 'right' });
             if (hit.y) hitDetails.push({ obstacle_id: building.id, body, side: dy > 0 ? 'top' : 'bottom' });
+            if (hit.cornerNormal) {
+                const normal = hit.cornerNormal;
+                cornerNormals.push(normal);
+                hitDetails.push({ obstacle_id: building.id, body, side: normal.x < 0 ? 'left' : 'right' },
+                    { obstacle_id: building.id, body, side: normal.y < 0 ? 'top' : 'bottom' });
+            }
+        };
+        for (const [index, box] of bodies.entries()) {
+            const moved = { left: box.left + x, right: box.right + x, top: box.top + y, bottom: box.bottom + y };
+            for (const building of buildings) record(sweep(moved, building, dx, dy), building, index === 0 ? 'helicopter' : 'cargo');
+        }
+        if (rope) {
+            const moved = { x: rope.x + x, y: rope.y + y, hookX: rope.hookX + x, hookY: rope.hookY + y };
+            for (const building of buildings) record(sweepRope(moved, building, dx, dy), building, 'rope');
         }
         if (contacts) for (const id of hitBuildings) contacts.add(id);
         if (details) details.push(...hitDetails);
@@ -77,6 +92,16 @@ export function slideBodies(bodies, dx, dy, buildings = OBSTACLES, contacts = nu
         y += dy * first;
         dx = blockX ? 0 : dx * (1 - first);
         dy = blockY ? 0 : dy * (1 - first);
+        for (const normal of cornerNormals) {
+            const inward = dx * normal.x + dy * normal.y;
+            if (inward >= -epsilon) continue;
+            // Preserve the tangential part without exceeding either bounds-clamped axis request.
+            const inwardX = Math.min(0, dx * normal.x);
+            const inwardY = Math.min(0, dy * normal.y);
+            const retained = 1 - inward / (inwardX + inwardY);
+            if (inwardX < 0) dx *= retained;
+            if (inwardY < 0) dy *= retained;
+        }
     }
     return { x, y };
 }
@@ -91,7 +116,7 @@ export function cargoBox(x, y) {
     return { left: x - half, right: x + half, top: y - half, bottom: y + half };
 }
 
-/** Contact includes rest/sliding, but ends as soon as the bodies separate. Rope is not a collider. */
+/** Rectangle contacts include rest/sliding and end when the bodies separate. */
 export function touchingBuildings(bodies, buildings = OBSTACLES) {
     const contactEpsilon = 1e-4;
     return buildings.filter((building) => bodies.some((box) =>
@@ -103,7 +128,7 @@ export function touchingBuildings(bodies, buildings = OBSTACLES) {
 }
 
 /** Attribute resting/swing contacts to the obstacle face and actual body, including corners. */
-export function contactDetails(bodies, obstacles = OBSTACLES) {
+export function contactDetails(bodies, obstacles = OBSTACLES, rope = null) {
     const details = [];
     const tolerance = 1e-4;
     for (const [index, box] of bodies.entries()) for (const obstacle of obstacles) {
@@ -114,6 +139,9 @@ export function contactDetails(bodies, obstacles = OBSTACLES) {
         for (const [side, distance] of Object.entries(faces)) if (Math.abs(distance) <= tolerance) {
             details.push({ obstacle_id: obstacle.id, body: index === 0 ? 'helicopter' : 'cargo', side });
         }
+    }
+    if (rope) for (const obstacle of obstacles) for (const side of ropeContacts(rope, obstacle, tolerance)) {
+        details.push({ obstacle_id: obstacle.id, body: 'rope', side });
     }
     return details;
 }
@@ -129,7 +157,8 @@ export function constrainSwing(physics, previous, target, ropeLength, buildings 
         const bottom = from * to < 0 ? boxAt(0).bottom : Math.max(a.bottom, b.bottom);
         const envelope = { left: Math.min(a.left, b.left), right: Math.max(a.right, b.right),
             top: Math.min(a.top, b.top), bottom };
-        return buildings.some((building) => overlaps(envelope, building));
+        return buildings.some((building) => overlaps(envelope, building) ||
+            ropeSectorBlocked(physics.anchorX, physics.anchorY, ropeLength, from, to, building));
     };
     const steps = Math.max(1, Math.ceil(Math.abs(target - previous) / 0.005));
     let angle = previous;

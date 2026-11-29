@@ -1,5 +1,5 @@
 import { setUiText } from './ui-text.js';
-import { BASELINE_COURSE } from './course-geometry.js';
+import { MEDIUM_COURSE } from './course-geometry.js';
 
 /** Choose the cargo artwork from the active force-band width, in percentage points. */
 export function cargoImageForBand(min, max) {
@@ -54,7 +54,7 @@ export class HelicopterRenderer {
     }
 
     /** Ease the decorative pitch using monotonic elapsed time, independently of flight physics. */
-    render(flight, reading, forceMessage, now = performance.now(), attempt = null, forceValueText = null, course = attempt?.course ?? BASELINE_COURSE) {
+    render(flight, reading, forceMessage, now = performance.now(), attempt = null, forceValueText = null, course = attempt?.course ?? MEDIUM_COURSE) {
         this.applyCourse(course);
         const contacts = attempt?.active ? attempt.collisions.contacts : [];
         this.collisionGlow?.setAttribute('data-active',
@@ -87,9 +87,11 @@ export class HelicopterRenderer {
         const attached = attempt?.physics.mode === 'attached';
         const hookX = attached ? attempt.physics.hook.x - flight.x : -47;
         const hookY = attached ? attempt.physics.hook.y - flight.y : 453;
-        this.rope.setAttribute('d', `M-47 337L${hookX} ${hookY - 18}`);
+        const angle = attached ? attempt.physics.angle : 0;
+        this.rope.setAttribute('d', `M-47 337L${hookX - 18 * Math.sin(angle)} ${hookY - 18 * Math.cos(angle)}`);
         this.hook.setAttribute('x', String(hookX - 7));
         this.hook.setAttribute('y', String(hookY - 21));
+        this.hook.setAttribute('transform', `rotate(${-angle * 180 / Math.PI} ${hookX} ${hookY})`);
         this.zone.setAttribute('data-state', attempt?.result?.status || (attempt?.inside() ? 'inside' : 'waiting'));
         if (attempt) {
             const zone = attempt.zone;
