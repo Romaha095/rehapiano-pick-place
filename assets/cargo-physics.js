@@ -1,17 +1,15 @@
-import { OBSTACLES, COLLISION_RULES } from './building-collisions.js';
+import { COLLISION_RULES } from './building-collisions.js';
+import { BASELINE_COURSE } from './course-geometry.js';
 
 export const CARGO_PHYSICS_RULES = Object.freeze({ ropeLength: 116, gravity: 1000, damping: 2,
     maximumAngle: Math.PI / 9, stepSeconds: 1 / 120 });
 const { ropeLength, gravity, damping, maximumAngle, stepSeconds } = CARGO_PHYSICS_RULES;
-const surfaces = [
-    ...OBSTACLES.map((obstacle) => ({ left: obstacle.x, right: obstacle.x + obstacle.width, y: obstacle.y })),
-    { left: -560, right: 1840, y: 900 }, // Visible floor if the passable scenery was already crossed.
-];
 
 /** A damped fixed-length pendulum and a post-release fall in logical scene units. */
 export class CargoPhysics {
-    constructor(cargo) {
+    constructor(cargo, landingSurfaces = BASELINE_COURSE.landingSurfaces) {
         this.cargo = cargo;
+        this.landingSurfaces = landingSurfaces;
         this.reset();
     }
 
@@ -97,7 +95,7 @@ export class CargoPhysics {
             this.cargo.x = Math.max(-560 + half, Math.min(1840 - half, this.cargo.x + this.vx * step));
             this.cargo.y += this.vy * step;
             if (this.cargo.x === -560 + half || this.cargo.x === 1840 - half) this.vx = 0;
-            const surface = surfaces.find((item) => this.vy >= 0 && this.cargo.x >= item.left && this.cargo.x <= item.right &&
+            const surface = this.landingSurfaces.find((item) => this.vy >= 0 && this.cargo.x >= item.left && this.cargo.x <= item.right &&
                 previousBottom <= item.y && this.cargo.y + half >= item.y);
             if (surface) {
                 this.cargo.y = surface.y - half;

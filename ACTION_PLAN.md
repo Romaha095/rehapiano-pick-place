@@ -245,3 +245,13 @@ Final verification for series/session stage: **97 automated checks passed** (8 s
 - Runtime uses crypto.getRandomValues for the 32-bit initial seed on explicit session creation; setup/calibration does not consume a seed. Retries and next candidate series keep the generator. New session and Start after discarding an empty session each draw a fresh seed. Explicit seeds remain supported for deterministic replay/tests.
 - Persist adaptation_seed in session JSON before the first result, initial_seed in each adaptation record, and seed/state/decisions in history/events. Update assets/adaptation-settings.js, assets/evolution-strategy.js, assets/helicopter-input.js, specification/configuration and relevant tests.
 - Verification: 64 focused checks passed (12 adaptation, 49 input/flight, 3 UI). Mocked entropy verifies new-session seed draws, no reseed on retry/next series, seed=0 support, deterministic replay and JSON/history seed retention. Synthetic input only; no browser or physical-device validation.
+
+## Active tasks — route mutations V3
+
+### 1. Shared geometry and baseline
+
+- [x] Introduce immutable course configuration and a single geometry builder for active objects, collision groups and rendering; inject the same series snapshot into gameplay, planning, diagnostics and previews without mutating global `OBSTACLES`.
+- [x] Refactor helicopter/cargo collision checks, pickup correction, sweep/slide, swing constraints and cargo landing surfaces to use active geometry. Preserve existing gameplay and check the unmodified baseline first.
+- [x] Render crane boom, suspended modules, cables, hook, buildings, decorations and contact highlights from the active configuration; keep SVG, collision rectangles and reference planner synchronized.
+
+The baseline and the implementation passed all 15 Node test files. All 27 collision rectangles and 35 SVG bindings match the original runtime geometry and order. A synthetic device series with a moved beam verified the collision, reference planner, passage and landing inputs, and retry configuration. Browser and hardware checks are still pending.

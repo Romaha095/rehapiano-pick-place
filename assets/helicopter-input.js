@@ -10,7 +10,8 @@ import { parseCalibrationProfile, serializeCalibrationProfile } from './calibrat
 import { HelicopterSession } from './helicopter-session.js';
 import { EvolutionStrategy } from './evolution-strategy.js';
 import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
-import { OBSTACLES, COLLISION_RULES } from './building-collisions.js';
+import { COLLISION_RULES } from './building-collisions.js';
+import { BASELINE_COURSE } from './course-geometry.js';
 
 const DEVICE_FLIGHT_HORIZONTAL_RANGE_SCALE = 1.15;
 const DEVICE_FLIGHT_VERTICAL_MAX_SPEED = 240;
@@ -21,13 +22,14 @@ export const DEVICE_FLIGHT_SPEEDS = Object.freeze({
 
 /** Device input and calibration lifecycle, independent of the SVG scene. */
 export class HelicopterInput {
-    constructor(flight, hand = 'left', adaptationOptions = {}) {
+    constructor(flight, hand = 'left', adaptationOptions = {}, course = BASELINE_COURSE) {
         this.adaptationOptions = structuredClone(adaptationOptions);
         // Placeholder until explicit session start; no random seed is consumed during setup.
         this.adaptation = new EvolutionStrategy({ ...adaptationOptions, seed: adaptationOptions.seed ?? 0 });
         this.runtimeRules = { ...CARGO_RULES };
         this.flight = flight;
         this.hand = hand;
+        this.course = course;
         this.streamer = new StreamerClient();
         this.events = new GameEventsLogger();
         this.session = new HelicopterSession((type, data) => this.log('game_state', type, data));
@@ -37,7 +39,7 @@ export class HelicopterInput {
                 this.session.recordAttempt(data, this.attempt.lastNow, sensor ? this.frames[this.hand] : null);
                 this.completeSeries(sensor);
             }
-        });
+        }, { course });
         this.baseZone = { ...this.attempt.zone };
         this.baseBounds = { ...flight.bounds };
         this.movement = new MovementController({ commandGain: 2, commandDeadzoneScale: 0.25,
@@ -229,7 +231,7 @@ export class HelicopterInput {
         const context = this.session.beginAttempt(now, this.attempt.id + 1, this.sessionConfiguration(), this.frames[this.hand]);
         if (!context) return false;
         this.movement.resetPosition();
-        this.attempt.start(now, context);
+        this.attempt.start(now, context, this.course);
         this.flight.start(now);
         this.reason = 'flying';
         this.lastLogged = null;
@@ -261,7 +263,8 @@ export class HelicopterInput {
     sessionConfiguration() {
         const calibration = JSON.parse(serializeCalibrationProfile(this.movement, this.force));
         return { mode: 'device', hand: this.hand, rules: { ...this.runtimeRules }, physics: { ...CARGO_PHYSICS_RULES },
-            route_scoring: structuredClone(ROUTE_RULES), passage_rules: { ...PASSAGE_RULES }, obstacles: structuredClone(OBSTACLES), collision_rules: structuredClone(COLLISION_RULES), timeout_ms: this.attempt.timeoutMs,
+            route_scoring: structuredClone(ROUTE_RULES), passage_rules: { ...PASSAGE_RULES }, course_config: this.course.config,
+            obstacles: this.course.obstacles, collision_rules: structuredClone(COLLISION_RULES), timeout_ms: this.attempt.timeoutMs,
             zone: { ...this.baseZone }, flight: { max_speed: this.flight.maxSpeed,
                 vertical_max_speed: this.flight.verticalMaxSpeed, stale_ms: this.flight.staleMs,
                 bounds: { ...this.baseBounds }, command_gain: this.movement.commandGain,

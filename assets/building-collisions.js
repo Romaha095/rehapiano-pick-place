@@ -1,41 +1,12 @@
-/** Shared scene rectangles: rendering, attached-body collisions and visual landing surfaces. */
-export const BUILDINGS = Object.freeze([
-    Object.freeze({ id: 'building-a', role: 'pickup', x: -170, y: 508, width: 250, height: 154 }),
-    Object.freeze({ id: 'building-middle', role: 'route_obstacle', x: 515, y: 340, width: 250, height: 322 }),
-    Object.freeze({ id: 'building-b', role: 'delivery', x: 1230, y: 508, width: 250, height: 154 }),
-]);
-export const GROUND = Object.freeze({ id: 'ground', role: 'boundary', x: -560, y: 662, width: 2400, height: 238 });
-export const CRANE_PARTS = Object.freeze([
-    Object.freeze({ id: 'crane-mast', role: 'support', x: 1730, y: -140, width: 40, height: 802 }),
-    Object.freeze({ id: 'crane-boom', role: 'support', x: 870, y: -60, width: 920, height: 30 }),
-    Object.freeze({ id: 'crane-beam', role: 'route_obstacle', x: 971, y: 170, width: 198, height: 71.874 }),
-]);
-/** The visible structures retain their original IDs; additional rectangles belong to their support. */
-export const SCENE_OBSTACLES = Object.freeze([...BUILDINGS, GROUND, ...CRANE_PARTS]);
-const decorativePart = (id, x, y, width, height) => Object.freeze({ id, role: 'decoration', x, y, width, height });
-export const DECOR_COLLIDERS = Object.freeze([
-    decorativePart('building-a', -158, 473.5, 54, 38),
-    decorativePart('building-middle', 530, 314.7, 145, 28),
-    decorativePart('building-middle', 681, 286.6, 84, 57),
-    decorativePart('building-middle', 620, 289.6, 57, 53),
-    decorativePart('building-middle', 505, 334, 33, 331),
-    decorativePart('ground', 250, 416, 160, 246),
-    decorativePart('ground', 250, 416 - 30, 160, 30),
-    decorativePart('ground', 255, 376, 32, 48),
-    decorativePart('ground', 374, 376, 32, 48),
-    decorativePart('ground', -490, 577, 144, 85),
-    decorativePart('ground', 300, 577, 144, 85),
-    decorativePart('ground', 780, 577, 144, 85),
-    decorativePart('ground', -300, 634, 50, 28),
-    decorativePart('ground', 800, 595, 70, 66),
-    decorativePart('ground', 865, 625, 105, 38),
-    decorativePart('ground', 325, 625, 68, 37),
-    decorativePart('ground', 930, 625, 68, 37),
-    decorativePart('ground', 900, 628, 29, 34),
-    decorativePart('ground', 1154, 628, 29, 34),
-    decorativePart('ground', 1505, 634, 50, 28),
-]);
-export const OBSTACLES = Object.freeze([...SCENE_OBSTACLES, ...DECOR_COLLIDERS]);
+import { BASELINE_COURSE } from './course-geometry.js';
+
+// Baseline exports keep standalone collision and planning callers compatible.
+export const SCENE_OBSTACLES = BASELINE_COURSE.structures;
+export const BUILDINGS = Object.freeze(SCENE_OBSTACLES.slice(0, 3));
+export const GROUND = SCENE_OBSTACLES[3];
+export const CRANE_PARTS = Object.freeze(SCENE_OBSTACLES.slice(4));
+export const DECOR_COLLIDERS = BASELINE_COURSE.decorationColliders;
+export const OBSTACLES = BASELINE_COURSE.obstacles;
 
 export const COLLISION_RULES = Object.freeze({
     stepMs: 1000 / 120,

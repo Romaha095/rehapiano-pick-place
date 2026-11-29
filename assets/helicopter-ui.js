@@ -539,7 +539,7 @@ async function initializeFlight() {
         const reading = input.force.reading(input.hand, performance.now());
         renderer.render(preview ? previewState : flight, preview ? previewReading : reading,
             t(preview ? 'flight.preview' : ['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`),
-            performance.now(), preview ? null : input.attempt);
+            performance.now(), preview ? null : input.attempt, null, input.attempt.course);
         const band = preview || reading.kind !== 'calibrated' ? 'missing' : reading.value < input.attempt.rules.forceMin ? 'low' : reading.value > input.attempt.rules.forceMax ? 'high' : 'in';
         const forceGuidance = document.getElementById('force-guidance');
         setUiText(forceGuidance, t(`cargo.force.${band}`));

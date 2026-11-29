@@ -3,7 +3,8 @@ import { PASSAGE_RULES } from './obstacle-passages.js';
 import { HelicopterFlight } from './helicopter-flight.js';
 import { HelicopterAttempt } from './helicopter-attempt.js';
 import { GameEventsLogger } from '../js/game-events.js';
-import { OBSTACLES, COLLISION_RULES } from './building-collisions.js';
+import { COLLISION_RULES } from './building-collisions.js';
+import { BASELINE_COURSE } from './course-geometry.js';
 
 const movementKeys = {
     KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
@@ -12,14 +13,14 @@ const movementKeys = {
 
 /** Lightweight keyboard-only attempts; no device samples, profiles, series or adaptation. */
 export class KeyboardSimulation {
-    constructor() {
+    constructor(course = BASELINE_COURSE) {
         this.flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
         this.keys = new Set();
         this.events = new GameEventsLogger();
         this.attempt = new HelicopterAttempt(this.flight, (category, type, data) => {
             this.log(category, type, data);
             if (type === 'round_end') this.keys.clear();
-        });
+        }, { course });
         this.lastCue = null;
     }
 
@@ -49,9 +50,11 @@ export class KeyboardSimulation {
         first.frame_id = null;
         first.data = { ...first.data, mode: 'simulation', source: 'keyboard', hand: null };
         this.lastCue = null;
+        const { config, obstacles } = this.attempt.course;
         this.attempt.start(now, { mode: 'simulation', hand: null,
             configuration: { mode: 'simulation', controls: 'wasd-arrows-space', force_unit: 'arbitrary_unit',
-                route_scoring: structuredClone(ROUTE_RULES), passage_rules: { ...PASSAGE_RULES }, obstacles: structuredClone(OBSTACLES), collision_rules: structuredClone(COLLISION_RULES),
+                route_scoring: structuredClone(ROUTE_RULES), passage_rules: { ...PASSAGE_RULES }, course_config: config,
+                obstacles, collision_rules: structuredClone(COLLISION_RULES),
                 released_force: 0, held_force: 50, max_speed: this.flight.maxSpeed, rules: { ...this.attempt.rules } } });
         this.flight.start(now);
         this.tick(now);

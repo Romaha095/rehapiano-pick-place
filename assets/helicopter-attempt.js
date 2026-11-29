@@ -2,7 +2,8 @@ import { prepareReference, RouteQuality } from './route-quality.js';
 import { CargoPhysics, CARGO_PHYSICS_RULES } from './cargo-physics.js';
 import { ObstaclePassages } from './obstacle-passages.js';
 import { AttemptMetrics } from './attempt-metrics.js';
-import { OBSTACLES, COLLISION_RULES, CollisionTracker, hullBox, cargoBox, slideBodies, touchingBuildings, contactDetails, constrainSwing, overlaps } from './building-collisions.js';
+import { COLLISION_RULES, CollisionTracker, hullBox, cargoBox, slideBodies, touchingBuildings, contactDetails, constrainSwing, overlaps } from './building-collisions.js';
+import { BASELINE_COURSE } from './course-geometry.js';
 
 export const CARGO_RULES = Object.freeze({
     forceMin: 20, forceMax: 80, pickupThreshold: 30, releaseThreshold: 10,
@@ -13,7 +14,7 @@ export const CARGO_RULES = Object.freeze({
 
 /** A single cargo attempt; coordinates and monotonic time are independent of SVG rendering. */
 export class HelicopterAttempt {
-    constructor(flight, emit = () => {}, { timeoutMs = CARGO_RULES.timeoutMs } = {}) {
+    constructor(flight, emit = () => {}, { timeoutMs = CARGO_RULES.timeoutMs, course = BASELINE_COURSE } = {}) {
         if (timeoutMs !== null && (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) throw new Error('Invalid attempt timeout');
         this.rules = { ...CARGO_RULES };
         this.timeoutMs = timeoutMs;
@@ -23,10 +24,12 @@ export class HelicopterAttempt {
         this.records = [];
         this.phase = 'idle';
         this.cargo = { x: -47, y: 508 - COLLISION_RULES.cargoHalfSize };
-        this.physics = new CargoPhysics(this.cargo);
-        this.physics.constrainAngle = (previous, target) => constrainSwing(this.physics, previous, target, CARGO_PHYSICS_RULES.ropeLength);
+        this.course = course;
+        this.physics = new CargoPhysics(this.cargo, course.landingSurfaces);
+        this.physics.constrainAngle = (previous, target) =>
+            constrainSwing(this.physics, previous, target, CARGO_PHYSICS_RULES.ropeLength, this.course.obstacles);
         this.collisions = new CollisionTracker(0);
-        this.passages = new ObstaclePassages();
+        this.passages = new ObstaclePassages(course.routeObstacles);
         this.route = new RouteQuality(null);
         this.flight.resolveMotion = (from, to) => this.resolveMotion(from, to);
         this.zone = { x: 1295, y: 408, width: 120, height: 120 };
@@ -50,11 +53,12 @@ export class HelicopterAttempt {
     }
 
     /** Start a fresh setup; previous results remain in records, including temporary restarts. */
-    start(now, context = {}) {
+    start(now, context = {}, course = this.course) {
         if (this.active) this.interrupt('restart', now);
         if (this.physics.mode === 'falling') this.event('visual_stimulus', 'animation_end', { target: 'cargo', animation: 'fall', reason: 'restart' });
         this.id++;
         this.context = context;
+        this.course = course;
         this.rules = { ...CARGO_RULES, ...context.configuration?.rules };
         if (context.zone) this.zone = Object.freeze({ ...context.zone });
         this.phase = 'pickup';
@@ -75,13 +79,14 @@ export class HelicopterAttempt {
         });
         this.cargo.x = -47;
         this.cargo.y = 508 - COLLISION_RULES.cargoHalfSize;
+        this.physics.landingSurfaces = course.landingSurfaces;
         this.physics.reset();
         this.collisions = new CollisionTracker(now);
-        this.passages = new ObstaclePassages();
+        this.passages = new ObstaclePassages(course.routeObstacles);
         this.flight.x = 0;
         this.flight.y = -16;
         this.flight.bounds.maxY = 447;
-        this.route = new RouteQuality(prepareReference(this.zone, this.flight.bounds));
+        this.route = new RouteQuality(prepareReference(this.zone, this.flight.bounds, course.obstacles));
         this.event('game_state', 'round_start', { rules: this.rules, timeout: this.timeoutMs });
         this.event('visual_stimulus', 'target_shown', { target: 'cargo_and_delivery_zone', zone: this.zone });
     }
@@ -94,19 +99,20 @@ export class HelicopterAttempt {
     /** Resolve cargo activation against roof surfaces before starting measurements or a reference lookup. */
     prepareAttachment(now) {
         const flight = this.flight;
+        const { obstacles } = this.course;
         const originalY = flight.y;
         let y = originalY;
         // Pickup can succeed below the final fixed-rope clearance. Resolve that initial overlap
         // upward, with a tiny numerical separation rather than spawning cargo inside a roof.
-        for (let iteration = 0; iteration <= OBSTACLES.length; iteration++) {
+        for (let iteration = 0; iteration <= obstacles.length; iteration++) {
             const box = cargoBox(flight.x - 47, y + 453 + COLLISION_RULES.cargoHalfSize);
-            const intersecting = OBSTACLES.filter((obstacle) => overlaps(box, obstacle));
+            const intersecting = obstacles.filter((obstacle) => overlaps(box, obstacle));
             if (!intersecting.length) break;
             y = Math.min(...intersecting.map((obstacle) => obstacle.y - 453 - 2 * COLLISION_RULES.cargoHalfSize - 0.001));
         }
         if (y < flight.bounds.minY || y > flight.bounds.maxY) return false;
-        const displacement = slideBodies([hullBox(flight.x, originalY)], 0, y - originalY);
-        if (Math.abs(displacement.y - (y - originalY)) > 1e-6 || OBSTACLES.some((obstacle) =>
+        const displacement = slideBodies([hullBox(flight.x, originalY)], 0, y - originalY, obstacles);
+        if (Math.abs(displacement.y - (y - originalY)) > 1e-6 || obstacles.some((obstacle) =>
             overlaps(hullBox(flight.x, y), obstacle) || overlaps(cargoBox(flight.x - 47, y + 453 + COLLISION_RULES.cargoHalfSize), obstacle))) return false;
         flight.y = y;
         this.pickupCorrection = y === originalY ? null : { from_y: originalY, to_y: y, reason: 'cargo_surface_clearance' };
@@ -132,6 +138,7 @@ export class HelicopterAttempt {
         }
         const steps = Math.ceil((end - from) / COLLISION_RULES.stepMs);
         if (steps <= 0) return;
+        const { obstacles } = this.course;
         const stepMs = (end - from) / steps;
         for (let i = 1; i <= steps; i++) {
             const now = from + i * stepMs;
@@ -143,7 +150,7 @@ export class HelicopterAttempt {
             if (attached) bodies.push(cargoBox(this.cargo.x, this.cargo.y));
             const hits = new Set();
             const details = [];
-            const movement = slideBodies(bodies, dx, dy, OBSTACLES, hits, details);
+            const movement = slideBodies(bodies, dx, dy, obstacles, hits, details);
             flight.x += movement.x;
             flight.y += movement.y;
             if (attached) {
@@ -151,9 +158,9 @@ export class HelicopterAttempt {
                 bodies[1] = cargoBox(this.cargo.x, this.cargo.y);
             }
             bodies[0] = hullBox(flight.x, flight.y);
-            for (const id of touchingBuildings(bodies)) hits.add(id);
+            for (const id of touchingBuildings(bodies, obstacles)) hits.add(id);
             const previousContacts = this.collisions.contacts;
-            details.push(...contactDetails(bodies));
+            details.push(...contactDetails(bodies, obstacles));
             const observedDetails = this.filterPickupContacts(now, details);
             if (this.pickupImmunityUntil !== null && now < this.pickupImmunityUntil) hits.delete('building-a');
             const changed = this.collisions.observe(now, [...hits], observedDetails,
@@ -164,11 +171,11 @@ export class HelicopterAttempt {
                 this.passages.observe(now, flight, bodies, this.collisions);
                 this.logPassages();
             }
-            const obstacles = this.collisions.contacts.length ? this.collisions.contacts : previousContacts;
+            const contactIds = this.collisions.contacts.length ? this.collisions.contacts : previousContacts;
             if (changed) this.event('visual_stimulus', this.collisions.contacts.length ? 'feedback_warning' : 'feedback_neutral', {
-                target: obstacles.length === 1 && obstacles[0] === 'ground' ? 'ground_collision' : 'building_collision',
+                target: contactIds.length === 1 && contactIds[0] === 'ground' ? 'ground_collision' : 'building_collision',
                 state: this.collisions.contacts.length ? 'contact_start' : 'contact_end',
-                obstacles, buildings: obstacles.filter((id) => id.startsWith('building-')), collisions: this.collisions.snapshot(),
+                obstacles: contactIds, buildings: contactIds.filter((id) => id.startsWith('building-')), collisions: this.collisions.snapshot(),
                 contact_at_ms: now, attempt_time_ms: now - this.startedAt,
             }, true);
         }
@@ -251,7 +258,8 @@ export class HelicopterAttempt {
             }, true);
             this.phase = 'carrying';
             this.route.begin(now, this.flight);
-            this.observeRoute(now, this.filterPickupContacts(now, contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)])));
+            this.observeRoute(now, this.filterPickupContacts(now,
+                contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)], this.course.obstacles)));
             this.passages.begin(now, this.flight, [hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)]);
             this.flight.bounds.maxY = 900 - 453 - 2 * COLLISION_RULES.cargoHalfSize;
             this.event('user_input', 'finger_press', { action: 'pickup', source: 'aggregate_grip', force_percent: force }, true);
@@ -263,7 +271,8 @@ export class HelicopterAttempt {
             return;
         }
         if (this.route.previous && this.route.previous.now < now) this.observeRoute(now,
-            this.filterPickupContacts(now, contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)])));
+            this.filterPickupContacts(now,
+                contactDetails([hullBox(this.flight.x, this.flight.y), cargoBox(this.cargo.x, this.cargo.y)], this.course.obstacles)));
         if (this.inside() && !this.passages.finished) {
             this.passages.finish(this.collisions);
             this.logPassages(true);

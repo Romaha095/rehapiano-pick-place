@@ -11,6 +11,8 @@ const { MovementController } = await import('../assets/movement.js');
 const { ADAPTATION_OPTIONS } = await import('../assets/adaptation-settings.js');
 const { SensorSample } = await import('../js/data-model.js');
 const { OBSTACLES } = await import('../assets/building-collisions.js');
+const { BASELINE_COURSE, buildCourseGeometry } = await import('../assets/course-geometry.js');
+const { prepareReference } = await import('../assets/route-quality.js');
 
 const newFlight = () => new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
 const quaternion = (axis, angle) => {
@@ -20,9 +22,9 @@ const quaternion = (axis, angle) => {
 };
 
 /** Drive the real controllers through all captures with deterministic synthetic samples. */
-function calibratedInput(hand = 'left', adaptationOptions = {}) {
+function calibratedInput(hand = 'left', adaptationOptions = {}, course = BASELINE_COURSE) {
     const flight = new HelicopterFlight({ ...DEVICE_FLIGHT_SPEEDS, staleMs: 500 });
-    const input = new HelicopterInput(flight, hand, adaptationOptions);
+    const input = new HelicopterInput(flight, hand, adaptationOptions, course);
     input.streamer.connected = true;
     input.events.start();
     let now = 100;
@@ -51,6 +53,39 @@ function calibratedInput(hand = 'left', adaptationOptions = {}) {
     assert.ok(input.ready(now));
     return { input, send, now: () => now };
 }
+
+test('a device series uses its own immutable course for motion, planning, diagnostics and retries', () => {
+    const config = structuredClone(BASELINE_COURSE.config);
+    const beam = config.structures.find((part) => part.id === 'crane-beam');
+    Object.assign(beam, { x: 400, y: 280 });
+    const course = buildCourseGeometry(config);
+    beam.x = 500;
+    const { input, send, now } = calibratedInput('left', { seed: 1 }, course);
+    assert.equal(input.start(now()), true);
+    for (let i = 0; i < 160; i++) send();
+
+    const { attempt, flight } = input;
+    const seriesConfig = input.session.series.configuration;
+    const frozenBeam = course.obstacles.find((part) => part.id === 'crane-beam');
+    assert.equal(frozenBeam.x, 400);
+    assert.equal(Object.isFrozen(frozenBeam), true);
+    assert.deepEqual(seriesConfig.course_config, course.config);
+    assert.deepEqual(seriesConfig.obstacles, course.obstacles);
+    assert.equal(attempt.passages.entries.find((entry) => entry.obstacle.id === frozenBeam.id).obstacle, frozenBeam);
+    assert.equal(attempt.physics.landingSurfaces, course.landingSurfaces);
+    assert.equal(attempt.route.field, prepareReference(attempt.zone, flight.bounds, course.obstacles));
+    assert.notEqual(attempt.route.field, prepareReference(attempt.zone, flight.bounds, OBSTACLES));
+
+    for (let i = 0; i < 200; i++) send(quaternion('Y', 0.3));
+    assert.equal(flight.x + 39, frozenBeam.x);
+    assert.ok(attempt.collisions.detailsSnapshot().some((contact) =>
+        contact.obstacle_id === frozenBeam.id && contact.side === 'left' && contact.body === 'helicopter'));
+    input.stop('focus_lost', now());
+    assert.equal(input.restart(now()), true);
+    assert.equal(attempt.course, course);
+    assert.deepEqual(attempt.context.configuration, seriesConfig);
+    assert.equal(attempt.context.try_number, 2);
+});
 
 test('three actual attempt results advance slots once, preserve zone/config snapshots and wait for Next series', () => {
     const { input, send, now } = calibratedInput();

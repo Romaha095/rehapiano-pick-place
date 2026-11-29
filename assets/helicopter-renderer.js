@@ -1,5 +1,5 @@
 import { setUiText } from './ui-text.js';
-import { SCENE_OBSTACLES, CRANE_PARTS } from './building-collisions.js';
+import { BASELINE_COURSE } from './course-geometry.js';
 
 /** Choose the cargo artwork from the active force-band width, in percentage points. */
 export function cargoImageForBand(min, max) {
@@ -11,6 +11,7 @@ export function cargoImageForBand(min, max) {
 /** Render the SVG and decorative pitch without owning sensor input or flight physics. */
 export class HelicopterRenderer {
     constructor(root = document, { reducedMotion = false } = {}) {
+        this.root = root;
         this.aircraft = root.getElementById('aircraft');
         this.body = root.getElementById('aircraft-body');
         this.reducedMotion = reducedMotion;
@@ -32,37 +33,35 @@ export class HelicopterRenderer {
         this.progress = root.getElementById('stabilization-progress');
         this.progressFill = root.getElementById('stabilization-fill');
         this.collisionGlow = root.getElementById('collision-glow');
-        this.decorations = [...(root.querySelectorAll?.('[data-collision-owner]') || [])];
-        const boom = CRANE_PARTS.find((part) => part.id === 'crane-boom');
-        const beam = CRANE_PARTS.find((part) => part.id === 'crane-beam');
-        const cable = root.getElementById('crane-cables');
-        const loadX = beam.x + beam.width / 2;
-        cable?.setAttribute('d', [
-            `M${loadX - 3} ${boom.y + boom.height}V${beam.y - 87}`,
-            `M${loadX + 3} ${boom.y + boom.height}V${beam.y - 87}`,
-            ...[20 / 320, 300 / 320].map((fraction) => `M${loadX} ${beam.y - 60}L${beam.x + beam.width * fraction} ${beam.y + beam.height * 0.0625}`),
-        ].join(''));
-        const hook = root.getElementById('crane-hook');
-        hook?.setAttribute('x', String(loadX - 15));
-        hook?.setAttribute('y', String(beam.y - 90));
-        const rig = root.getElementById('crane-rig');
-        rig?.setAttribute('x', String(boom.x));
-        rig?.setAttribute('y', String(boom.y - 110));
-        this.buildings = SCENE_OBSTACLES.map((building) => {
-            const element = root.getElementById(building.id);
-            if (element) for (const key of ['x', 'y', 'width', 'height']) element.setAttribute(key, String(building[key]));
-            return { id: building.id, element };
-        });
+        this.course = null;
+        this.collisionParts = [];
+    }
+
+    /** Update course artwork only when the immutable geometry changes. */
+    applyCourse(course) {
+        if (this.course === course) return;
+        this.course = course;
+        this.collisionParts = [];
+        for (const { id, attributes, collisionOwner } of course.visuals) {
+            const element = this.root.getElementById(id);
+            if (!element) continue;
+            for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
+            if (collisionOwner) {
+                if (collisionOwner !== id) element.setAttribute('data-collision-owner', collisionOwner);
+                this.collisionParts.push({ element, collisionOwner });
+            }
+        }
     }
 
     /** Ease the decorative pitch using monotonic elapsed time, independently of flight physics. */
-    render(flight, reading, forceMessage, now = performance.now(), attempt = null, forceValueText = null) {
+    render(flight, reading, forceMessage, now = performance.now(), attempt = null, forceValueText = null, course = attempt?.course ?? BASELINE_COURSE) {
+        this.applyCourse(course);
+        const contacts = attempt?.active ? attempt.collisions.contacts : [];
         this.collisionGlow?.setAttribute('data-active',
-            String(Boolean(attempt?.active && attempt.collisions.contacts.length)));
-        for (const building of this.buildings) building.element?.setAttribute('data-collision',
-            String(Boolean(attempt?.active && attempt.collisions.contacts.includes(building.id))));
-        for (const decoration of this.decorations) decoration.setAttribute('data-collision',
-            String(Boolean(attempt?.active && attempt.collisions.contacts.includes(decoration.dataset.collisionOwner))));
+            String(contacts.length > 0));
+        for (const { element, collisionOwner } of this.collisionParts) {
+            element.setAttribute('data-collision', String(contacts.includes(collisionOwner)));
+        }
         this.aircraft.setAttribute('transform', `translate(${flight.x} ${flight.y})`);
         const horizontal = flight.running && Number.isFinite(flight.vx) && flight.maxSpeed > 0
             ? Math.max(-1, Math.min(1, flight.vx / flight.maxSpeed)) : 0;

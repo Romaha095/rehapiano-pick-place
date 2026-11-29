@@ -98,6 +98,9 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('stop-flight').hidden, true);
     assert.equal(socket, undefined);
     assert.equal(get('collision-glow').attributes['data-active'], 'false');
+    assert.equal(get('crane-beam').attributes.x, '971');
+    assert.equal(get('crane-hook').attributes.y, '80');
+    assert.equal(get('scaffold-top').attributes.x, '250');
     get('back-calibration').click();
     assert.equal(get('flight-screen').hidden, true);
     assert.equal(get('calibration-screen').hidden, false);

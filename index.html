@@ -170,14 +170,14 @@
                 <svg id="rescue-scene" class="rescue-scene" viewBox="-560 -342 2400 1080" role="img" data-i18n-label="helicopter.scene">
                     <g aria-hidden="true">
                         <rect x="-560" y="-180" width="2400" height="1080" fill="#fbfcfa"/>
-                        <rect id="ground" x="-560" y="662" width="2400" height="238" fill="#f0f3f0"/>
+                        <rect id="ground" fill="#f0f3f0"/>
                         <g class="construction-decor" pointer-events="none">
                             <image href="construction-svg-assets/decor/city-skyline.svg" x="-560" y="397" width="800" height="265" preserveAspectRatio="none"/>
                             <image href="construction-svg-assets/decor/city-skyline.svg" x="240" y="397" width="800" height="265" preserveAspectRatio="none"/>
                             <image href="construction-svg-assets/decor/city-skyline.svg" x="1040" y="397" width="800" height="265" preserveAspectRatio="none"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-fence.svg" x="-490" y="577" width="144" height="85"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-fence.svg" x="300" y="577" width="144" height="85"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-fence.svg" x="780" y="577" width="144" height="85"/>
+                            <image id="fence-left" href="construction-svg-assets/decor/construction-fence.svg"/>
+                            <image id="fence-middle" href="construction-svg-assets/decor/construction-fence.svg"/>
+                            <image id="fence-right" href="construction-svg-assets/decor/construction-fence.svg"/>
                         </g>
                         <path d="M-560 663H1840" stroke="#dee5e1" stroke-width="2"/>
                         <g fill="#e0e6e3">
@@ -185,41 +185,39 @@
                             <ellipse cx="640" cy="666" rx="137" ry="7"/>
                             <ellipse cx="1355" cy="666" rx="137" ry="7"/>
                         </g>
-                        <image id="building-a" href="assets/images/helicopter/building-low.svg" x="-170" y="508" width="250" height="154" preserveAspectRatio="none"/>
-                        <image id="building-middle" href="assets/images/helicopter/building-tall.svg" x="515" y="340" width="250" height="322"/>
-                        <image id="building-b" href="assets/images/helicopter/building-low.svg" x="1230" y="508" width="250" height="154" preserveAspectRatio="none"/>
+                        <image id="building-a" href="assets/images/helicopter/building-low.svg" preserveAspectRatio="none"/>
+                        <image id="building-middle" href="assets/images/helicopter/building-tall.svg"/>
+                        <image id="building-b" href="assets/images/helicopter/building-low.svg" preserveAspectRatio="none"/>
                         <g class="construction-decor" pointer-events="none">
-                            <image data-collision-owner="building-a" href="construction-svg-assets/obstacles/roof-ventilation.svg" x="-158" y="473.5" width="54" height="38"/>
-                            <image data-collision-owner="building-middle" href="construction-svg-assets/obstacles/roof-ventilation.svg" x="681" y="286.6" width="84" height="57"/>
-                            <image data-collision-owner="building-middle" href="construction-svg-assets/decor/roof-railing.svg" x="530" y="314.7" width="145" height="28"/>
-                            <image data-collision-owner="building-middle" href="construction-svg-assets/decor/concrete-pipes.svg" x="620" y="289.6" width="57" height="53"/>
-                            <image data-collision-owner="building-middle" href="construction-svg-assets/decor/construction-ladder.svg" x="505" y="334" width="33" height="331" preserveAspectRatio="none"/>
-                            <g transform="translate(-725 0)">
-                            <image data-collision-owner="ground" href="construction-svg-assets/obstacles/scaffolding-section.svg" x="975" y="446" width="160" height="72"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/obstacles/scaffolding-section.svg" x="975" y="518" width="160" height="72"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/obstacles/scaffolding-section.svg" x="975" y="590" width="160" height="72"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/roof-railing.svg" x="975" y="416" width="160" height="30"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-floodlight.svg" x="980" y="376" width="32" height="48"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-floodlight.svg" x="1099" y="376" width="32" height="48"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/scaffolding-tarp.svg" x="1050" y="523" width="76" height="55"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/brick-stack.svg" x="1027" y="481" width="70" height="40"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/wood-planks.svg" x="1012" y="630" width="72" height="31"/>
-                            </g>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/brick-stack.svg" x="-300" y="634" width="50" height="28"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/concrete-pipes.svg" x="800" y="595" width="70" height="66"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/sand-pile.svg" x="865" y="625" width="105" height="38"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-barrier.svg" x="325" y="625" width="68" height="37"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/construction-barrier.svg" x="930" y="625" width="68" height="37"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/traffic-cone.svg" x="900" y="628" width="29" height="34"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/traffic-cone.svg" x="1154" y="628" width="29" height="34"/>
-                            <image data-collision-owner="ground" href="construction-svg-assets/decor/brick-stack.svg" x="1505" y="634" width="50" height="28"/>
+                            <image id="pickup-vent" href="construction-svg-assets/obstacles/roof-ventilation.svg"/>
+                            <image id="middle-vent" href="construction-svg-assets/obstacles/roof-ventilation.svg"/>
+                            <image id="middle-railing" href="construction-svg-assets/decor/roof-railing.svg"/>
+                            <image id="middle-pipes" href="construction-svg-assets/decor/concrete-pipes.svg"/>
+                            <image id="middle-ladder" href="construction-svg-assets/decor/construction-ladder.svg" preserveAspectRatio="none"/>
+                            <image id="scaffold-top" href="construction-svg-assets/obstacles/scaffolding-section.svg"/>
+                            <image id="scaffold-middle" href="construction-svg-assets/obstacles/scaffolding-section.svg"/>
+                            <image id="scaffold-base" href="construction-svg-assets/obstacles/scaffolding-section.svg"/>
+                            <image id="scaffold-railing" href="construction-svg-assets/decor/roof-railing.svg"/>
+                            <image id="scaffold-light-left" href="construction-svg-assets/decor/construction-floodlight.svg"/>
+                            <image id="scaffold-light-right" href="construction-svg-assets/decor/construction-floodlight.svg"/>
+                            <image id="scaffold-tarp" href="construction-svg-assets/decor/scaffolding-tarp.svg"/>
+                            <image id="scaffold-bricks" href="construction-svg-assets/decor/brick-stack.svg"/>
+                            <image id="scaffold-planks" href="construction-svg-assets/decor/wood-planks.svg"/>
+                            <image id="bricks-left" href="construction-svg-assets/decor/brick-stack.svg"/>
+                            <image id="ground-pipes" href="construction-svg-assets/decor/concrete-pipes.svg"/>
+                            <image id="ground-sand" href="construction-svg-assets/decor/sand-pile.svg"/>
+                            <image id="barrier-left" href="construction-svg-assets/decor/construction-barrier.svg"/>
+                            <image id="barrier-right" href="construction-svg-assets/decor/construction-barrier.svg"/>
+                            <image id="cone-left" href="construction-svg-assets/decor/traffic-cone.svg"/>
+                            <image id="cone-right" href="construction-svg-assets/decor/traffic-cone.svg"/>
+                            <image id="bricks-right" href="construction-svg-assets/decor/brick-stack.svg"/>
                         </g>
-                        <image id="crane-mast" href="assets/images/helicopter/crane-mast.svg" x="1730" y="-140" width="40" height="802"/>
-                        <image id="crane-boom" href="assets/images/helicopter/crane-boom.svg" x="870" y="-60" width="920" height="30"/>
-                        <image id="crane-rig" href="assets/images/helicopter/crane-rig.svg" x="870" y="-170" width="960" height="180"/>
-                        <path id="crane-cables" d="M1067 -30V53M1073 -30V53M1070 80L1016 140M1070 80L1124 140" fill="none" stroke="#667c84" stroke-width="2"/>
-                        <image id="crane-hook" href="assets/images/helicopter/crane-hook.svg" x="1055" y="50" width="30" height="34"/>
-                        <image id="crane-beam" href="construction-svg-assets/obstacles/construction-module.svg" x="971" y="170" width="198" height="71.874" preserveAspectRatio="none"/>
+                        <image id="crane-mast" href="assets/images/helicopter/crane-mast.svg"/>
+                        <image id="crane-boom" href="assets/images/helicopter/crane-boom.svg"/>
+                        <image id="crane-rig" href="assets/images/helicopter/crane-rig.svg"/>
+                        <path id="crane-cables" fill="none" stroke="#667c84" stroke-width="2"/>
+                        <image id="crane-hook" href="assets/images/helicopter/crane-hook.svg"/>
+                        <image id="crane-beam" href="construction-svg-assets/obstacles/construction-module.svg" preserveAspectRatio="none"/>
                         <rect class="pickup-zone" x="-109" y="425" width="124" height="98"/>
                         <rect id="delivery-zone" class="delivery-zone" x="1295" y="408" width="120" height="120"/>
                         <text class="zone-letter pickup-letter" x="-103" y="410">A</text>
