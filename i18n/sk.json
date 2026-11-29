@@ -6,7 +6,7 @@
     "cargo.result.invalid_measurement": "Pokus nemožno vyhodnotiť: údaje merania chýbajú alebo sú neplatné. Zvoľte Opakovať.",
     "route.measurement": "Trasa: {length} jednotiek scény; referencia: {reference}. Hodnotené kontakty: {count}, {seconds} s. Položenie nákladu na strechu B je povolené.",
     "passage.measurements": "Iba diagnostika: {seconds} s; dráha {length} jednotiek scény.",
-    "passage.contact_detail": "{body}, {side}: {count} kontaktov, {seconds} s",
+    "passage.contact_detail": "{obstacle}, {body}, {side}: {count} kontaktov, {seconds} s",
     "passage.no_contacts": "Bez kontaktov.",
     "passage.contacts": "Kontakty: {count}, {seconds} s. {details}",
     "passage.title": "Prelety prekážok",

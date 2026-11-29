@@ -29,6 +29,22 @@ export function ropeOverlaps(rope, obstacle) {
         obstacle.x + obstacle.width - epsilon, obstacle.y + obstacle.height - epsilon);
 }
 
+/** Squared distance from a finite rope segment to a solid rectangle. */
+export function ropeDistanceSquared(rope, left, top, right, bottom) {
+    if (intersects(rope, left, top, right, bottom)) return 0;
+    const pointDistance = (x, y) => Math.max(left - x, 0, x - right) ** 2 + Math.max(top - y, 0, y - bottom) ** 2;
+    let minimum = Math.min(pointDistance(rope.x, rope.y), pointDistance(rope.hookX, rope.hookY));
+    const dx = rope.hookX - rope.x;
+    const dy = rope.hookY - rope.y;
+    const lengthSquared = dx * dx + dy * dy;
+    if (!lengthSquared) return minimum;
+    for (const x of [left, right]) for (const y of [top, bottom]) {
+        const t = Math.max(0, Math.min(1, ((x - rope.x) * dx + (y - rope.y) * dy) / lengthSquared));
+        minimum = Math.min(minimum, (x - rope.x - t * dx) ** 2 + (y - rope.y - t * dy) ** 2);
+    }
+    return minimum;
+}
+
 function axisTimes(low, high, obstacleLow, obstacleHigh, velocity) {
     if (Math.abs(velocity) < epsilon) {
         return high <= obstacleLow + epsilon || low >= obstacleHigh - epsilon ? null : [-Infinity, Infinity];

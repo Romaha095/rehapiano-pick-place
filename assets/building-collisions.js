@@ -179,6 +179,24 @@ export function constrainSwing(physics, previous, target, ropeLength, buildings 
     return target;
 }
 
+/** Time in requested directions and relative to an obstacle face. */
+export function contactCommandTimes() {
+    return { left: 0, right: 0, up: 0, down: 0, neutral: 0, into: 0, away: 0, along: 0 };
+}
+
+/** Extend a contact record with its held command for one observed interval. */
+export function accumulateContactTime(record, command, duration) {
+    record.contact_ms += duration;
+    const { x, y } = command;
+    if (x < 0) record.command_ms.left += duration;
+    if (x > 0) record.command_ms.right += duration;
+    if (y < 0) record.command_ms.up += duration;
+    if (y > 0) record.command_ms.down += duration;
+    if (x === 0 && y === 0) record.command_ms.neutral += duration;
+    const normal = record.side === 'left' ? x : record.side === 'right' ? -x : record.side === 'top' ? y : -y;
+    record.command_ms[normal > 0 ? 'into' : normal < 0 ? 'away' : 'along'] += duration;
+}
+
 /** Global contact episodes and union duration, sampled at bounded physics steps, never per render frame. */
 export class CollisionTracker {
     constructor(now) {
@@ -196,21 +214,13 @@ export class CollisionTracker {
     observe(now, contacts, details = [], command = { x: 0, y: 0 }) {
         const dt = Math.max(0, now - this.lastTime);
         for (const id of this.contacts) this.obstacleRecords.get(id).contact_ms += dt;
-        for (const id of new Set(contacts)) {
+        const nextIds = new Set(contacts);
+        for (const id of nextIds) {
             if (!this.obstacleRecords.has(id)) this.obstacleRecords.set(id, { obstacle_id: id, count: 0, contact_ms: 0 });
             if (!this.contacts.includes(id)) this.obstacleRecords.get(id).count++;
         }
         for (const record of this.activeDetails.values()) {
-            record.contact_ms += dt;
-            const c = this.command;
-            if (c.x < 0) record.command_ms.left += dt;
-            if (c.x > 0) record.command_ms.right += dt;
-            if (c.y < 0) record.command_ms.up += dt;
-            if (c.y > 0) record.command_ms.down += dt;
-            if (c.x === 0 && c.y === 0) record.command_ms.neutral += dt;
-            const normal = record.side === 'left' ? c.x : record.side === 'right' ? -c.x :
-                record.side === 'top' ? c.y : -c.y;
-            record.command_ms[normal > 0 ? 'into' : normal < 0 ? 'away' : 'along'] += dt;
+            accumulateContactTime(record, this.command, dt);
         }
         const next = new Map();
         this.transitions = [];
@@ -220,7 +230,7 @@ export class CollisionTracker {
             let record = this.detailRecords.get(key);
             if (!record) {
                 record = { ...detail, count: 0, contact_ms: 0, first_contact_at_ms: now, last_contact_at_ms: now,
-                    command_ms: { left: 0, right: 0, up: 0, down: 0, neutral: 0, into: 0, away: 0, along: 0 } };
+                    command_ms: contactCommandTimes() };
                 this.detailRecords.set(key, record);
             }
             if (!this.activeDetails.has(key)) {
@@ -242,7 +252,7 @@ export class CollisionTracker {
         if (wasActive) this.contactMs += Math.max(0, now - this.lastTime);
         this.lastTime = now;
         if (contacts.length && !wasActive) this.count++;
-        this.contacts = contacts;
+        this.contacts = nextIds.size === contacts.length ? contacts : [...nextIds];
         return wasActive !== (contacts.length > 0);
     }
 

@@ -116,7 +116,8 @@ async function initializeFlight() {
             count: routeResult.scored_contact_count, seconds: (routeResult.scored_contact_ms / 1000).toFixed(1),
         }));
         const passagePanel = document.getElementById('passage-details');
-        const passages = collisionAttempt.result?.obstacle_passages || collisionAttempt.passages.snapshot();
+        const passages = (collisionAttempt.result?.obstacle_passages ?? collisionAttempt.passages.snapshot(false))
+            .filter((record) => record.reached ?? record.approaches > 0);
         passagePanel.hidden = preview || !passages.length;
         if (!passagePanel.hidden && (passagePanel.open || collisionAttempt.result)) {
             setUiText(document.getElementById('passage-lines'), passages.map((record) => {
@@ -124,6 +125,7 @@ async function initializeFlight() {
                 const contacts = collision.count || collision.contact_ms
                     ? t('passage.contacts', { count: collision.count, seconds: (collision.contact_ms / 1000).toFixed(1),
                         details: collision.details.map((detail) => t('passage.contact_detail', {
+                            obstacle: t(`obstacle.${detail.obstacle_id ?? record.obstacle_id}`),
                             body: t(`collision.body.${detail.body}`), side: t(`collision.side.${detail.side}`),
                             count: detail.count, seconds: (detail.contact_ms / 1000).toFixed(1),
                         })).join('; ') })

@@ -11,7 +11,7 @@ const { MovementController } = await import('../assets/movement.js');
 const { ADAPTATION_OPTIONS } = await import('../assets/adaptation-settings.js');
 const { SensorSample } = await import('../js/data-model.js');
 const { OBSTACLES } = await import('../assets/building-collisions.js');
-const { BASELINE_COURSE, buildCourseGeometry } = await import('../assets/course-geometry.js');
+const { BASELINE_COURSE, MEDIUM_COURSE, buildCourseGeometry } = await import('../assets/course-geometry.js');
 const { prepareReference } = await import('../assets/route-quality.js');
 
 const newFlight = () => new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
@@ -85,6 +85,65 @@ test('a device series uses its own immutable course for motion, planning, diagno
     assert.equal(attempt.course, course);
     assert.deepEqual(attempt.context.configuration, seriesConfig);
     assert.equal(attempt.context.try_number, 2);
+});
+
+test('a MEDIUM series distinguishes repeated first-passage trouble from unreached and excluded attempts', () => {
+    const { input, send, now } = calibratedInput('right', { seed: 1 }, MEDIUM_COURSE);
+    input.attempt.timeoutMs = 2000;
+    const start = (first = false) => {
+        assert.equal(first ? input.start(now()) : input.restart(now()), true);
+        for (let i = 0; i < 180 && !input.attempt.active; i++) send();
+        assert.equal(input.attempt.active, true);
+    };
+    const approach = () => {
+        for (let i = 0; i < 40; i++) send(quaternion('X', 0), 1100);
+        for (let i = 0; i < 125; i++) send(quaternion('Y', 0.3), 1100);
+        assert.equal(input.attempt.passages.snapshot()[0].reached, true);
+    };
+    start(true);
+    approach();
+    const beforeGap = input.attempt.passages.snapshot(false)[0].collisions.contact_ms;
+    input.tick(now() + input.flight.staleMs);
+    const gap = input.session.series.invalid_attempts[0];
+    assert.equal(gap.reason, 'signal_lost');
+    assert.equal(gap.obstacle_passages[0].Q, null);
+    assert.equal(gap.obstacle_passages[0].collisions.contact_ms, beforeGap);
+    for (let i = 0; i < 20; i++) send();
+
+    start();
+    approach();
+    input.stop('focus_lost', now());
+    assert.equal(input.session.series.interrupted_attempts[0].obstacle_passages[0].Q, null);
+    assert.equal(input.session.validCount, 0);
+    assert.equal(input.session.series.passage_summary, null);
+
+    start();
+    for (let i = 0; i < 205 && input.attempt.active; i++) send();
+    const first = input.session.series.valid_attempts[0];
+    assert.equal(first.reason, 'timeout');
+    assert.ok(first.obstacle_passages.every((passage) => !passage.reached && passage.Q === null));
+    for (let i = 0; i < 2; i++) {
+        start();
+        approach();
+        for (let j = 0; j < 50 && input.attempt.active; j++) send(quaternion('Y', 0.3), 1100);
+        assert.equal(input.attempt.result.reason, 'timeout');
+        assert.equal(input.attempt.result.obstacle_passages[0].Q, 0);
+    }
+    const { metrics, passage_summary: summary } = input.session.series;
+    const [under1, ...later] = summary.passages;
+    assert.equal(under1.reached_count, 2);
+    assert.equal(under1.completed_count, 0);
+    assert.equal(under1.error_attempt_count, 2);
+    assert.equal(under1.Q, 0);
+    assert.equal(under1.repeated_problem, true);
+    assert.ok(under1.collisions.details.some((detail) => detail.obstacle_id === 'scaffolding' && detail.attempt_count === 2));
+    assert.ok(later.every((passage) => !passage.sufficient_evidence && passage.Q === null));
+    assert.equal(metrics.Q, undefined);
+    assert.ok(Object.isFrozen(under1));
+    assert.deepEqual(JSON.parse(input.session.exportJson()).sessions[0].series[0].passage_summary, summary);
+    const observed = input.events.events.filter((entry) => entry.data.phase === 'obstacle_passage' && entry.data.state === 'started');
+    assert.ok(observed.length >= 4);
+    assert.ok(observed.every((entry) => entry.data.hand === 'right' && Number.isFinite(entry.frame_id)));
 });
 
 test('three actual attempt results advance slots once, preserve zone/config snapshots and wait for Next series', () => {
@@ -826,7 +885,8 @@ for (const hand of ['left', 'right']) {
         for (let i = 0; i < 100; i++) send(quaternion('X', 0), 1000); // Confirm an ordinary failed release.
         const record = input.session.current.attempts[0];
         assert.equal(record.status, 'failure');
-        assert.deepEqual(record.obstacle_passages, []); // Scaffolding stops the cargo before the middle-building approach.
+        assert.ok(record.obstacle_passages.length > 0);
+        assert.ok(record.obstacle_passages.every((passage) => !passage.reached && passage.Q === null));
         assert.ok(Object.isFrozen(record.obstacle_passages));
         const passageEvents = input.events.events.filter((event) => event.data.phase === 'obstacle_passage');
         for (const event of passageEvents) {

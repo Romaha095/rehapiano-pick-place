@@ -32,7 +32,7 @@ export class HelicopterInput {
         this.course = course;
         this.streamer = new StreamerClient();
         this.events = new GameEventsLogger();
-        this.session = new HelicopterSession((type, data) => this.log('game_state', type, data));
+        this.session = new HelicopterSession((type, data, frameId) => this.log('game_state', type, data, Number.isFinite(frameId)));
         this.attempt = new HelicopterAttempt(flight, (category, type, data, sensor) => {
             this.log(category, type, data, sensor);
             if (category === 'game_state' && type === 'round_end') {

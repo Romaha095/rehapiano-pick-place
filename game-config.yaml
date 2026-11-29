@@ -161,20 +161,31 @@ scene:
     modes: [device, simulation]
   passages:
     module: assets/obstacle-passages.js
-    version: 2
+    version: 3
     required_role: route_obstacle
     tracked_obstacles: [crane-beam-1, building-middle, crane-beam-2]
     collision_only_roles: [pickup, delivery, support, boundary, decoration]
     stop: first_carried_cargo_center_arrival_in_B_or_attempt_end
     start: confirmed_pickup
     approach_distance_scene_units: 120
+    reach_evidence: travel_toward_group_or_contact_during_a_blocked_approach
     retreat_distance_scene_units: 24
-    completion: entire_hull_and_cargo_clear_opposite_horizontal_side
+    completion: entire_hull_cargo_and_rope_clear_group_in_expected_direction_and_route
     route_types: [above, below, mixed]
+    expected_route_order: [below, above, below]
     ground_tracked: false
     path_reference: helicopter_origin_actual_resolved_translation
     storage: per_obstacle_aggregates_and_last_episode
     result_field: obstacle_passages
+    series_result_field: passage_summary
+    local_quality:
+      unreached: null
+      reached_without_expected_completion: 0
+      contact_episode_penalty: 0.10
+      contact_second_penalty: 0.05
+      interrupted_approach_penalty: 0.15
+      minimum_reached_attempts: 2
+      mastery_minimum_q: 85
     scoring_effect: none
 
 metrics:

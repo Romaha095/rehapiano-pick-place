@@ -2,12 +2,12 @@ const baseline = {
     version: 1,
     structures: [
         { id: 'building-a', role: 'pickup', x: -170, y: 508, width: 250, height: 154 },
-        { id: 'building-middle', role: 'route_obstacle', x: 515, y: 340, width: 250, height: 322 },
+        { id: 'building-middle', role: 'route_obstacle', expectedRoute: 'above', x: 515, y: 340, width: 250, height: 322 },
         { id: 'building-b', role: 'delivery', x: 1230, y: 508, width: 250, height: 154 },
         { id: 'ground', role: 'boundary', x: -560, y: 662, width: 2400, height: 238 },
         { id: 'crane-mast', role: 'support', x: 1730, y: -140, width: 40, height: 802 },
         { id: 'crane-boom', role: 'support', x: 870, y: -60, width: 920, height: 30 },
-        { id: 'crane-beam', role: 'route_obstacle', x: 971, y: 170, width: 198, height: 71.874 },
+        { id: 'crane-beam', role: 'route_obstacle', expectedRoute: 'below', x: 971, y: 170, width: 198, height: 71.874 },
     ],
     scaffolding: { x: 250, y: 416 },
 };
@@ -17,11 +17,11 @@ const medium = {
     version: 2,
     structures: [
         ...baseline.structures.filter((part) => !['crane-boom', 'crane-beam'].includes(part.id)),
-        { id: 'crane-boom', role: 'support', x: 155, y: -60, width: 1635, height: 30 },
-        { id: 'crane-beam-1', role: 'route_obstacle', x: 185, y: 18.126, width: 100, height: 71.874 },
-        { id: 'crane-beam-2', role: 'route_obstacle', x: 1010, y: 168.126, width: 130, height: 71.874 },
+        { id: 'crane-boom', role: 'support', passageGroup: 'building-middle', x: 155, y: -60, width: 1635, height: 30 },
+        { id: 'crane-beam-1', role: 'route_obstacle', expectedRoute: 'below', x: 185, y: 18.126, width: 100, height: 71.874 },
+        { id: 'crane-beam-2', role: 'route_obstacle', expectedRoute: 'below', x: 1010, y: 168.126, width: 130, height: 71.874 },
     ],
-    scaffolding: { ...baseline.scaffolding, id: 'scaffolding' },
+    scaffolding: { ...baseline.scaffolding, id: 'scaffolding', passageGroup: 'crane-beam-1' },
 };
 
 const rect = (x, y, width, height) => ({ x, y, width, height });
@@ -44,9 +44,10 @@ export function buildCourseGeometry(configuration = baseline) {
         visuals.push(Object.freeze({ id, attributes: Object.freeze(attributes), collisionOwner }));
     }
 
-    function addDecoration(id, owner, box, collider = box) {
+    function addDecoration(id, owner, box, collider = box, passageGroup = null) {
         addVisual(id, box, owner);
-        if (collider) decorationColliders.push(Object.freeze({ id: owner, role: 'decoration', ...collider }));
+        if (collider) decorationColliders.push(Object.freeze({ id: owner, role: 'decoration',
+            ...(passageGroup ? { passageGroup } : {}), ...collider }));
     }
 
     for (const { id, x, y, width, height } of structures) addVisual(id, rect(x, y, width, height), id);
@@ -58,16 +59,17 @@ export function buildCourseGeometry(configuration = baseline) {
     addDecoration('middle-ladder', middle.id, rect(middle.x - 10, middle.y - 6, 33, middle.height + 9));
 
     const { x, y, id: scaffoldId = ground.id } = scaffolding;
+    const addScaffoldPart = (id, box, collider) => addDecoration(id, scaffoldId, box, collider, scaffolding.passageGroup);
     // The three drawn sections share one solid rectangle, with the original conservative top.
-    addDecoration('scaffold-top', scaffoldId, rect(x, y + 30, 160, 72), rect(x, y, 160, 246));
-    addDecoration('scaffold-middle', scaffoldId, rect(x, y + 102, 160, 72), null);
-    addDecoration('scaffold-base', scaffoldId, rect(x, y + 174, 160, 72), null);
-    addDecoration('scaffold-railing', scaffoldId, rect(x, y, 160, 30), rect(x, y - 30, 160, 30));
-    addDecoration('scaffold-light-left', scaffoldId, rect(x + 5, y - 40, 32, 48));
-    addDecoration('scaffold-light-right', scaffoldId, rect(x + 124, y - 40, 32, 48));
-    addDecoration('scaffold-tarp', scaffoldId, rect(x + 75, y + 107, 76, 55), null);
-    addDecoration('scaffold-bricks', scaffoldId, rect(x + 52, y + 65, 70, 40), null);
-    addDecoration('scaffold-planks', scaffoldId, rect(x + 37, y + 214, 72, 31), null);
+    addScaffoldPart('scaffold-top', rect(x, y + 30, 160, 72), rect(x, y, 160, 246));
+    addScaffoldPart('scaffold-middle', rect(x, y + 102, 160, 72), null);
+    addScaffoldPart('scaffold-base', rect(x, y + 174, 160, 72), null);
+    addScaffoldPart('scaffold-railing', rect(x, y, 160, 30), rect(x, y - 30, 160, 30));
+    addScaffoldPart('scaffold-light-left', rect(x + 5, y - 40, 32, 48));
+    addScaffoldPart('scaffold-light-right', rect(x + 124, y - 40, 32, 48));
+    addScaffoldPart('scaffold-tarp', rect(x + 75, y + 107, 76, 55), null);
+    addScaffoldPart('scaffold-bricks', rect(x + 52, y + 65, 70, 40), null);
+    addScaffoldPart('scaffold-planks', rect(x + 37, y + 214, 72, 31), null);
 
     addDecoration('fence-left', ground.id, rect(-490, ground.y - 85, 144, 85));
     addDecoration('fence-middle', ground.id, rect(300, ground.y - 85, 144, 85));

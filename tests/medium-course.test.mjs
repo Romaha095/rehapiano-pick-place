@@ -98,6 +98,29 @@ test('MEDIUM SVG slots use the same rectangles and group IDs as the collision ge
         .every((part) => part.collisionOwner === 'scaffolding'));
 });
 
+test('the first B observation freezes local passages while later contacts still affect global C', () => {
+    const flight = new HelicopterFlight({ maxSpeed: 240, staleMs: 500 });
+    const attempt = new HelicopterAttempt(flight, () => {}, { course: MEDIUM_COURSE });
+    attempt.start(0, { zone: { x: 70, y: 408, width: 120, height: 120 } });
+    flight.start(0);
+    const step = (now, x) => {
+        flight.input(x, 0, now);
+        attempt.update(now, 50, x === 0);
+    };
+    for (let now = 0; now <= 240; now += 10) step(now, 0);
+    let now = 250;
+    for (; now < 1000 && !attempt.passages.finished; now += 10) step(now, 1);
+    assert.equal(attempt.passages.finished, true);
+    const frozen = attempt.passages.snapshot();
+    assert.equal(frozen[0].last_passage.ended_at_ms, attempt.route.arrivedAt);
+    assert.equal(frozen[0].bypassed, true);
+    assert.equal(frozen[0].collisions.count, 0);
+    for (; now < 2500; now += 10) step(now, 1);
+    assert.equal(attempt.route.snapshot().scored_contact_count, 1);
+    assert.ok(attempt.route.snapshot().scored_contact_ms > 0);
+    assert.deepEqual(attempt.passages.snapshot(), frozen);
+});
+
 for (const maxSpeed of [240, 276]) for (const offset of POSITION_OFFSETS) {
     test(`continuous MEDIUM flight delivers to B offset ${offset} at speed cap ${maxSpeed}`, () => {
         const flight = new HelicopterFlight({ maxSpeed, verticalMaxSpeed: 240, staleMs: 500 });
@@ -155,5 +178,8 @@ for (const maxSpeed of [240, 276]) for (const offset of POSITION_OFFSETS) {
         assert.deepEqual(completed.map((passage) => passage.obstacle_id), passageIds);
         assert.deepEqual(completed.map((passage) => passage.route), expectedRoutes);
         assert.ok(completed.every((passage) => passage.direction === 'left_to_right'));
+        assert.deepEqual(attempt.result.obstacle_passages.map((passage) => passage.obstacle_id), passageIds);
+        assert.ok(attempt.result.obstacle_passages.every((passage) =>
+            passage.reached && passage.completed_expected && passage.minimum_clearance > 0 && passage.Q === 100));
     });
 }

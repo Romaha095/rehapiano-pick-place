@@ -6,7 +6,7 @@
     "cargo.result.invalid_measurement": "This attempt could not be scored because measurement data is unavailable or invalid. Select Retry.",
     "route.measurement": "Route: {length} scene units; reference: {reference}. Scored contacts: {count}, {seconds} s. Cargo resting on the B roof is allowed.",
     "passage.measurements": "Diagnostics only: {seconds} s; path {length} scene units.",
-    "passage.contact_detail": "{body}, {side}: {count} contacts, {seconds} s",
+    "passage.contact_detail": "{obstacle}, {body}, {side}: {count} contacts, {seconds} s",
     "passage.no_contacts": "No contacts.",
     "passage.contacts": "Contacts: {count}, {seconds} s. {details}",
     "passage.title": "Obstacle passages",
