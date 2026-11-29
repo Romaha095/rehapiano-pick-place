@@ -1,13 +1,22 @@
 import { accumulateContactTime, contactCommandTimes } from './building-collisions.js';
 
 export function emptyPassageContacts() {
-    return { count: 0, contact_ms: 0, details: [] };
+    return { count: 0, contact_ms: 0, details: [], faces: [] };
 }
 
 /** Merge disjoint observation windows while retaining each actual obstacle, body, face and command. */
 export function mergePassageContacts(target, source, countAttempts = false) {
     target.count += source.count;
     target.contact_ms += source.contact_ms;
+    for (const contact of source.faces ?? []) {
+        let face = target.faces.find((entry) => entry.obstacle_id === contact.obstacle_id && entry.side === contact.side);
+        if (!face) {
+            face = { obstacle_id: contact.obstacle_id, side: contact.side, count: 0, contact_ms: 0 };
+            target.faces.push(face);
+        }
+        face.count += contact.count;
+        face.contact_ms += contact.contact_ms;
+    }
     for (const contact of source.details) {
         const { obstacle_id, body, side } = contact;
         let detail = target.details.find((entry) => entry.obstacle_id === obstacle_id && entry.body === body && entry.side === side);
@@ -35,6 +44,9 @@ export class PassageContacts {
         this.details = new Map();
         this.activeDetails = new Map();
         this.nextDetails = new Map();
+        this.faces = new Map();
+        this.activeFaces = new Set();
+        this.nextFaces = new Set();
     }
 
     observe(now, collisions, contacting) {
@@ -42,10 +54,22 @@ export class PassageContacts {
         if (this.active) this.contact_ms += dt;
         if (contacting && !this.active) this.count++;
         for (const detail of this.activeDetails.values()) accumulateContactTime(detail, this.command, dt);
+        for (const key of this.activeFaces) this.faces.get(key).contact_ms += dt;
         if (contacting) {
             this.nextDetails.clear();
+            this.nextFaces.clear();
             for (const [key, contact] of collisions.activeDetails) {
                 if (!this.group.has(contact.obstacle_id)) continue;
+                const faceKey = `${contact.obstacle_id}:${contact.side}`;
+                if (!this.nextFaces.has(faceKey)) {
+                    let face = this.faces.get(faceKey);
+                    if (!face) {
+                        face = { obstacle_id: contact.obstacle_id, side: contact.side, count: 0, contact_ms: 0 };
+                        this.faces.set(faceKey, face);
+                    }
+                    if (!this.activeFaces.has(faceKey)) face.count++;
+                    this.nextFaces.add(faceKey);
+                }
                 let detail = this.details.get(key);
                 if (!detail) {
                     const { obstacle_id, body, side } = contact;
@@ -58,8 +82,12 @@ export class PassageContacts {
             const previous = this.activeDetails;
             this.activeDetails = this.nextDetails;
             this.nextDetails = previous;
+            const previousFaces = this.activeFaces;
+            this.activeFaces = this.nextFaces;
+            this.nextFaces = previousFaces;
         } else {
             this.activeDetails.clear();
+            this.activeFaces.clear();
         }
         this.command = collisions.command;
         this.active = contacting;
@@ -67,6 +95,6 @@ export class PassageContacts {
     }
 
     snapshot() {
-        return { count: this.count, contact_ms: this.contact_ms, details: [...this.details.values()] };
+        return { count: this.count, contact_ms: this.contact_ms, details: [...this.details.values()], faces: [...this.faces.values()] };
     }
 }

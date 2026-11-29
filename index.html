@@ -120,6 +120,11 @@
                 </div>
                 <div id="device-flight-controls" class="flight-controls">
                     <p id="adaptation-status" hidden role="status" aria-live="polite"></p>
+                    <div id="preview-course-controls" class="device-actions" hidden role="group" data-i18n-label="flight.preview_course_level">
+                        <button type="button" data-preview-level="0" aria-pressed="false" data-i18n="adaptation.level.EASY"></button>
+                        <button type="button" data-preview-level="1" aria-pressed="true" data-i18n="adaptation.level.MEDIUM"></button>
+                        <button type="button" data-preview-level="2" aria-pressed="false" data-i18n="adaptation.level.HARD"></button>
+                    </div>
                     <div class="device-actions">
                         <button id="start-flight" type="button" data-i18n="start"></button>
                         <button id="stop-flight" type="button" data-i18n="stop"></button>

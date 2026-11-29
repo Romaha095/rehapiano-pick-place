@@ -209,6 +209,19 @@ test('a route group counts overlapping contacts once and preserves each obstacle
     assert.ok(Math.abs(record.Q - 100 * Math.exp(-0.20 - 0.05 * 0.3)) < 1e-9);
 });
 
+test('contact evidence for one face counts overlapping bodies as a single episode', () => {
+    const r = setup();
+    const hullContact = { ...cargoContact, body: 'helicopter' };
+    r.move(-20, 0, [cargoContact, hullContact]);
+    r.move(30, 0, [hullContact]);
+    r.move(70);
+    r.move(100, 0, [cargoContact]);
+    r.move(150);
+    const [record] = r.tracker.snapshot();
+    assert.deepEqual(record.collisions.faces, [{ obstacle_id: 'test', side: 'left', count: 2, contact_ms: 300 }]);
+    assert.equal(record.collisions.details.length, 2);
+});
+
 test('first arrival records an omitted passage, and a successful reverse trip adds no expected completion', () => {
     const missed = setup();
     missed.tracker.finish(true);

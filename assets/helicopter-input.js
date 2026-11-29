@@ -11,7 +11,7 @@ import { HelicopterSession } from './helicopter-session.js';
 import { EvolutionStrategy } from './evolution-strategy.js';
 import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
 import { COLLISION_RULES } from './building-collisions.js';
-import { MEDIUM_COURSE } from './course-geometry.js';
+import { buildCourse, MEDIUM_COURSE } from './course-geometry.js';
 import { mutateCourse } from './course-mutations.js';
 
 const DEVICE_FLIGHT_HORIZONTAL_RANGE_SCALE = 1.15;
@@ -27,6 +27,7 @@ export class HelicopterInput {
         this.adaptationOptions = structuredClone(adaptationOptions);
         // Placeholder until explicit session start; no random seed is consumed during setup.
         this.adaptation = new EvolutionStrategy({ ...adaptationOptions, seed: adaptationOptions.seed ?? 0 });
+        this.routeCompletion = null;
         this.runtimeRules = { ...CARGO_RULES };
         this.flight = flight;
         this.hand = hand;
@@ -39,8 +40,9 @@ export class HelicopterInput {
         this.attempt = new HelicopterAttempt(flight, (category, type, data, sensor) => {
             this.log(category, type, data, sensor);
             if (category === 'game_state' && type === 'round_end') {
-                this.session.recordAttempt(data, this.attempt.lastNow, sensor ? this.frames[this.hand] : null);
-                this.completeSeries(sensor);
+                if (this.session.recordAttempt(data, this.attempt.lastNow, sensor ? this.frames[this.hand] : null)) {
+                    this.completeSeries();
+                }
             }
         }, { course });
         this.baseZone = { ...this.attempt.zone };
@@ -74,8 +76,7 @@ export class HelicopterInput {
     }
 
     /** Use only real source frames; UI-only events deliberately have no sensor correlation. */
-    log(category, type, data = {}, sensor = false, hand = this.hand) {
-        const frameId = sensor ? this.frames[hand] : null;
+    log(category, type, data = {}, sensor = false, hand = this.hand, frameId = sensor ? this.frames[hand] : null) {
         const event = this.events.log(category, type, { mode: 'device', context: 'session', hand,
             session_id: this.session.current?.session_id ?? null, series_id: this.session.series?.series_id ?? null, ...data });
         if (event) event.frame_id = Number.isFinite(frameId) ? frameId : null;
@@ -103,6 +104,10 @@ export class HelicopterInput {
 
     get busy() {
         return Boolean(this.movement.capture || this.force.capture);
+    }
+
+    get difficultyLocked() {
+        return Boolean(this.adaptation.pending || this.routeCompletion);
     }
 
     fresh(controller, now) {
@@ -146,7 +151,7 @@ export class HelicopterInput {
 
     /** Load both calibrations atomically; sensor freshness and session neutral are not restored. */
     loadProfile(json) {
-        if (this.busy || this.flight.running || (this.session.configurationLocked || this.adaptation.pending)) throw new Error('profile_busy');
+        if (this.busy || this.flight.running || this.session.configurationLocked || this.difficultyLocked) throw new Error('profile_busy');
         const profile = parseCalibrationProfile(json);
         if (this.session.active && !profile.hands[this.hand]) throw new Error('profile_busy');
         if (!this.events.active) {
@@ -191,7 +196,7 @@ export class HelicopterInput {
 
     /** Capture calibrated directions and the combined three-second squeeze/hold response. */
     calibrate(mode, action, now) {
-        if (this.busy || this.flight.running || this.session.configurationLocked || this.adaptation.pending) return;
+        if (this.busy || this.flight.running || this.session.configurationLocked || this.difficultyLocked) return;
         const controller = mode === 'force' ? this.force : this.movement;
         this.log('user_input', 'button_click', { button: action, calibration: mode });
         try {
@@ -282,23 +287,47 @@ export class HelicopterInput {
     }
 
     /** Process completed real series only; the next setup is applied at an explicit series start. */
-    completeSeries(sensor = false) {
-        if (this.courseMutationRequest) return;
-        const outcome = this.adaptation.complete(this.session.series);
+    completeSeries() {
+        const series = this.session.series;
+        if (this.courseMutationRequest || series?.status !== 'complete') return;
+        if (this.adaptation.usesRoute) this.routeCompletion = series;
+        else this.recordAdaptation(series);
+    }
+
+    /** Drain once from the scheduler or a continuation action, outside the sensor callback. */
+    processRouteCompletion() {
+        if (!this.routeCompletion) return;
+        const series = this.routeCompletion;
+        this.routeCompletion = null;
+        this.recordAdaptation(series);
+    }
+
+    recordAdaptation(series) {
+        const outcome = this.adaptation.complete(series);
         if (!outcome) return;
         this.nextConfiguration = outcome.configuration;
         const records = [outcome.record, ...(outcome.next_record ? [outcome.next_record] : [])];
         this.session.updateCurrent({ adaptation_history: [...this.session.current.adaptation_history, ...records] });
         for (const record of records) {
-            this.log('game_state', 'difficulty_changed', { ...record, effective: 'next_series' }, sensor);
+            this.log('game_state', 'difficulty_changed', { ...record, effective: 'next_series' }, false,
+                series.configuration.hand, series.valid_attempts.at(-1).frame_id);
         }
     }
 
-    /** Apply only the two permitted difficulty parameters; never restore/change calibration or response. */
-    applyDifficulty(configuration) {
+    /** Apply the next difficulty settings and the shared geometry before flight or rendering resumes. */
+    applyDifficulty(configuration, course = this.courseForDifficulty(configuration)) {
         this.runtimeRules.forceMin = configuration.rules.forceMin;
         this.runtimeRules.forceMax = configuration.rules.forceMax;
         this.baseZone = { ...configuration.zone };
+        this.course = course;
+        this.attempt.course = course;
+        this.attempt.physics.landingSurfaces = course.landingSurfaces;
+        this.attempt.physics.scene = course.scene;
+    }
+
+    courseForDifficulty(configuration) {
+        return !configuration.course_config || JSON.stringify(configuration.course_config) === JSON.stringify(this.course.config)
+            ? this.course : buildCourse(configuration.course_config.genotype);
     }
 
     /** Select one geometry-only comparison before starting a development session. */
@@ -329,6 +358,7 @@ export class HelicopterInput {
     nextSeries(now) {
         const parent = this.session.series;
         if (!this.ready(now) || parent?.status !== 'complete' || !Number.isFinite(now) || now < parent.ended_at_ms) return false;
+        this.processRouteCompletion();
         const configuration = this.sessionConfiguration();
         const proposal = this.prepareCourseMutation(configuration);
         if (proposal?.ok) {
@@ -338,14 +368,15 @@ export class HelicopterInput {
             configuration.rules.forceMin = this.nextConfiguration.rules.forceMin;
             configuration.rules.forceMax = this.nextConfiguration.rules.forceMax;
             configuration.zone = { ...this.nextConfiguration.zone };
+            configuration.course_config = this.nextConfiguration.course_config;
+            configuration.obstacles = this.nextConfiguration.obstacles;
         }
+        const previousCourse = this.course;
+        const course = proposal?.ok ? proposal.course : this.courseForDifficulty(configuration);
         if (!this.session.nextSeries(now, configuration)) return false;
-        this.applyDifficulty(configuration);
+        this.applyDifficulty(configuration, course);
         if (proposal) {
-            if (proposal.ok) {
-                this.courseMutationParent = this.course;
-                this.course = proposal.course;
-            }
+            if (proposal.ok) this.courseMutationParent = previousCourse;
             const record = { ...proposal.mutation, decision: proposal.ok ? 'applied' : 'rejected',
                 reason: proposal.ok ? 'validated' : proposal.reason, feasibility: proposal.feasibility,
                 parent_series_id: parent.series_id, candidate_series_id: proposal.ok ? this.session.series.series_id : null,
@@ -362,6 +393,7 @@ export class HelicopterInput {
         const adaptation = new EvolutionStrategy(this.adaptationOptions);
         if (!this.session.start(now, this.sessionConfiguration())) return false;
         this.adaptation = adaptation;
+        this.routeCompletion = null;
         this.nextConfiguration = null;
         this.session.updateCurrent({ adaptation_seed: adaptation.initialSeed });
         this.log('game_state', 'phase_change', { phase: 'adaptation_initialized', seed: adaptation.initialSeed });
@@ -379,12 +411,14 @@ export class HelicopterInput {
     endSession(now, reason = 'user_end') {
         if (!Number.isFinite(now)) return false;
         this.stop('session_ended', now);
+        this.processRouteCompletion();
         const cancelled = this.adaptation.cancel(now);
         if (cancelled && this.session.active) {
             this.session.updateCurrent({ adaptation_history: [...this.session.current.adaptation_history, cancelled.record] });
             this.log('game_state', 'difficulty_changed', cancelled.record);
         }
-        if (cancelled || this.nextConfiguration) this.applyDifficulty(cancelled?.configuration || this.nextConfiguration);
+        const configuration = cancelled?.configuration || this.nextConfiguration;
+        if (configuration) this.applyDifficulty(configuration);
         this.nextConfiguration = null;
         if (this.courseMutationParent && this.session.series?.series_id === 2 && this.session.series.status !== 'complete') {
             this.course = this.courseMutationParent;
@@ -541,6 +575,7 @@ export class HelicopterInput {
         this.flight.advance(now);
         if (wasRunning && !this.flight.running) this.stop('signal_lost');
         else this.updateAttempt(now);
+        this.processRouteCompletion();
         this.attempt.advanceVisual(now);
     }
 

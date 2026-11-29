@@ -1,4 +1,7 @@
-import { calculateSeriesMetrics, SERIES_LENGTH } from './helicopter-session.js';
+import { calculateSeriesMetrics, positionSequenceForZone, SERIES_LENGTH } from './helicopter-session.js';
+import { measuredPassages, routeCandidateReason, selectRouteMutation } from './route-adaptation.js';
+import { combinedDeliveryDecision, selectCombinedMutation } from './combined-adaptation.js';
+import { COMBINED_ADAPTATION_RULES, ROUTE_ADAPTATION_RULES } from './adaptation-settings.js';
 
 /** Distance of a measured FIT from the target interval [70, 80]. */
 export function fitnessDistance(fit) {
@@ -29,6 +32,7 @@ function reliable(series) {
         new Set(series.valid_attempts.map((a) => a.attempt_id)).size !== SERIES_LENGTH) return false;
     return metrics && (metrics.C === null ? series.metrics?.C === null :
         Number.isFinite(series.metrics?.C) && Math.abs(series.metrics.C - metrics.C) < 1e-7) &&
+        series.metrics?.successful_deliveries === metrics.successful_deliveries &&
         ['G', 'W', 'R', 'E', 'S', 'FIT'].every((key) =>
         Number.isFinite(series.metrics?.[key]) && Math.abs(series.metrics[key] - metrics[key]) < 1e-7) &&
         series.valid_attempts.every((a, i) => a.counted && a.attempt_number === i + 1 &&
@@ -45,26 +49,37 @@ function reliable(series) {
  * Zone bounds apply to both sides; width and height change together around the same center.
  */
 export class EvolutionStrategy {
-    constructor({ settings = null, seed = globalThis.crypto.getRandomValues(new Uint32Array(1))[0] } = {}) {
+    constructor({ settings = null, routeOnly = false, combined = false,
+        seed = globalThis.crypto.getRandomValues(new Uint32Array(1))[0] } = {}) {
         if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Invalid adaptation seed');
+        if (routeOnly && (settings || combined) || combined && settings?.mode !== 'device') throw new Error('Invalid adaptation mode');
         if (settings && (!['device', 'simulation'].includes(settings.mode) ||
             !['force', 'zone'].every((key) => {
                 const p = settings[key];
                 return p && [p.min, p.max, p.step].every(Number.isFinite) && p.min > 0 && p.max > p.min && p.step > 0;
             }))) throw new Error('Invalid adaptation settings');
         this.settings = settings ? copy(settings) : null;
+        this.routeOnly = routeOnly;
+        this.combined = combined;
+        this.usesRoute = routeOnly || combined;
         this.initialSeed = seed >>> 0;
         this.randomState = this.initialSeed;
         this.pending = null;
         this.last = null;
         this.lastDecision = null;
         this.processed = new Set();
+        this.routeParent = null;
+        this.rejectedSteps = new Map();
     }
 
-    /** Deterministic 32-bit LCG; state and selection are retained in every proposal. */
-    randomComponent() {
+    /** Draw an index using the session's deterministic 32-bit LCG. */
+    randomIndex(count) {
         this.randomState = (Math.imul(1664525, this.randomState) + 1013904223) >>> 0;
-        return this.randomState < 0x80000000 ? 'force' : 'zone';
+        return Math.floor(this.randomState / 0x100000000 * count);
+    }
+
+    randomComponent() {
+        return ['force', 'zone'][this.randomIndex(2)];
     }
 
     /** Make one bounded width mutation, preserving all unrelated configuration fields. */
@@ -96,7 +111,8 @@ export class EvolutionStrategy {
 
     /** Return a next configuration plus a durable decision/proposal record, or null for untrusted data. */
     complete(series) {
-        if (!reliable(series)) return null;
+        if (!reliable(series) || (this.usesRoute && series.configuration.mode !== 'device')) return null;
+        if (this.combined && !same(series.position_sequence, positionSequenceForZone(series.configuration.zone))) return null;
         const key = `${series.session_id}:${series.series_id}`;
         if (this.processed.has(key)) return null;
         if (this.pending) return this.evaluate(series, key);
@@ -110,6 +126,28 @@ export class EvolutionStrategy {
         const parent = copy(series);
         const record = { decided_at_ms: decidedAt, parent, candidate_configuration: null, candidate: null, decision: 'keep', reason: 'hold',
             direction: null, component: null, initial_seed: this.initialSeed, seed_state: this.randomState, settings: copy(this.settings) };
+        if (this.usesRoute) {
+            const key = `${series.session_id}:${series.series_id}`;
+            if (this.routeParent !== key) {
+                this.routeParent = key;
+                this.rejectedSteps.clear();
+            }
+            const nextIndex = (count) => this.randomIndex(count);
+            const selection = this.combined
+                ? selectCombinedMutation(series, (configuration, component, direction) => this.mutate(configuration, component, direction),
+                    nextIndex, this.rejectedSteps)
+                : selectRouteMutation(series, measuredPassages(series), nextIndex, this.rejectedSteps);
+            const settings = this.combined ? { ...this.settings, combined: COMBINED_ADAPTATION_RULES, route: ROUTE_ADAPTATION_RULES }
+                : ROUTE_ADAPTATION_RULES;
+            Object.assign(record, selection, { mode: this.combined ? 'combined' : 'route-only', settings, random_state_after: this.randomState });
+            if (selection.candidate_configuration) {
+                record.decision = 'propose';
+                if (selection.mutation) record.component = selection.mutation.gene === 'courseLevel' ? 'structural' : 'geometric';
+                this.pending = copy(record);
+            }
+            this.last = copy(record);
+            return { configuration: copy(record.candidate_configuration || series.configuration), record: copy(record) };
+        }
         const fit = series.metrics.FIT;
         if (fit > 85 || fit < 70) {
             record.direction = fit > 85 ? 'harder' : 'easier';
@@ -152,17 +190,27 @@ export class EvolutionStrategy {
         const centers = (s) => s.position_sequence.zones.map((z) => [z.x + z.width / 2, z.y + z.height / 2]);
         if (series.session_id !== parent.session_id || series.series_id <= parent.series_id || series.started_at_ms < parent.ended_at_ms ||
             !same(series.configuration, proposal.candidate_configuration) ||
-            !same(centers(series), centers(parent))) return null;
+            !(proposal.mutation ? same(series.position_sequence, parent.position_sequence) : same(centers(series), centers(parent)))) return null;
         this.processed.add(key);
         const parentDistance = fitnessDistance(parent.metrics.FIT);
         const candidateDistance = fitnessDistance(series.metrics.FIT);
         const unsafe = proposal.direction === 'harder' && series.metrics.FIT < 70;
         const harder = proposal.direction === 'harder';
-        const accepted = harder ? !unsafe : candidateDistance < parentDistance;
+        const routeReason = proposal.mutation ? routeCandidateReason(proposal, series, parentDistance, candidateDistance) : null;
+        const deliveryDecision = this.combined && !proposal.mutation ? combinedDeliveryDecision(proposal, series, parentDistance, candidateDistance) : null;
+        const accepted = routeReason ? routeReason === 'route_candidate_accepted' : deliveryDecision ?
+            deliveryDecision.reason === 'combined_candidate_accepted' : harder ? !unsafe : candidateDistance < parentDistance;
         const record = { ...copy(proposal), decided_at_ms: series.ended_at_ms, candidate: copy(series), decision: accepted ? 'accept' : 'rollback',
-            reason: unsafe ? 'harder_below_70' : harder ? (series.metrics.FIT > 85 ? 'still_easy' : 'adequate')
-                : accepted ? 'improved' : candidateDistance === parentDistance ? 'tie' : 'worse',
+            reason: routeReason ?? deliveryDecision?.reason ?? (unsafe ? 'harder_below_70' : harder ? (series.metrics.FIT > 85 ? 'still_easy' : 'adequate')
+                : accepted ? 'improved' : candidateDistance === parentDistance ? 'tie' : 'worse'),
             parent_distance: parentDistance, candidate_distance: candidateDistance };
+        if (deliveryDecision) record.candidate_evidence = deliveryDecision.evidence;
+        if (!accepted && proposal.mutation) {
+            this.rejectedSteps.set(proposal.mutation.gene, { mutation: proposal.mutation, feasibility: proposal.feasibility });
+        } else if (!accepted && this.combined) {
+            this.rejectedSteps.set(proposal.component, { component: proposal.component, direction: proposal.direction,
+                feasibility: proposal.feasibility });
+        }
         this.pending = null;
         const winner = accepted ? series : parent;
         const next = this.propose(winner, series.ended_at_ms);

@@ -375,6 +375,10 @@ series:
 
 adaptation:
   status: implemented_with_agreed_device_game_bounds
+  active_device_policy: combined
+  force_zone_launch_parameter: "adaptation=force-zone"
+  route_only_launch_parameter: "adaptation=route-only"
+  # This block records the original force/zone policy and the bounds shared with combined adaptation.
   target_fit_interval: [70, 80]
   propose_easier_below: 70
   propose_harder_above: 85
@@ -418,6 +422,32 @@ adaptation:
   next_parent: winning_completed_series_without_replay
   followup_proposal: immediate_from_winner_after_evaluation
   calibration_change: blocked_while_proposal_pending
+  combined:
+    runtime_policy_module: assets/combined-adaptation.js
+    components: [route, force_band_width, delivery_zone_size]
+    minimum_repeated_attempts: 2
+    force_zone_ease_fit_below: 70
+    force_zone_ease:
+      force: score_below_70_after_confirmed_pickup
+      zone: w_below_70_with_more_than_30_percent_of_window_outside_and_more_outside_than_inside_tilted
+    easier_priority: repeated_obstacle_failures_before_b_then_affected_attempt_count
+    harder_proposal: { fit_above: 85, deliveries: 3, force_or_zone_quality_at_least: 85, quality_tie_range_exclusive: 10 }
+    harder_force_zone_acceptance: { minimum_fit: 70, minimum_deliveries: 2 }
+    easier_force_zone_acceptance: smaller_fit_distance_no_delivery_loss_and_target_improvement_in_two_or_more_paired_slots
+    route_acceptance: v3_route_rules
+    validation: direction_topology_and_timed_delivery_for_all_three_candidate_positions
+    rejected_step_scope: measured_parent_series
+  route_only:
+    runtime_policy_module: assets/route-adaptation.js
+    initial_level: MEDIUM
+    parameters: [courseLevel, firstModuleBottom, secondModuleBottom, secondModuleX, buildingHeight]
+    harder_proposal: { fit_above: 85, r_at_least: 85, c_at_least: 85, deliveries: 3, completions_per_passage: 3 }
+    easier_proposal: { r_below: 70, minimum_reached_attempts: 2, minimum_error_attempts: 2, structural_fit_below: 70 }
+    mastery_q_at_least: 85
+    q_tie_range_exclusive: 10
+    harder_acceptance: { minimum_fit: 70, minimum_r: 70, minimum_deliveries: 2, minimum_completions_per_passage: 2 }
+    easier_acceptance: smaller_fit_distance_or_fit_at_least_70_for_local_exception_plus_improved_route_and_local_evidence
+    rejected_step_scope: measured_parent_series
 
 # No defaults until the corresponding stage is discussed.
 # Names are documentation keys, not new SDK input fields.

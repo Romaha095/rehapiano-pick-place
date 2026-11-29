@@ -8,7 +8,7 @@ const { DEVICE_FLIGHT_SPEEDS, HelicopterInput } = await import('../assets/helico
 const { EventTypes } = await import('../js/game-events.js');
 const { ForceController } = await import('../assets/force.js');
 const { MovementController } = await import('../assets/movement.js');
-const { ADAPTATION_OPTIONS } = await import('../assets/adaptation-settings.js');
+const { ADAPTATION_OPTIONS, COMBINED_ADAPTATION_OPTIONS, ROUTE_ADAPTATION_OPTIONS } = await import('../assets/adaptation-settings.js');
 const { SensorSample } = await import('../js/data-model.js');
 const { OBSTACLES } = await import('../assets/building-collisions.js');
 const { BASELINE_COURSE, MEDIUM_COURSE, buildCourseGeometry } = await import('../assets/course-geometry.js');
@@ -28,11 +28,11 @@ function calibratedInput(hand = 'left', adaptationOptions = {}, course = BASELIN
     input.streamer.connected = true;
     input.events.start();
     let now = 100;
-    const send = (q = quaternion('X', 0), adc = 1000, selected = hand, intervalMs = 10) => {
+    const send = (q = quaternion('X', 0), adc = 1000, selected = hand, intervalMs = 10, runTick = true) => {
         now += intervalMs;
         input.sample({ hand: selected, port: selected, sys_mono: now / 1000, frame_id: now,
             adc: [0, adc, adc, adc, adc, adc], imu: q }, now);
-        input.tick(now);
+        if (runTick) input.tick(now);
     };
     send();
     for (const [step, q] of [
@@ -145,6 +145,61 @@ test('a MEDIUM series distinguishes repeated first-passage trouble from unreache
     assert.ok(observed.length >= 4);
     assert.ok(observed.every((entry) => entry.data.hand === 'right' && Number.isFinite(entry.frame_id)));
 });
+
+for (const [mode, options] of [['route-only', ROUTE_ADAPTATION_OPTIONS], ['combined', COMBINED_ADAPTATION_OPTIONS]]) {
+    for (const hand of ['left', 'right']) test(`${hand}: ${mode} route validation runs off the sample callback and restores the parent on cancellation`, () => {
+        const { input, send, now } = calibratedInput(hand, { ...options, seed: 1 }, MEDIUM_COURSE);
+        const neutral = quaternion('X', 0);
+        assert.equal(input.start(now()), true);
+        for (let i = 0; i < 180 && !input.attempt.active; i++) send();
+        for (let slot = 0; slot < 3; slot++) {
+            assert.equal(input.attempt.active, true);
+            for (let i = 0; i < 40; i++) send(neutral, 1100);
+            for (let i = 0; i < 125; i++) send(quaternion('Y', 0.3), 1100);
+            assert.equal(input.attempt.passages.snapshot()[0].reached, true);
+            while (input.attempt.active) send(neutral, 1100, hand, 100, slot !== 2);
+            assert.equal(input.attempt.result.reason, 'timeout');
+            if (slot < 2) {
+                assert.equal(input.adaptation.pending, null);
+                assert.equal(input.restart(now()), true);
+            }
+        }
+        const parent = input.session.series;
+        const completionFrame = parent.valid_attempts.at(-1).frame_id;
+        assert.equal(input.adaptation.pending, null);
+        assert.equal(input.difficultyLocked, true);
+        send(neutral, 1100, hand, 10, false);
+        assert.notEqual(input.frames[hand], completionFrame);
+        input.tick(now());
+        const proposal = input.adaptation.pending;
+        assert.equal(proposal.mode, mode);
+        assert.equal(proposal.mutation.gene, 'firstModuleBottom');
+        assert.equal(proposal.mutation.to, 80);
+        const decision = input.events.events.findLast((event) => event.type === 'difficulty_changed');
+        assert.equal(decision.frame_id, completionFrame);
+        assert.equal(decision.data.hand, hand);
+        assert.equal(input.course, MEDIUM_COURSE);
+
+        assert.equal(input.nextSeries(now()), true);
+        const candidate = input.course;
+        assert.deepEqual(input.session.series.configuration, proposal.candidate_configuration);
+        assert.deepEqual(input.session.series.position_sequence, parent.position_sequence);
+        assert.equal(input.attempt.course, candidate);
+        assert.equal(input.attempt.physics.landingSurfaces, candidate.landingSurfaces);
+        input.stop('focus_lost', now());
+        assert.equal(input.restart(now()), true);
+        assert.equal(input.attempt.context.attempt_number, 1);
+        assert.equal(input.attempt.context.try_number, 2);
+        assert.equal(input.attempt.course, candidate);
+        assert.equal(input.endSession(now()), true);
+        assert.deepEqual(input.sessionConfiguration(), parent.configuration);
+        assert.equal(input.attempt.course, input.course);
+        assert.equal(input.attempt.physics.landingSurfaces, input.course.landingSurfaces);
+        assert.deepEqual(input.session.current.series, [parent]);
+        assert.equal(input.session.current.adaptation_history.at(-1).decision, 'cancel');
+        assert.equal(Object.isFrozen(input.session.current.adaptation_history[0].candidate_configuration), true);
+    });
+}
 
 for (const [hand, finishCandidate] of [['left', true], ['right', false]]) {
     test(`${hand}: explicit MEDIUM mutation applies only on Next series and locks all three slots and retries`, () => {

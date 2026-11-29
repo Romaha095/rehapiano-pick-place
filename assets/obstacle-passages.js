@@ -240,10 +240,13 @@ export function summarizeSeriesPassages(attempts, seriesLength, obstacles = null
             (record.reached ? Number.isFinite(record.Q) && record.Q >= 0 && record.Q <= 100 :
                 record.Q === null && !record.completed_expected) &&
             Number.isFinite(record.collisions?.count) && Number.isFinite(record.collisions.contact_ms) &&
-            Array.isArray(record.collisions.details) && record.collisions.details.every((detail) => detail?.command_ms))) return null;
+            Array.isArray(record.collisions.details) && record.collisions.details.every((detail) => detail?.command_ms) &&
+            (record.collisions.faces === undefined || Array.isArray(record.collisions.faces) && record.collisions.faces.every((face) =>
+                typeof face?.obstacle_id === 'string' && ['top', 'bottom', 'left', 'right'].includes(face.side) &&
+                Number.isInteger(face.count) && face.count > 0 && Number.isFinite(face.contact_ms) && face.contact_ms >= 0)))) return null;
         const reached = records.filter((record) => record.reached);
         const completedCount = reached.filter((record) => record.completed_expected).length;
-        const errorCount = reached.filter((record) => !record.completed_expected || record.wrong_route_count ||
+        const errorCount = reached.filter((record) => !record.completed_expected ||
             record.abandoned || record.unfinished || record.collisions.count).length;
         const Q = reached.length ? reached.reduce((sum, record) => sum + record.Q, 0) / reached.length : null;
         const sufficient = reached.length >= PASSAGE_RULES.minimumEvidence;

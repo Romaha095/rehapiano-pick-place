@@ -137,6 +137,9 @@ body.flight-mode { overflow: hidden; }
 #flight-screen .force-scale { margin-top: 9px; }
 #flight-screen .flight-controls { top: 16px; right: 16px; max-width: calc(100% - 276px); margin: 0; padding: 8px; }
 #flight-screen .flight-controls button { padding: 9px 12px; font-size: 13px; }
+#preview-course-controls { margin-bottom: 8px; }
+#preview-course-controls button { min-height: 44px; }
+#preview-course-controls button[aria-pressed="true"] { background: #dce8df; border-color: #557762; }
 .flight-feedback { bottom: 16px; left: 16px; max-width: min(420px, calc(100% - 32px)); padding: 10px 14px; }
 #flight-status { margin: 0; font-size: 12px; }
 #flight-direction { margin: 4px 0 0; font-size: 11px; }

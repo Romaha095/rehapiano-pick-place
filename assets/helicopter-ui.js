@@ -6,7 +6,8 @@ import { DEVICE_FLIGHT_SPEEDS, HelicopterInput } from './helicopter-input.js';
 import { HelicopterRenderer } from './helicopter-renderer.js';
 import { CARGO_RULES } from './helicopter-attempt.js';
 import { updateDeliveryCoach, renderDeliveryMotion } from './delivery-coach.js';
-import { ADAPTATION_OPTIONS } from './adaptation-settings.js';
+import { ADAPTATION_OPTIONS, COMBINED_ADAPTATION_OPTIONS, ROUTE_ADAPTATION_OPTIONS } from './adaptation-settings.js';
+import { buildCourse, COURSE_LEVELS, MEDIUM_COURSE, MEDIUM_GENOTYPE } from './course-geometry.js';
 import { SERIES_LENGTH } from './helicopter-session.js';
 import { KeyboardSimulation } from './keyboard-simulation.js';
 
@@ -30,7 +31,9 @@ async function initializeFlight() {
     const flight = new HelicopterFlight({ ...DEVICE_FLIGHT_SPEEDS, staleMs: 500 });
     const launch = new URLSearchParams(window.location.search);
     const hand = launch.get('hand') === 'right' ? 'right' : 'left';
-    const input = new HelicopterInput(flight, hand, ADAPTATION_OPTIONS);
+    const policy = launch.get('adaptation');
+    const options = policy === 'force-zone' ? ADAPTATION_OPTIONS : policy === 'route-only' ? ROUTE_ADAPTATION_OPTIONS : COMBINED_ADAPTATION_OPTIONS;
+    const input = new HelicopterInput(flight, hand, options);
     if (launch.get('dev') === 'true' && launch.has('course_gene')) {
         input.requestCourseMutation(launch.get('course_gene'), launch.get('course_direction'));
     }
@@ -54,6 +57,10 @@ async function initializeFlight() {
     let resultsDownloadUrl = null;
     const previewState = { x: 0, y: -16 };
     const previewReading = { kind: 'missing', value: null };
+    const previewLevels = document.querySelectorAll('[data-preview-level]');
+    const previewCourses = COURSE_LEVELS.map((_, courseLevel) => courseLevel === MEDIUM_GENOTYPE.courseLevel
+        ? MEDIUM_COURSE : buildCourse({ ...MEDIUM_GENOTYPE, courseLevel }));
+    let previewCourse = MEDIUM_COURSE;
 
     /** Switch views in place, retaining the live connection and per-hand profiles. */
     function showScreen(next) {
@@ -61,6 +68,7 @@ async function initializeFlight() {
         simulation = next === 'simulation';
         document.getElementById('simulation-controls').hidden = !simulation;
         document.getElementById('device-flight-controls').hidden = simulation;
+        document.getElementById('preview-course-controls').hidden = !preview;
         setUiText(document.getElementById('force-heading'), t(simulation ? 'simulation.force_title' : 'helicopter.force_title'));
         setUiText(document.getElementById('force-scale-min'), simulation ? '0' : '0%');
         setUiText(document.getElementById('force-scale-max'), simulation ? '100' : '100%');
@@ -151,7 +159,7 @@ async function initializeFlight() {
         }
         const busy = input.busy;
         const locked = busy || flight.running || profileLoading;
-        document.getElementById('load-profile').disabled = locked || (input.session.configurationLocked || Boolean(input.adaptation.pending));
+        document.getElementById('load-profile').disabled = locked || input.session.configurationLocked || input.difficultyLocked;
         document.getElementById('save-profile').disabled = locked ||
             !input.movement.profiles[input.hand].mapping || !input.force.profiles[input.hand].mapping;
         document.querySelectorAll('[data-center]').forEach((element) => {
@@ -175,7 +183,7 @@ async function initializeFlight() {
             const required = mode === 'force' ? ['rest', 'squeeze', 'hold'] : ['rest', 'up', 'down', 'left', 'right'];
             document.querySelectorAll(`[data-mode="${mode}"]`).forEach((element) => {
                 const action = element.dataset.action;
-                element.disabled = locked || (input.session.configurationLocked || Boolean(input.adaptation.pending)) || (action !== 'reset' && !available) ||
+                element.disabled = locked || input.session.configurationLocked || input.difficultyLocked || (action !== 'reset' && !available) ||
                     (action === 'apply' && !required.every((step) => stages[step])) ||
                     (!['rest', 'reset', 'apply'].includes(action) && !stages.rest);
                 element.classList.toggle('completed', Boolean(stages[action]));
@@ -207,7 +215,7 @@ async function initializeFlight() {
         const attempt = input.attempt;
         const session = input.session;
         const currentSeries = session.series;
-        document.getElementById('session-calibration-status').hidden = !(session.configurationLocked || input.adaptation.pending);
+        document.getElementById('session-calibration-status').hidden = !(session.configurationLocked || input.difficultyLocked);
         document.getElementById('calibration-end-session').hidden = !session.active;
         setUiText(document.getElementById('continue-flight'), t(session.current?.status === 'ended' ? 'series.new_session' :
             currentSeries?.status === 'complete' ? 'series.next_series' : session.current ? 'series.continue' : 'series.start_session'));
@@ -231,10 +239,19 @@ async function initializeFlight() {
             const restoring = ['rollback', 'cancel'].includes(change.decision);
             const before = restoring ? change.candidate_configuration : change.parent.configuration;
             const after = restoring ? change.parent.configuration : change.candidate_configuration || before;
-            const details = change.component === 'force'
+            let details = change.component === 'force'
                 ? t('adaptation.force_change', { fromMin: before.rules.forceMin, fromMax: before.rules.forceMax,
                     toMin: after.rules.forceMin, toMax: after.rules.forceMax })
                 : change.component === 'zone' ? t('adaptation.zone_change', { from: before.zone.width, to: after.zone.width }) : '';
+            if (change.mutation) {
+                const { gene } = change.mutation;
+                const from = before.course_config.genotype[gene];
+                const to = after.course_config.genotype[gene];
+                details = gene === 'courseLevel'
+                    ? t('adaptation.course_level_change', { from: t(`adaptation.level.${COURSE_LEVELS[from]}`),
+                        to: t(`adaptation.level.${COURSE_LEVELS[to]}`) })
+                    : t('adaptation.course_gene_change', { gene: t(`adaptation.gene.${gene}`), from, to });
+            }
             return t('adaptation.summary', {
                 decision: t(`adaptation.decision.${change.decision}`),
                 direction: change.component ? t(`adaptation.direction.${restoring ? 'restore' : change.direction}`) : '',
@@ -432,6 +449,13 @@ async function initializeFlight() {
         showScreen('preview');
         refresh(performance.now());
     });
+    previewLevels.forEach((button) => listen(button, 'click', () => {
+        if (!preview) return;
+        const level = Number(button.dataset.previewLevel);
+        previewCourse = previewCourses[level];
+        previewLevels.forEach((option) => option.setAttribute('aria-pressed', String(option === button)));
+        input.log('user_input', 'button_click', { button: 'preview_course_level', course_level: COURSE_LEVELS[level] });
+    }));
     listen(document.getElementById('open-simulation'), 'click', () => {
         if (input.busy || flight.running || profileLoading) return;
         showScreen('simulation');
@@ -545,7 +569,7 @@ async function initializeFlight() {
         const reading = input.force.reading(input.hand, performance.now());
         renderer.render(preview ? previewState : flight, preview ? previewReading : reading,
             t(preview ? 'flight.preview' : ['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`),
-            performance.now(), preview ? null : input.attempt, null, input.attempt.course);
+            performance.now(), preview ? null : input.attempt, null, preview ? previewCourse : input.attempt.course);
         const band = preview || reading.kind !== 'calibrated' ? 'missing' : reading.value < input.attempt.rules.forceMin ? 'low' : reading.value > input.attempt.rules.forceMax ? 'high' : 'in';
         const forceGuidance = document.getElementById('force-guidance');
         setUiText(forceGuidance, t(`cargo.force.${band}`));

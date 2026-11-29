@@ -4,6 +4,12 @@ import { summarizeSeriesPassages } from './obstacle-passages.js';
 export const SERIES_LENGTH = 3;
 export const POSITION_OFFSETS = Object.freeze([0, -40, 40]);
 
+/** Resolve the same ordered target centers for every series, including a resized zone. */
+export function positionSequenceForZone(zone) {
+    return { id: 'horizontal-v2', offsets: POSITION_OFFSETS,
+        zones: POSITION_OFFSETS.map((offset) => ({ ...zone, x: zone.x + offset })) };
+}
+
 /** Copy and recursively freeze record data, keeping live controllers out of history. */
 function snapshot(value) {
     const freeze = (item) => {
@@ -81,8 +87,7 @@ export class HelicopterSession {
         if (!zone || ![zone.x, zone.y, zone.width, zone.height].every(Number.isFinite) || zone.width <= 0 || zone.height <= 0) return false;
         this.series = snapshot({ series_id: this.current.series.length + 1, session_id: this.current.session_id,
             status: 'running', started_at_ms: now, ended_at_ms: null, configuration, attempt_limit: SERIES_LENGTH,
-            position_sequence: { id: 'horizontal-v2', offsets: POSITION_OFFSETS,
-                zones: POSITION_OFFSETS.map((offset) => ({ ...zone, x: zone.x + offset })) },
+            position_sequence: positionSequenceForZone(zone),
             attempts: [], valid_attempts: [], invalid_attempts: [], interrupted_attempts: [], metrics: null, passage_summary: null });
         this.updateCurrent({ series: [...this.current.series, this.series] });
         this.emit('phase_change', { phase: 'series_start', session_id: this.current.session_id,
