@@ -2,7 +2,7 @@ import { OBSTACLES, COLLISION_RULES, cargoBox, hullBox, overlaps, slideBodies } 
 import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
 
 export const ROUTE_RULES = Object.freeze({ version: 2, contactPenalty: 0.10, contactSecondPenalty: 0.05,
-    efficiencyAllowance: 1.20, collisionWeight: 0.70, efficiencyWeight: 0.30, plannerMargin: 4,
+    efficiencyAllowance: 1.20, collisionWeight: 0.80, efficiencyWeight: 0.20, plannerMargin: 4,
     fitWeights: Object.freeze({ G: 0.80 / 3, W: 0.80 / 3, R: 0.80 / 3, S: 0.20 }) });
 const epsilon = 1e-6;
 const cache = new Map();

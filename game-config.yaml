@@ -199,7 +199,7 @@ metrics:
     module: assets/route-quality.js
     C: "100 * exp(-0.10 * scored_contact_count - 0.05 * scored_contact_seconds)"
     E: "100 * min(1, 1.20 * reference_length / actual_length)"
-    R: "0.70 * C + 0.30 * E; zero until B reached"
+    R: "0.80 * C + 0.20 * E; zero until B reached"
     contact_interval: pickup_through_attempt_end
     path_interval: pickup_until_first_B_arrival
     permitted_contact: cargo_top_of_B_roof_while_center_inside_delivery_zone

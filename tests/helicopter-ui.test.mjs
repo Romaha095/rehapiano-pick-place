@@ -189,7 +189,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('passage-details').hidden, false);
     assert.equal(get('fit-formula').hidden, false);
     assert.match(get('fit-formula').textContent, /FIT = 0.80 × \(G \+ W \+ R\) \/ 3 \+ 0.20S/);
-    assert.match(get('fit-formula').textContent, /R = 0.70C \+ 0.30E/);
+    assert.match(get('fit-formula').textContent, /R = 0.80C \+ 0.20E/);
     assert.match(get('passage-lines').textContent, /Middle building: above, completed/);
     assert.match(get('passage-lines').textContent, /Suspended beam: below, completed/);
     assert.doesNotMatch(get('passage-lines').textContent, /Building B|Crane boom|Crane mast/);

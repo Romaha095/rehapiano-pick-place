@@ -63,7 +63,7 @@ test('twenty percent length allowance is free; pauses/time do not lower efficien
     const longer = quality();
     longer.observe(1000, { x: 1500, y: 0 }, true, []);
     near(longer.scores().E, 80);
-    near(longer.scores().R, 94);
+    near(longer.scores().R, 96);
 });
 
 test('C counts episodes and union duration, including after first B while path/E stay frozen', () => {
@@ -71,6 +71,7 @@ test('C counts episodes and union duration, including after first B while path/E
     q.observe(100, { x: 100, y: 0 }, false, [contact()]);
     q.observe(1100, { x: 1000, y: 0 }, true, [contact(), contact('crane-beam', 'cargo', 'bottom')]);
     near(q.scores().C, 100 * Math.exp(-0.15));
+    near(q.scores().R, 0.8 * 100 * Math.exp(-0.15) + 0.2 * 100);
     assert.equal(q.count, 1);
     assert.equal(q.contactMs, 1000);
     const path = q.pathLength;
