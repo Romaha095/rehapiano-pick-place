@@ -66,7 +66,9 @@ export class HelicopterSession {
     start(now, configuration) {
         if (this.active || !Number.isFinite(now)) return false;
         const zone = configuration.zone;
-        if (configuration.mode !== 'device' || !['left', 'right'].includes(configuration.hand) || !zone ||
+        const validInput = configuration.mode === 'device' ? ['left', 'right'].includes(configuration.hand) :
+            configuration.mode === 'simulation' && configuration.hand === null;
+        if (!validInput || !zone ||
             ![zone.x, zone.y, zone.width, zone.height].every(Number.isFinite) || zone.width <= 0 || zone.height <= 0) return false;
         this.series = null;
         this.current = snapshot({ session_id: this.nextSessionId++, status: 'active',

@@ -7,7 +7,7 @@ import { HelicopterRenderer } from './helicopter-renderer.js';
 import { CARGO_RULES } from './helicopter-attempt.js';
 import { updateDeliveryCoach, renderDeliveryMotion } from './delivery-coach.js';
 import { ADAPTATION_OPTIONS, COMBINED_ADAPTATION_OPTIONS, ROUTE_ADAPTATION_OPTIONS } from './adaptation-settings.js';
-import { buildCourse, COURSE_LEVELS, MEDIUM_COURSE, MEDIUM_GENOTYPE } from './course-geometry.js';
+import { buildCourse, COURSE_LEVELS, EASY_COURSE, MEDIUM_COURSE, MEDIUM_GENOTYPE } from './course-geometry.js';
 import { SERIES_LENGTH } from './helicopter-session.js';
 import { KeyboardSimulation } from './keyboard-simulation.js';
 
@@ -28,16 +28,17 @@ async function initializeFlight() {
         element.title = t(element.dataset.i18nTitle);
     });
 
-    const flight = new HelicopterFlight({ ...DEVICE_FLIGHT_SPEEDS, staleMs: 500 });
     const launch = new URLSearchParams(window.location.search);
     const hand = launch.get('hand') === 'right' ? 'right' : 'left';
     const policy = launch.get('adaptation');
     const options = policy === 'force-zone' ? ADAPTATION_OPTIONS : policy === 'route-only' ? ROUTE_ADAPTATION_OPTIONS : COMBINED_ADAPTATION_OPTIONS;
-    const input = new HelicopterInput(flight, hand, options);
-    if (launch.get('dev') === 'true' && launch.has('course_gene')) {
-        input.requestCourseMutation(launch.get('course_gene'), launch.get('course_direction'));
-    }
-    const keyboard = new KeyboardSimulation();
+    const courseRequest = launch.get('dev') === 'true' && launch.has('course_gene')
+        ? { gene: launch.get('course_gene'), direction: launch.get('course_direction') } : null;
+    const initialCourse = courseRequest ? MEDIUM_COURSE : EASY_COURSE;
+    const flight = new HelicopterFlight({ ...DEVICE_FLIGHT_SPEEDS, staleMs: 500, scene: initialCourse.scene });
+    const input = new HelicopterInput(flight, hand, options, initialCourse);
+    if (courseRequest) input.requestCourseMutation(courseRequest.gene, courseRequest.direction);
+    const keyboard = new KeyboardSimulation(initialCourse, options, courseRequest);
     const renderer = new HelicopterRenderer(document, {
         reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
@@ -58,14 +59,14 @@ async function initializeFlight() {
     const previewState = { x: 0, y: -16 };
     const previewReading = { kind: 'missing', value: null };
     const previewLevels = document.querySelectorAll('[data-preview-level]');
-    const previewCourses = COURSE_LEVELS.map((_, courseLevel) => courseLevel === MEDIUM_GENOTYPE.courseLevel
-        ? MEDIUM_COURSE : buildCourse({ ...MEDIUM_GENOTYPE, courseLevel }));
+    const previewCourses = [EASY_COURSE, MEDIUM_COURSE, buildCourse({ ...MEDIUM_GENOTYPE, courseLevel: 2 })];
     let previewCourse = MEDIUM_COURSE;
 
     /** Switch views in place, retaining the live connection and per-hand profiles. */
     function showScreen(next) {
         preview = next === 'preview';
         simulation = next === 'simulation';
+        lastAdaptation = '';
         document.getElementById('simulation-controls').hidden = !simulation;
         document.getElementById('device-flight-controls').hidden = simulation;
         document.getElementById('preview-course-controls').hidden = !preview;
@@ -220,49 +221,7 @@ async function initializeFlight() {
         setUiText(document.getElementById('continue-flight'), t(session.current?.status === 'ended' ? 'series.new_session' :
             currentSeries?.status === 'complete' ? 'series.next_series' : session.current ? 'series.continue' : 'series.start_session'));
         document.getElementById('continue-flight').disabled ||= session.active && !session.canStartAttempt && currentSeries?.status !== 'complete';
-        const progressText = document.getElementById('session-progress');
-        progressText.hidden = preview || !session.current;
-        const progressLabel = t('series.progress', { series: currentSeries?.series_id || 1, count: session.validCount, total: SERIES_LENGTH });
-        if (progressText.textContent !== progressLabel) setUiText(progressText, progressLabel);
-        const summary = document.getElementById('series-results');
-        summary.hidden = preview || !currentSeries || currentSeries.status === 'running';
-        setUiText(summary, currentSeries?.metrics ? t('series.results', {
-            series: currentSeries.series_id, g: currentSeries.metrics.G.toFixed(1), w: currentSeries.metrics.W.toFixed(1),
-            r: currentSeries.metrics.R.toFixed(1), c: currentSeries.metrics.C?.toFixed(1) ?? '—', e: currentSeries.metrics.E.toFixed(1),
-            s: currentSeries.metrics.S.toFixed(1), fit: currentSeries.metrics.FIT.toFixed(1),
-            successes: currentSeries.metrics.successful_deliveries, total: SERIES_LENGTH,
-        }) : '');
-        const adaptationStatus = document.getElementById('adaptation-status');
-        const change = input.adaptation.last;
-        adaptationStatus.hidden = preview || !change;
-        if (change) setUiText(adaptationStatus, [input.adaptation.lastDecision, change].filter(Boolean).map((change) => {
-            const restoring = ['rollback', 'cancel'].includes(change.decision);
-            const before = restoring ? change.candidate_configuration : change.parent.configuration;
-            const after = restoring ? change.parent.configuration : change.candidate_configuration || before;
-            let details = change.component === 'force'
-                ? t('adaptation.force_change', { fromMin: before.rules.forceMin, fromMax: before.rules.forceMax,
-                    toMin: after.rules.forceMin, toMax: after.rules.forceMax })
-                : change.component === 'zone' ? t('adaptation.zone_change', { from: before.zone.width, to: after.zone.width }) : '';
-            if (change.mutation) {
-                const { gene } = change.mutation;
-                const from = before.course_config.genotype[gene];
-                const to = after.course_config.genotype[gene];
-                details = gene === 'courseLevel'
-                    ? t('adaptation.course_level_change', { from: t(`adaptation.level.${COURSE_LEVELS[from]}`),
-                        to: t(`adaptation.level.${COURSE_LEVELS[to]}`) })
-                    : t('adaptation.course_gene_change', { gene: t(`adaptation.gene.${gene}`), from, to });
-            }
-            return t('adaptation.summary', {
-                decision: t(`adaptation.decision.${change.decision}`),
-                direction: change.component ? t(`adaptation.direction.${restoring ? 'restore' : change.direction}`) : '',
-                details, reason: t(`adaptation.reason.${change.reason}`, { fit: change.parent.metrics.FIT.toFixed(1) }),
-            });
-        }).join(' '));
-        if (!adaptationStatus.hidden && adaptationStatus.textContent !== lastAdaptation) {
-            input.log('visual_stimulus', 'feedback_neutral', { target: 'adaptation',
-                decision: change.decision, reason: change.reason, text: adaptationStatus.textContent });
-            lastAdaptation = adaptationStatus.textContent;
-        }
+        refreshSeriesStatus(input, 'adaptation-status', preview);
         const activeRules = currentSeries?.configuration.rules || input.runtimeRules;
         setUiText(document.getElementById('force-band-label'), t('cargo.band', { min: activeRules.forceMin, max: activeRules.forceMax }));
         const forceBand = document.getElementById('force-band');
@@ -367,28 +326,102 @@ async function initializeFlight() {
         } else lastTilt = null;
     }
 
-    /** Display single keyboard attempts without touching device sessions or adaptation. */
+    /** Display the same completed-series measures for the active input mode. */
+    function refreshSeriesStatus(player, adaptationId, hidden = false) {
+        const session = player.session;
+        const currentSeries = session.series;
+        const progressText = document.getElementById('session-progress');
+        progressText.hidden = hidden || !session.current;
+        const progressLabel = t('series.progress', { series: currentSeries?.series_id || 1, count: session.validCount, total: SERIES_LENGTH });
+        if (progressText.textContent !== progressLabel) setUiText(progressText, progressLabel);
+        const summary = document.getElementById('series-results');
+        summary.hidden = hidden || !currentSeries || currentSeries.status === 'running';
+        setUiText(summary, currentSeries?.metrics ? t('series.results', {
+            series: currentSeries.series_id, g: currentSeries.metrics.G.toFixed(1), w: currentSeries.metrics.W.toFixed(1),
+            r: currentSeries.metrics.R.toFixed(1), c: currentSeries.metrics.C?.toFixed(1) ?? '—', e: currentSeries.metrics.E.toFixed(1),
+            s: currentSeries.metrics.S.toFixed(1), fit: currentSeries.metrics.FIT.toFixed(1),
+            successes: currentSeries.metrics.successful_deliveries, total: SERIES_LENGTH,
+        }) : '');
+        const adaptationStatus = document.getElementById(adaptationId);
+        const change = player.adaptation?.last;
+        adaptationStatus.hidden = hidden || !change;
+        const forceChangeKey = session.current?.mode === 'simulation' ? 'simulation.force_change' : 'adaptation.force_change';
+        if (change) setUiText(adaptationStatus, [player.adaptation?.lastDecision, change].filter(Boolean).map((change) => {
+            const restoring = ['rollback', 'cancel'].includes(change.decision);
+            const before = restoring ? change.candidate_configuration : change.parent.configuration;
+            const after = restoring ? change.parent.configuration : change.candidate_configuration || before;
+            let details = change.component === 'force'
+                ? t(forceChangeKey, { fromMin: before.rules.forceMin, fromMax: before.rules.forceMax,
+                    toMin: after.rules.forceMin, toMax: after.rules.forceMax })
+                : change.component === 'zone' ? t('adaptation.zone_change', { from: before.zone.width, to: after.zone.width }) : '';
+            if (change.mutation) {
+                const { gene } = change.mutation;
+                const from = before.course_config.genotype[gene];
+                const to = after.course_config.genotype[gene];
+                details = gene === 'courseLevel'
+                    ? t('adaptation.course_level_change', { from: t(`adaptation.level.${COURSE_LEVELS[from]}`),
+                        to: t(`adaptation.level.${COURSE_LEVELS[to]}`) })
+                    : t('adaptation.course_gene_change', { gene: t(`adaptation.gene.${gene}`), from, to });
+            }
+            return t('adaptation.summary', {
+                decision: t(`adaptation.decision.${change.decision}`),
+                direction: change.component ? t(`adaptation.direction.${restoring ? 'restore' : change.direction}`) : '',
+                details, reason: t(`adaptation.reason.${change.reason}`, { fit: change.parent.metrics.FIT.toFixed(1) }),
+            });
+        }).join(' '));
+        if (!adaptationStatus.hidden && adaptationStatus.textContent !== lastAdaptation) {
+            player.log('visual_stimulus', 'feedback_neutral', { target: 'adaptation',
+                decision: change.decision, reason: change.reason, text: adaptationStatus.textContent });
+            lastAdaptation = adaptationStatus.textContent;
+        }
+    }
+
+    /** Display the keyboard series and its independent controls. */
     function refreshSimulation() {
         const attempt = keyboard.attempt;
-        for (const id of ['session-progress', 'series-results', 'adaptation-status', 'w-breakdown', 'delivery-coach', 'neutral-indicator', 'flight-direction']) {
+        for (const id of ['adaptation-status', 'w-breakdown', 'delivery-coach', 'neutral-indicator', 'flight-direction']) {
             document.getElementById(id).hidden = true;
         }
         document.getElementById('flight-feedback').hidden = false;
         document.getElementById('flight-status').hidden = false;
+        const { session } = keyboard;
+        const completed = session.series?.status === 'complete';
+        const ended = session.current?.status === 'ended';
+        const level = COURSE_LEVELS[keyboard.course.config.genotype.courseLevel];
+        setUiText(document.getElementById('simulation-route-level'), t('simulation.route_level', { level: t(`adaptation.level.${level}`) }));
+        refreshSeriesStatus(keyboard, 'simulation-adaptation-status');
+        const manual = session.current?.course_mutation;
+        if (manual) {
+            const status = document.getElementById('simulation-adaptation-status');
+            status.hidden = false;
+            setUiText(status, t(`simulation.manual.${manual.decision}`));
+        }
+        const restart = document.getElementById('simulation-restart');
+        restart.hidden = completed || ended;
+        setUiText(restart, t(attempt.active ? 'simulation.restart' : attempt.result?.metrics ? 'series.next_attempt' : 'series.retry'));
+        document.getElementById('simulation-stop').hidden = !session.active || completed;
         document.getElementById('simulation-stop').disabled = !keyboard.flight.running;
+        document.getElementById('simulation-next-series').hidden = !session.active || !completed;
+        document.getElementById('simulation-end-session').hidden = !session.active;
+        document.getElementById('simulation-new-session').hidden = session.active;
+        document.getElementById('simulation-save-results').hidden = !session.sessions.length || session.active && !completed;
         const time = document.getElementById('attempt-time');
         time.hidden = attempt.phase === 'idle';
         setUiText(time, t('cargo.time_remaining', { seconds: Math.ceil(attempt.remainingMs / 1000) }));
-        setUiText(document.getElementById('force-band-label'), t('simulation.band'));
-        document.getElementById('force-band').style.left = '20%';
-        document.getElementById('force-band').style.width = '60%';
+        const { forceMin: min, forceMax: max } = keyboard.rules;
+        setUiText(document.getElementById('force-band-label'), t('simulation.band', { min, max }));
+        document.getElementById('force-band').style.left = `${min}%`;
+        document.getElementById('force-band').style.width = `${max - min}%`;
         const score = document.getElementById('attempt-metrics');
         const metrics = attempt.result?.metrics;
         score.hidden = !attempt.result;
         setUiText(score, metrics ? t('cargo.metrics', { g: metrics.G.toFixed(1), w: metrics.W.toFixed(1),
             r: metrics.R.toFixed(1), c: metrics.C?.toFixed(1) ?? '—', e: metrics.E.toFixed(1), s: metrics.S.toFixed(0), fit: metrics.FIT.toFixed(1) }) : t('cargo.metrics_unavailable'));
         let cue;
-        if (!attempt.active) cue = attempt.result && ['success', 'failure'].includes(attempt.result.status)
+        if (ended) cue = t('series.session_ended');
+        else if (!session.active) cue = t('simulation.ready');
+        else if (completed) cue = t('series.complete');
+        else if (!attempt.active) cue = attempt.result && ['success', 'failure'].includes(attempt.result.status)
             ? t(`cargo.result.${attempt.result.reason}`) : attempt.result?.status === 'invalid'
                 ? t(['route_reference_unavailable', 'invalid_measurement'].includes(attempt.result.reason)
                     ? `cargo.result.${attempt.result.reason}` : 'cargo.result.invalid') : t('simulation.stopped');
@@ -456,14 +489,15 @@ async function initializeFlight() {
         previewLevels.forEach((option) => option.setAttribute('aria-pressed', String(option === button)));
         input.log('user_input', 'button_click', { button: 'preview_course_level', course_level: COURSE_LEVELS[level] });
     }));
-    listen(document.getElementById('open-simulation'), 'click', () => {
+    function openSimulation() {
         if (input.busy || flight.running || profileLoading) return;
         showScreen('simulation');
         keyboard.start(performance.now());
         refresh(performance.now());
-    });
+    }
+    listen(document.getElementById('open-simulation'), 'click', openSimulation);
     listen(document.getElementById('simulation-restart'), 'click', () => {
-        keyboard.start(performance.now());
+        keyboard.restart(performance.now());
         document.getElementById('flight-screen').focus({ preventScroll: true });
         refresh(performance.now());
     });
@@ -471,6 +505,14 @@ async function initializeFlight() {
         keyboard.stop('stopped', performance.now());
         refresh(performance.now());
     });
+    for (const [id, action] of [['simulation-next-series', 'nextSeries'], ['simulation-end-session', 'endSession'],
+        ['simulation-new-session', 'start']]) {
+        listen(document.getElementById(id), 'click', () => {
+            keyboard[action](performance.now());
+            document.getElementById('flight-screen').focus({ preventScroll: true });
+            refresh(performance.now());
+        });
+    }
     listen(document.getElementById('simulation-back'), 'click', () => {
         keyboard.stop('setup', performance.now());
         showScreen('calibration');
@@ -523,15 +565,17 @@ async function initializeFlight() {
         if (input.endSession(performance.now())) showScreen('flight');
         refresh(performance.now());
     }));
-    listen(document.getElementById('save-results'), 'click', () => {
+    function downloadResults(player, filename) {
         if (resultsDownloadUrl) URL.revokeObjectURL(resultsDownloadUrl);
-        resultsDownloadUrl = URL.createObjectURL(new Blob([input.session.exportJson()], { type: 'application/json' }));
+        resultsDownloadUrl = URL.createObjectURL(new Blob([player.session.exportJson()], { type: 'application/json' }));
         const link = document.createElement('a');
         link.href = resultsDownloadUrl;
-        link.download = 'helicopter-sessions.json';
+        link.download = filename;
         link.click();
-        input.log('user_input', 'button_click', { button: 'save_results' });
-    });
+        player.log('user_input', 'button_click', { button: 'save_results' });
+    }
+    listen(document.getElementById('save-results'), 'click', () => downloadResults(input, 'helicopter-sessions.json'));
+    listen(document.getElementById('simulation-save-results'), 'click', () => downloadResults(keyboard, 'helicopter-keyboard-sessions.json'));
     listen(document.getElementById('stop-flight'), 'click', () => {
         input.log('user_input', 'button_click', { button: 'stop_flight' });
         input.stop('stopped');
@@ -560,8 +604,9 @@ async function initializeFlight() {
             const attempt = keyboard.attempt;
             renderer.render(keyboard.flight, { kind: 'calibrated', value: keyboard.force }, t('simulation.force_title'),
                 performance.now(), attempt, `${keyboard.force} / 100`);
-            setUiText(document.getElementById('force-guidance'), t('simulation.grip'));
-            document.getElementById('force-guidance').setAttribute('data-band', keyboard.force ? 'in' : 'low');
+            const guidance = document.getElementById('force-guidance');
+            setUiText(guidance, t('simulation.grip', { value: keyboard.grip }));
+            guidance.setAttribute('data-band', keyboard.force < keyboard.rules.forceMin ? 'low' : keyboard.force > keyboard.rules.forceMax ? 'high' : 'in');
             animationFrame = requestAnimationFrame(render);
             return;
         }
@@ -576,13 +621,11 @@ async function initializeFlight() {
         forceGuidance.setAttribute('data-band', band);
         animationFrame = requestAnimationFrame(render);
     }
-    render();
-    refresh(performance.now());
     listen(window, 'pagehide', () => {
         if (downloadUrl) URL.revokeObjectURL(downloadUrl);
         if (resultsDownloadUrl) URL.revokeObjectURL(resultsDownloadUrl);
         input.endSession(performance.now(), 'page_closed');
-        keyboard.stop('page_closed', performance.now());
+        keyboard.endSession(performance.now(), 'page_closed');
         clearInterval(timer);
         cancelAnimationFrame(animationFrame);
         input.dispose();
@@ -607,10 +650,11 @@ async function initializeFlight() {
         paused = !paused;
         renderMotion();
     });
-    if (new URLSearchParams(window.location.search).get('preview') === 'true') {
+    if (launch.get('preview') === 'true') {
         showScreen('preview');
-        refresh(performance.now());
-    }
+    } else if (launch.get('wasd') === 'true') openSimulation();
+    render();
+    refresh(performance.now());
     document.querySelector('main').setAttribute('aria-busy', 'false');
 }
 

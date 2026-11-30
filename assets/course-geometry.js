@@ -147,4 +147,5 @@ export function buildCourseGeometry(configuration = baseline) {
 }
 
 export const BASELINE_COURSE = buildCourseGeometry();
+export const EASY_COURSE = buildCourse({ ...MEDIUM_GENOTYPE, courseLevel: 0 });
 export const MEDIUM_COURSE = buildCourse();

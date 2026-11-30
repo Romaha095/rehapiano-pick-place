@@ -111,15 +111,21 @@
                 </div>
                 <div id="simulation-controls" class="flight-controls" hidden>
                     <p class="simulation-title" data-i18n="simulation.title"></p>
+                    <p id="simulation-route-level" class="simulation-title" role="status"></p>
                     <p class="simulation-help" data-i18n="simulation.help"></p>
+                    <p id="simulation-adaptation-status" class="adaptation-status" hidden role="status" aria-live="polite"></p>
                     <div class="device-actions">
                         <button id="simulation-restart" type="button" data-i18n="simulation.restart"></button>
                         <button id="simulation-stop" type="button" data-i18n="stop"></button>
+                        <button id="simulation-next-series" type="button" hidden data-i18n="series.next_series"></button>
+                        <button id="simulation-end-session" type="button" hidden data-i18n="series.end_session"></button>
+                        <button id="simulation-new-session" type="button" hidden data-i18n="series.new_session"></button>
+                        <button id="simulation-save-results" type="button" hidden data-i18n="series.save_results"></button>
                         <button id="simulation-back" type="button" data-i18n="flight.back_calibration"></button>
                     </div>
                 </div>
                 <div id="device-flight-controls" class="flight-controls">
-                    <p id="adaptation-status" hidden role="status" aria-live="polite"></p>
+                    <p id="adaptation-status" class="adaptation-status" hidden role="status" aria-live="polite"></p>
                     <div id="preview-course-controls" class="device-actions" hidden role="group" data-i18n-label="flight.preview_course_level">
                         <button type="button" data-preview-level="0" aria-pressed="false" data-i18n="adaptation.level.EASY"></button>
                         <button type="button" data-preview-level="1" aria-pressed="true" data-i18n="adaptation.level.MEDIUM"></button>

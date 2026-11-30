@@ -49,10 +49,11 @@ function reliable(series) {
  * Zone bounds apply to both sides; width and height change together around the same center.
  */
 export class EvolutionStrategy {
-    constructor({ settings = null, routeOnly = false, combined = false,
+    constructor({ settings = null, routeOnly = false, combined = false, inputMode = settings?.mode ?? 'device',
         seed = globalThis.crypto.getRandomValues(new Uint32Array(1))[0] } = {}) {
         if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Invalid adaptation seed');
-        if (routeOnly && (settings || combined) || combined && settings?.mode !== 'device') throw new Error('Invalid adaptation mode');
+        if (!['device', 'simulation'].includes(inputMode) || routeOnly && (settings || combined) ||
+            combined && settings?.mode !== inputMode) throw new Error('Invalid adaptation mode');
         if (settings && (!['device', 'simulation'].includes(settings.mode) ||
             !['force', 'zone'].every((key) => {
                 const p = settings[key];
@@ -62,6 +63,7 @@ export class EvolutionStrategy {
         this.routeOnly = routeOnly;
         this.combined = combined;
         this.usesRoute = routeOnly || combined;
+        this.inputMode = inputMode;
         this.initialSeed = seed >>> 0;
         this.randomState = this.initialSeed;
         this.pending = null;
@@ -111,7 +113,7 @@ export class EvolutionStrategy {
 
     /** Return a next configuration plus a durable decision/proposal record, or null for untrusted data. */
     complete(series) {
-        if (!reliable(series) || (this.usesRoute && series.configuration.mode !== 'device')) return null;
+        if (!reliable(series) || (this.usesRoute && series.configuration.mode !== this.inputMode)) return null;
         if (this.combined && !same(series.position_sequence, positionSequenceForZone(series.configuration.zone))) return null;
         const key = `${series.session_id}:${series.series_id}`;
         if (this.processed.has(key)) return null;

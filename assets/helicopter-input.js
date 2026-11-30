@@ -11,7 +11,7 @@ import { HelicopterSession } from './helicopter-session.js';
 import { EvolutionStrategy } from './evolution-strategy.js';
 import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
 import { COLLISION_RULES } from './building-collisions.js';
-import { buildCourse, MEDIUM_COURSE } from './course-geometry.js';
+import { buildCourse, EASY_COURSE } from './course-geometry.js';
 import { mutateCourse } from './course-mutations.js';
 
 const DEVICE_FLIGHT_HORIZONTAL_RANGE_SCALE = 1.15;
@@ -23,7 +23,7 @@ export const DEVICE_FLIGHT_SPEEDS = Object.freeze({
 
 /** Device input and calibration lifecycle, independent of the SVG scene. */
 export class HelicopterInput {
-    constructor(flight, hand = 'left', adaptationOptions = {}, course = MEDIUM_COURSE) {
+    constructor(flight, hand = 'left', adaptationOptions = {}, course = EASY_COURSE) {
         this.adaptationOptions = structuredClone(adaptationOptions);
         // Placeholder until explicit session start; no random seed is consumed during setup.
         this.adaptation = new EvolutionStrategy({ ...adaptationOptions, seed: adaptationOptions.seed ?? 0 });

@@ -130,7 +130,7 @@ scene:
   collisions:
     geometry_module: assets/course-geometry.js
     collision_module: assets/building-collisions.js
-    course: MEDIUM
+    course: EASY
     construction_decor: collides_as_supporting_building_ground_or_scaffolding
     city_skyline: background_only
     surfaces: active_course_collision_rectangles
@@ -165,7 +165,8 @@ scene:
   geometry_mutation:
     genotype_version: 2
     layout_version: 3
-    course_level: 1
+    course_level: 0
+    development_request_start_level: MEDIUM
     minimum_clearance_scene_units: 20
     source: explicit_development_request
     effective: next_series
@@ -174,13 +175,13 @@ scene:
       secondModuleBottom: {start: 230, min: 220, max: 240, step: 10, harder: increase}
       secondModuleX: {start: 1010, min: 990, max: 1030, step: 10, harder: decrease}
       buildingHeight: {start: 322, min: 302, max: 342, step: 10, harder: increase}
-      courseLevel: {start: 1, min: 0, max: 2, step: 1, harder: increase}
+      courseLevel: {start: 0, min: 0, max: 2, step: 1, harder: increase}
   passages:
     module: assets/obstacle-passages.js
     version: 3
     required_role: route_obstacle
-    tracked_obstacles: [crane-beam-1, building-middle, crane-beam-2]
-    expected_route_order: [below, above, below]
+    tracked_obstacles: [crane-beam-1, building-middle]
+    expected_route_order: [below, above]
     levels:
       EASY: {level: 0, obstacles: [crane-beam-1, building-middle], expected_routes: [below, above]}
       MEDIUM: {level: 1, obstacles: [crane-beam-1, building-middle, crane-beam-2], expected_routes: [below, above, below]}
@@ -257,21 +258,25 @@ metrics:
 simulation:
   purpose: separate_checking_mode
   force_unit: arbitrary_unit
-  controls_status: implemented_keyboard_lightweight
-  entry: main_page_button
+  controls_status: implemented_keyboard_series
+  entry: main_page_button_or_wasd_true
   movement: wasd_or_arrow_keys
   grip: hold_space_to_carry_release_to_drop
   maximum_speed_scene_units_per_second: 240
   diagonal_speed: capped_at_maximum
   held_force: 50
+  selected_grip: { decrease_key: Q, increase_key: E, step: 5, bounds: [15, 100], reset_each_attempt: true }
   released_force: 0
   force_target_band: [20, 80]
   attempt_rules: shared_pickup_release_stabilization_and_timeout
-  records: separate_page_memory_attempts_only
+  records: separate_page_memory_sessions_series_and_attempts
   sensor_frame_id: null
   selected_hand: null
-  series_and_adaptation: false
-  export: false
+  series_and_adaptation: true
+  valid_attempts_per_series: 3
+  adaptation_policies: [combined, route_only, force_zone]
+  manual_geometry: dev_course_gene_and_course_direction_on_first_next_series
+  export: helicopter-keyboard-sessions.json
   focus_loss: interrupt_clear_keys_explicit_restart
 
 device:
@@ -439,7 +444,7 @@ adaptation:
     rejected_step_scope: measured_parent_series
   route_only:
     runtime_policy_module: assets/route-adaptation.js
-    initial_level: MEDIUM
+    initial_level: EASY
     parameters: [courseLevel, firstModuleBottom, secondModuleBottom, secondModuleX, buildingHeight]
     harder_proposal: { fit_above: 85, r_at_least: 85, c_at_least: 85, deliveries: 3, completions_per_passage: 3 }
     easier_proposal: { r_below: 70, minimum_reached_attempts: 2, minimum_error_attempts: 2, structural_fit_below: 70 }
