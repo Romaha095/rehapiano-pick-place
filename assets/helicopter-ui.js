@@ -3,7 +3,7 @@ import { setUiText } from './ui-text.js';
 import { i18n, t } from '../js/translations.js';
 import { HelicopterFlight } from './helicopter-flight.js';
 import { DEVICE_FLIGHT_SPEEDS, HelicopterInput } from './helicopter-input.js';
-import { HelicopterRenderer } from './helicopter-renderer.js';
+import { HelicopterRenderer, cargoImageForBand } from './helicopter-renderer.js';
 import { CARGO_RULES } from './helicopter-attempt.js';
 import { updateDeliveryCoach, renderDeliveryMotion } from './delivery-coach.js';
 import { ADAPTATION_OPTIONS, COMBINED_ADAPTATION_OPTIONS, ROUTE_ADAPTATION_OPTIONS } from './adaptation-settings.js';
@@ -62,6 +62,91 @@ async function initializeFlight() {
     const previewCourses = [EASY_COURSE, MEDIUM_COURSE, buildCourse({ ...MEDIUM_GENOTYPE, courseLevel: 2 })];
     let previewCourse = MEDIUM_COURSE;
 
+    let pendingCoursePreview = null;
+
+    /** Prepare a visual-only candidate while the completed series remains on screen. */
+    function updateCoursePreview(now) {
+        const player = simulation ? keyboard : input;
+        const series = player.session.series;
+        if (preview || !player.session.active || series?.status !== 'complete') {
+            pendingCoursePreview = null;
+            return;
+        }
+        const key = `${simulation ? 'simulation' : 'device'}:${series.session_id}:${series.series_id}`;
+        if (pendingCoursePreview?.key !== key) {
+            if (simulation) player.processCompletedSeries();
+            else player.processRouteCompletion();
+            const plan = player.nextSeriesPlan();
+            const courseChanged = JSON.stringify(plan.course.config) !== JSON.stringify(player.course.config);
+            const from = series.configuration.rules;
+            const to = plan.configuration.rules;
+            const forceChanged = from.forceMin !== to.forceMin || from.forceMax !== to.forceMax;
+            const cargoChanged = cargoImageForBand(from.forceMin, from.forceMax) !== cargoImageForBand(to.forceMin, to.forceMax);
+            pendingCoursePreview = { key, course: plan.course, courseChanged, forceChanged, cargoChanged,
+                changed: courseChanged || forceChanged, from, to, endedAt: series.ended_at_ms, started: false, finished: false };
+        }
+    }
+
+    function logCoursePreview(player, type, pending) {
+        const data = { animation: 'difficulty_change', course: pending.courseChanged, force: pending.forceChanged,
+            cargo: pending.cargoChanged, next_series_id: player.session.series.series_id + 1 };
+        if (player === input) player.log('visual_stimulus', type, data, false, player.hand,
+            player.session.series.valid_attempts.at(-1)?.frame_id);
+        else player.log('visual_stimulus', type, data);
+    }
+
+    function coursePreviewPending() {
+        return Boolean(pendingCoursePreview?.changed &&
+            !pendingCoursePreview.finished);
+    }
+
+    function displayedCourse(player, now) {
+        const pending = pendingCoursePreview;
+        if (!pending?.changed || now < pending.endedAt + 1000 || document.getElementById('flight-screen').hidden) {
+            return { course: player.attempt.course, series: player.session.series?.series_id };
+        }
+        if (!pending.started) {
+            logCoursePreview(player, 'animation_start', pending);
+            pending.started = true;
+            pending.startedAt = now;
+        }
+        return { course: pending.courseChanged ? pending.course : player.attempt.course,
+            series: pending.courseChanged ? player.session.series.series_id + 1 : player.session.series.series_id };
+    }
+
+    /** Keep the displayed interval and cargo synchronized with the candidate preview. */
+    function forcePreview(now) {
+        const pending = pendingCoursePreview;
+        if (!pending?.started || !pending.forceChanged) return null;
+        const elapsed = Math.max(0, now - pending.startedAt);
+        const duration = renderer.reducedMotion ? 0 : 1200;
+        const t = duration ? Math.min(1, elapsed / duration) : 1;
+        const progress = t * t * (3 - 2 * t);
+        return { forceMin: pending.from.forceMin + (pending.to.forceMin - pending.from.forceMin) * progress,
+            forceMax: pending.from.forceMax + (pending.to.forceMax - pending.from.forceMax) * progress,
+            from: pending.from, to: pending.to, progress, cargoChanged: pending.cargoChanged,
+            glow: Math.max(0, Math.min(1, (duration + 700 - elapsed) / 700)) };
+    }
+
+    function renderForceBand(rules, now, simulationMode) {
+        const band = document.getElementById('force-band');
+        const visual = forcePreview(now);
+        const min = visual?.forceMin ?? rules.forceMin;
+        const max = visual?.forceMax ?? rules.forceMax;
+        band.style.left = `${min}%`;
+        band.style.width = `${max - min}%`;
+        if (visual?.glow > 0) {
+            band.setAttribute('data-force-change', 'true');
+            band.style.setProperty('--force-glow', String(visual.glow));
+        } else {
+            band.removeAttribute('data-force-change');
+            band.style.removeProperty('--force-glow');
+        }
+        const label = (value) => Math.round(value * 10) / 10;
+        setUiText(document.getElementById('force-band-label'), t(simulationMode ? 'simulation.band' : 'cargo.band',
+            { min: label(min), max: label(max) }));
+    }
+
     /** Switch views in place, retaining the live connection and per-hand profiles. */
     function showScreen(next) {
         preview = next === 'preview';
@@ -91,6 +176,12 @@ async function initializeFlight() {
 
     /** Update accessible controls and guidance at 10 Hz, separately from rendering. */
     function refresh(now) {
+        updateCoursePreview(now);
+        if (pendingCoursePreview?.started && !pendingCoursePreview.finished && !renderer.courseTransition &&
+            now - pendingCoursePreview.startedAt >= (renderer.reducedMotion ? 700 : 1900)) {
+            logCoursePreview(simulation ? keyboard : input, 'animation_end', pendingCoursePreview);
+            pendingCoursePreview.finished = true;
+        }
         const collisionAttempt = simulation ? keyboard.attempt : input.attempt;
         const collisionStatus = document.getElementById('collision-status');
         collisionStatus.hidden = preview || collisionAttempt.phase === 'idle';
@@ -223,10 +314,7 @@ async function initializeFlight() {
         document.getElementById('continue-flight').disabled ||= session.active && !session.canStartAttempt && currentSeries?.status !== 'complete';
         refreshSeriesStatus(input, 'adaptation-status', preview);
         const activeRules = currentSeries?.configuration.rules || input.runtimeRules;
-        setUiText(document.getElementById('force-band-label'), t('cargo.band', { min: activeRules.forceMin, max: activeRules.forceMax }));
-        const forceBand = document.getElementById('force-band');
-        forceBand.style.left = `${activeRules.forceMin}%`;
-        forceBand.style.width = `${activeRules.forceMax - activeRules.forceMin}%`;
+        renderForceBand(activeRules, now, false);
         const neutralState = flight.running && !preview ? input.getNeutralState() : null;
         const coachStage = updateDeliveryCoach(document, attempt, neutralState, t);
         const coachVisible = Boolean(coachStage);
@@ -267,7 +355,7 @@ async function initializeFlight() {
         setUiText(document.getElementById('restart-attempt'), t(currentResult && ['success', 'failure'].includes(currentResult.status) ? 'series.next_attempt' : 'series.retry'));
         document.getElementById('restart-attempt').disabled = !canAct;
         document.getElementById('next-series').hidden = preview || !session.active || currentSeries?.status !== 'complete';
-        document.getElementById('next-series').disabled = !canAct;
+        document.getElementById('next-series').disabled = !canAct || coursePreviewPending();
         document.getElementById('end-session').hidden = preview || !session.active;
         document.getElementById('new-session').hidden = preview || session.current?.status !== 'ended';
         document.getElementById('new-session').disabled = !canAct;
@@ -402,16 +490,14 @@ async function initializeFlight() {
         document.getElementById('simulation-stop').hidden = !session.active || completed;
         document.getElementById('simulation-stop').disabled = !keyboard.flight.running;
         document.getElementById('simulation-next-series').hidden = !session.active || !completed;
+        document.getElementById('simulation-next-series').disabled = coursePreviewPending();
         document.getElementById('simulation-end-session').hidden = !session.active;
         document.getElementById('simulation-new-session').hidden = session.active;
         document.getElementById('simulation-save-results').hidden = !session.sessions.length || session.active && !completed;
         const time = document.getElementById('attempt-time');
         time.hidden = attempt.phase === 'idle';
         setUiText(time, t('cargo.time_remaining', { seconds: Math.ceil(attempt.remainingMs / 1000) }));
-        const { forceMin: min, forceMax: max } = keyboard.rules;
-        setUiText(document.getElementById('force-band-label'), t('simulation.band', { min, max }));
-        document.getElementById('force-band').style.left = `${min}%`;
-        document.getElementById('force-band').style.width = `${max - min}%`;
+        renderForceBand(keyboard.rules, performance.now(), true);
         const score = document.getElementById('attempt-metrics');
         const metrics = attempt.result?.metrics;
         score.hidden = !attempt.result;
@@ -508,6 +594,7 @@ async function initializeFlight() {
     for (const [id, action] of [['simulation-next-series', 'nextSeries'], ['simulation-end-session', 'endSession'],
         ['simulation-new-session', 'start']]) {
         listen(document.getElementById(id), 'click', () => {
+            if (action === 'nextSeries' && coursePreviewPending()) return;
             keyboard[action](performance.now());
             document.getElementById('flight-screen').focus({ preventScroll: true });
             refresh(performance.now());
@@ -533,6 +620,11 @@ async function initializeFlight() {
         refresh(performance.now());
     }));
     listen(document.getElementById('continue-flight'), 'click', () => {
+        if (input.session.series?.status === 'complete' && coursePreviewPending()) {
+            showScreen('flight');
+            refresh(performance.now());
+            return;
+        }
         const started = input.session.current?.status === 'ended' ? input.newSession(performance.now()) :
             input.session.series?.status === 'complete' ? input.nextSeries(performance.now()) : input.start(performance.now());
         if (started) showScreen('flight');
@@ -554,7 +646,7 @@ async function initializeFlight() {
         refresh(performance.now());
     });
     listen(document.getElementById('next-series'), 'click', () => {
-        if (!preview) input.nextSeries(performance.now());
+        if (!preview && !coursePreviewPending()) input.nextSeries(performance.now());
         refresh(performance.now());
     });
     listen(document.getElementById('new-session'), 'click', () => {
@@ -602,8 +694,11 @@ async function initializeFlight() {
     function render() {
         if (simulation) {
             const attempt = keyboard.attempt;
+            const display = displayedCourse(keyboard, performance.now());
             renderer.render(keyboard.flight, { kind: 'calibrated', value: keyboard.force }, t('simulation.force_title'),
-                performance.now(), attempt, `${keyboard.force} / 100`);
+                performance.now(), attempt, `${keyboard.force} / 100`, display.course,
+                keyboard.session.series ? { mode: 'simulation', session: keyboard.session.series.session_id, series: display.series } : null, forcePreview(performance.now()), keyboard.session.series?.configuration.rules || keyboard.rules);
+            renderForceBand(keyboard.rules, performance.now(), true);
             const guidance = document.getElementById('force-guidance');
             setUiText(guidance, t('simulation.grip', { value: keyboard.grip }));
             guidance.setAttribute('data-band', keyboard.force < keyboard.rules.forceMin ? 'low' : keyboard.force > keyboard.rules.forceMax ? 'high' : 'in');
@@ -612,9 +707,13 @@ async function initializeFlight() {
         }
         renderDeliveryMotion(document, input.attempt, flight.running && !preview ? input.getNeutralState() : null);
         const reading = input.force.reading(input.hand, performance.now());
+        const display = preview ? null : displayedCourse(input, performance.now());
         renderer.render(preview ? previewState : flight, preview ? previewReading : reading,
             t(preview ? 'flight.preview' : ['raw', 'preview'].includes(reading.kind) ? 'flight.force_pending' : `force.display.${reading.kind}`),
-            performance.now(), preview ? null : input.attempt, null, preview ? previewCourse : input.attempt.course);
+            performance.now(), preview ? null : input.attempt, null, preview ? previewCourse : display.course,
+            !preview && input.session.series ? { mode: 'device', session: input.session.series.session_id, series: display.series } : null, forcePreview(performance.now()),
+            input.session.series?.configuration.rules || input.runtimeRules);
+        renderForceBand(input.session.series?.configuration.rules || input.runtimeRules, performance.now(), false);
         const band = preview || reading.kind !== 'calibrated' ? 'missing' : reading.value < input.attempt.rules.forceMin ? 'low' : reading.value > input.attempt.rules.forceMax ? 'high' : 'in';
         const forceGuidance = document.getElementById('force-guidance');
         setUiText(forceGuidance, t(`cargo.force.${band}`));

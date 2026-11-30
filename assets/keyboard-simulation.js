@@ -178,16 +178,26 @@ export class KeyboardSimulation {
         this.attempt.physics.landingSurfaces = course.landingSurfaces;
     }
 
-    /** Apply the pending or explicitly requested course only at the series boundary. */
-    nextSeries(now) {
+    /** Prepare the exact next-series geometry without changing active physics. */
+    nextSeriesPlan() {
         const parent = this.session.series;
-        if (!this.session.active || parent?.status !== 'complete' || !Number.isFinite(now) || now < parent.ended_at_ms) return false;
-        this.processCompletedSeries();
+        if (parent?.status !== 'complete') return null;
         const request = parent.series_id === 1 ? this.courseMutationRequest : null;
         let configuration = this.nextConfiguration ?? this.configuration();
         const step = request && mutateCourse(this.course, request.gene, request.direction,
             courseValidationContext(configuration, parent.position_sequence.zones));
         if (step?.ok) configuration = { ...configuration, course_config: step.course.config, obstacles: step.course.obstacles };
+        const course = step?.ok ? step.course : JSON.stringify(configuration.course_config) === JSON.stringify(this.course.config)
+            ? this.course : buildCourse(configuration.course_config.genotype);
+        return { configuration, step, course };
+    }
+
+    /** Apply the pending or explicitly requested course only at the series boundary. */
+    nextSeries(now) {
+        const parent = this.session.series;
+        if (!this.session.active || parent?.status !== 'complete' || !Number.isFinite(now) || now < parent.ended_at_ms) return false;
+        this.processCompletedSeries();
+        const { configuration, step, course } = this.nextSeriesPlan();
         if (!this.session.nextSeries(now, configuration)) return false;
         if (step) {
             if (step.ok) this.courseMutationParent = parent.configuration;
@@ -197,7 +207,7 @@ export class KeyboardSimulation {
             this.session.updateCurrent({ course_mutation: record });
             this.log('game_state', 'difficulty_changed', { ...record, component: 'course_geometry', effective: 'next_series' });
         }
-        this.applyDifficulty(configuration, step?.course);
+        this.applyDifficulty(configuration, course);
         this.nextConfiguration = null;
         return this.start(now);
     }

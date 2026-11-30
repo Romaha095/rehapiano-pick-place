@@ -354,11 +354,10 @@ export class HelicopterInput {
         });
     }
 
-    /** Explicitly begin the next series with the proposal, retained setup or rollback. */
-    nextSeries(now) {
+    /** Prepare the exact next-series geometry without changing active physics. */
+    nextSeriesPlan() {
         const parent = this.session.series;
-        if (!this.ready(now) || parent?.status !== 'complete' || !Number.isFinite(now) || now < parent.ended_at_ms) return false;
-        this.processRouteCompletion();
+        if (parent?.status !== 'complete') return null;
         const configuration = this.sessionConfiguration();
         const proposal = this.prepareCourseMutation(configuration);
         if (proposal?.ok) {
@@ -373,6 +372,15 @@ export class HelicopterInput {
         }
         const previousCourse = this.course;
         const course = proposal?.ok ? proposal.course : this.courseForDifficulty(configuration);
+        return { configuration, proposal, course, previousCourse };
+    }
+
+    /** Explicitly begin the next series with the proposal, retained setup or rollback. */
+    nextSeries(now) {
+        const parent = this.session.series;
+        if (!this.ready(now) || parent?.status !== 'complete' || !Number.isFinite(now) || now < parent.ended_at_ms) return false;
+        this.processRouteCompletion();
+        const { configuration, proposal, course, previousCourse } = this.nextSeriesPlan();
         if (!this.session.nextSeries(now, configuration)) return false;
         this.applyDifficulty(configuration, course);
         if (proposal) {

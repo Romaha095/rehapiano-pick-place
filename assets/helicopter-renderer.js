@@ -22,6 +22,7 @@ export class HelicopterRenderer {
         this.forceStatus = root.getElementById('force-status');
         this.cargo = root.getElementById('cargo');
         this.cargoImage = root.getElementById('cargo-image');
+        this.nextCargoImage = root.getElementById('cargo-image-next');
         this.cargoImagePath = null;
         this.pickupMarker = root.getElementById('pickup-marker');
         this.rope = root.getElementById('cargo-rope');
@@ -35,11 +36,47 @@ export class HelicopterRenderer {
         this.collisionGlow = root.getElementById('collision-glow');
         this.course = null;
         this.collisionParts = [];
+        this.courseTransition = null;
+        this.seriesKey = null;
     }
 
     /** Update course artwork only when the immutable geometry changes. */
-    applyCourse(course) {
-        if (this.course === course) return;
+    applyCourse(course, now, seriesKey) {
+        if (this.course === course) {
+            this.seriesKey = seriesKey;
+            return;
+        }
+        const previous = this.course;
+        const animate = previous && seriesKey && this.seriesKey &&
+            seriesKey.session === this.seriesKey.session && seriesKey.mode === this.seriesKey.mode &&
+            seriesKey.series === this.seriesKey.series + 1;
+        // Finish an interrupted transition before preparing the next one.
+        this.finishCourseTransition();
+        const oldParts = new Map((previous?.visuals ?? []).map((part) => [part.id, part]));
+        const newParts = new Map(course.visuals.map((part) => [part.id, part]));
+        const changedOwners = new Set();
+        if (animate) {
+            for (const id of new Set([...oldParts.keys(), ...newParts.keys()])) {
+                const before = oldParts.get(id);
+                const after = newParts.get(id);
+                const owner = after?.collisionOwner ?? before?.collisionOwner;
+                if (owner && JSON.stringify(before?.attributes) !== JSON.stringify(after?.attributes)) changedOwners.add(owner);
+            }
+        }
+        const transitions = [];
+        if (animate && changedOwners.size) {
+            for (const id of new Set([...oldParts.keys(), ...newParts.keys()])) {
+                const before = oldParts.get(id);
+                const after = newParts.get(id);
+                const owner = after?.collisionOwner ?? before?.collisionOwner;
+                // Crane cables, hook and trolley follow their corresponding suspended load.
+                const beam = id.match(/^crane-(?:cables|hook|trolley)(-\d+)$/);
+                if (!changedOwners.has(owner) && !(beam && changedOwners.has(`crane-beam${beam[1]}`))) continue;
+                const element = this.root.getElementById(id);
+                if (element) transitions.push({ element, before, after, highlight: changedOwners.has(owner) });
+            }
+        }
+        this.seriesKey = seriesKey;
         if (this.course) {
             const visibleIds = new Set(course.visuals.map((part) => part.id));
             for (const { id } of this.course.visuals) {
@@ -64,11 +101,63 @@ export class HelicopterRenderer {
                 this.collisionParts.push({ element, collisionOwner });
             }
         }
+        if (transitions.length) {
+            this.courseTransition = { started: now, parts: transitions };
+            this.updateCourseTransition(now);
+        }
+    }
+
+    /** Restore normal styles and hide any artwork removed by the transition. */
+    finishCourseTransition() {
+        if (!this.courseTransition) return;
+        for (const { element, after } of this.courseTransition.parts) {
+            element.style.removeProperty('opacity');
+            element.style.removeProperty('--course-glow');
+            element.removeAttribute('data-course-change');
+            if (!after) element.setAttribute('display', 'none');
+        }
+        this.courseTransition = null;
+    }
+
+    /** Interpolate SVG geometry and fade the cyan change cue independently of collision feedback. */
+    updateCourseTransition(now) {
+        const transition = this.courseTransition;
+        if (!transition) return;
+        const duration = this.reducedMotion ? 0 : 1200;
+        const elapsed = Math.max(0, now - transition.started);
+        const t = duration ? Math.min(1, elapsed / duration) : 1;
+        const eased = t * t * (3 - 2 * t);
+        const glow = Math.max(0, Math.min(1, (duration + 700 - elapsed) / 700));
+        for (const { element, before, after, highlight } of transition.parts) {
+            element.setAttribute('display', 'inline');
+            if (highlight) {
+                element.setAttribute('data-course-change', 'true');
+                element.style.setProperty('--course-glow', String(glow));
+            }
+            if (!before || !after) element.style.opacity = String(after ? eased : 1 - eased);
+            if (before && after) {
+                for (const [name, end] of Object.entries(after.attributes)) {
+                    const start = before.attributes[name];
+                    if (start === undefined || start === end) continue;
+                    const pattern = /-?\d*\.?\d+(?:e[+-]?\d+)?/gi;
+                    const startText = String(start);
+                    const endText = String(end);
+                    const from = startText.match(pattern)?.map(Number) ?? [];
+                    const to = endText.match(pattern)?.map(Number) ?? [];
+                    if (from.length && from.length === to.length && startText.replace(pattern, '#') === endText.replace(pattern, '#')) {
+                        let i = 0;
+                        element.setAttribute(name, endText.replace(pattern, () => String(from[i] + (to[i] - from[i++]) * eased)));
+                    }
+                }
+            }
+        }
+        if (elapsed >= duration + 700) this.finishCourseTransition();
     }
 
     /** Ease the decorative pitch using monotonic elapsed time, independently of flight physics. */
-    render(flight, reading, forceMessage, now = performance.now(), attempt = null, forceValueText = null, course = attempt?.course ?? MEDIUM_COURSE) {
-        this.applyCourse(course);
+    render(flight, reading, forceMessage, now = performance.now(), attempt = null, forceValueText = null, course = attempt?.course ?? MEDIUM_COURSE, seriesKey = null, forcePreview = null, displayRules = attempt?.rules) {
+        this.applyCourse(course, now, seriesKey);
+        this.updateCourseTransition(now);
         const contacts = attempt?.active ? attempt.collisions.contacts : [];
         this.collisionGlow?.setAttribute('data-active',
             String(contacts.length > 0));
@@ -91,10 +180,31 @@ export class HelicopterRenderer {
         if (calibrated) this.forceMarker.style.left = `${reading.value}%`;
         setUiText(this.forceStatus, forceMessage);
         this.cargo.setAttribute('transform', attempt ? `translate(${attempt.cargo.x + 47} ${attempt.cargo.y - 476.8})` : 'translate(0 0)');
-        const cargoImagePath = cargoImageForBand(attempt?.rules?.forceMin, attempt?.rules?.forceMax);
+        const cargoImagePath = forcePreview?.cargoChanged
+            ? cargoImageForBand(forcePreview.from.forceMin, forcePreview.from.forceMax)
+            : cargoImageForBand(displayRules?.forceMin, displayRules?.forceMax);
         if (this.cargoImage && this.cargoImagePath !== cargoImagePath) {
             this.cargoImage.setAttribute('href', cargoImagePath);
             this.cargoImagePath = cargoImagePath;
+        }
+        const changingCargo = Boolean(forcePreview?.cargoChanged && this.nextCargoImage);
+        if (changingCargo) {
+            this.nextCargoImage.setAttribute('href', cargoImageForBand(forcePreview.to.forceMin, forcePreview.to.forceMax));
+            this.nextCargoImage.setAttribute('opacity', String(forcePreview.progress));
+            this.cargoImage.setAttribute('opacity', String(1 - forcePreview.progress));
+        } else {
+            this.nextCargoImage?.setAttribute('opacity', '0');
+            this.cargoImage?.setAttribute('opacity', '1');
+        }
+        for (const image of [this.cargoImage, this.nextCargoImage]) {
+            if (!image) continue;
+            if (changingCargo && forcePreview.glow > 0) {
+                image.setAttribute('data-course-change', 'true');
+                image.style.setProperty('--course-glow', String(forcePreview.glow));
+            } else {
+                image.removeAttribute('data-course-change');
+                image.style.removeProperty('--course-glow');
+            }
         }
         this.pickupMarker?.setAttribute('visibility', !attempt || attempt.phase === 'pickup' ? 'visible' : 'hidden');
         const attached = attempt?.physics.mode === 'attached';

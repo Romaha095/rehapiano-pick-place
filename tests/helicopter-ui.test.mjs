@@ -15,7 +15,7 @@ class Element {
         }
         this.hidden = 'hidden' in attributes;
         this.disabled = 'disabled' in attributes;
-        this.style = {};
+        this.style = { setProperty(key, value) { this[key] = value; }, removeProperty(key) { delete this[key]; } };
         this.textContent = '';
         this.handlers = {};
         this.classList = { toggle() {} };
@@ -31,6 +31,7 @@ class Element {
         this.dispatch('click');
     }
     setAttribute(key, value) { this.attributes[key] = value; }
+    removeAttribute(key) { delete this.attributes[key]; }
     focus() {}
 }
 
@@ -111,6 +112,15 @@ async function checkFlightUI(t, combined, keyboardDev = false) {
             simulate(45100);
         }
         assert.equal(get('simulation-next-series').hidden, false);
+        assert.equal(get('simulation-next-series').disabled, true);
+        assert.equal(get('building-over-2').attributes.display, 'none');
+        simulate(1100);
+        assert.equal(get('building-over-2').attributes.display, 'inline');
+        assert.equal(get('building-over-2').attributes['data-course-change'], 'true');
+        assert.equal(get('simulation-next-series').disabled, true);
+        simulate(2100);
+        assert.equal(get('simulation-next-series').disabled, false);
+        assert.equal(get('simulation-route-level').textContent, 'Route: Medium');
         get('simulation-next-series').click();
         render();
         assert.equal(get('simulation-route-level').textContent, 'Route: Hard');
@@ -286,6 +296,14 @@ async function checkFlightUI(t, combined, keyboardDev = false) {
         const exported = JSON.parse(await savedProfile.text());
         assert.equal(exported.sessions[0].mode, 'simulation');
         assert.equal(exported.sessions[0].series[0].metrics.successful_deliveries, 1);
+        assert.equal(get('simulation-next-series').disabled, true);
+        simulate(1300);
+        assert.equal(get('force-band').attributes['data-force-change'], 'true');
+        assert.ok(parseFloat(get('force-band').style.left) < 20);
+        assert.ok(parseFloat(get('force-band').style.left) > 15);
+        simulate(2100);
+        assert.equal(get('force-band-label').textContent, 'Target: 15–85 game units');
+        assert.equal(get('force-band').attributes['data-force-change'], undefined);
         get('simulation-next-series').click();
         assert.match(get('session-progress').textContent, /Series 2 · valid attempts: 0 \/ 3/);
         assert.equal(get('force-band-label').textContent, 'Target: 15–85 game units');
@@ -468,6 +486,7 @@ async function checkFlightUI(t, combined, keyboardDev = false) {
         }
         assert.match(get('adaptation-status').textContent, /Candidate.*Easier.*Force band 20–80% → 15–85%/);
         assert.equal(get('force-band-label').textContent, 'Target: 20–80%');
+        for (let frame = 0; frame < 35; frame++) send('X', 0, 1400, true, 100);
         get('next-series').click();
         assert.equal(get('force-band-label').textContent, 'Target: 15–85%');
         assert.match(get('session-progress').textContent, /Series 3 · valid attempts: 0 \/ 3/);
@@ -481,6 +500,7 @@ async function checkFlightUI(t, combined, keyboardDev = false) {
         return;
     }
     assert.match(get('adaptation-status').textContent, /Candidate.*Easier.*Force band 20–80% → 15–85%/);
+    for (let frame = 0; frame < 35; frame++) send('X', 0, 1400, true, 100);
     get('next-series').click();
     assert.equal(get('force-band-label').textContent, 'Target: 15–85%');
     assert.equal(get('force-band').style.left, '15%');
@@ -507,6 +527,7 @@ async function checkFlightUI(t, combined, keyboardDev = false) {
             if (slot) get('restart-attempt').click();
             for (let frame = 0; frame < 4510; frame++) send('X', 0, 1000);
         }
+        for (let frame = 0; frame < 35; frame++) send('X', 0, 1000, true, 100);
         if (series === 0) get('next-series').click();
     }
     assert.match(get('adaptation-status').textContent, /Candidate rejected; parent retained:.*Candidate for the next three-attempt series:/);
