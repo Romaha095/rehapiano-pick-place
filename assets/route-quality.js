@@ -1,8 +1,9 @@
+import { CONTACT_EPISODE_GAP_MS, ContactEpisodes } from './contact-episodes.js';
 import { OBSTACLES, COLLISION_RULES, cargoBox, hullBox, overlaps, slideBodies } from './building-collisions.js';
 import { CARGO_PHYSICS_RULES } from './cargo-physics.js';
 import { ropeOverlaps, ropeSegment } from './rope-collisions.js';
 
-export const ROUTE_RULES = Object.freeze({ version: 2, contactPenalty: 0.10, contactSecondPenalty: 0.05,
+export const ROUTE_RULES = Object.freeze({ version: 2, contactPenalty: 0.10, contactSecondPenalty: 0.05, contactEpisodeGapMs: CONTACT_EPISODE_GAP_MS,
     efficiencyAllowance: 1.20, collisionWeight: 0.80, efficiencyWeight: 0.20, plannerMargin: 4,
     fitWeights: Object.freeze({ G: 0.80 / 3, W: 0.80 / 3, R: 0.80 / 3, S: 0.20 }) });
 const epsilon = 1e-6;
@@ -164,6 +165,7 @@ export class RouteQuality {
         this.count = 0;
         this.contactMs = 0;
         this.contactActive = false;
+        this.episodes = new ContactEpisodes();
         this.startedAt = null;
     }
 
@@ -181,7 +183,8 @@ export class RouteQuality {
             if (inside) this.arrivedAt = now;
         }
         const active = details.some((d) => !(inside && d.obstacle_id === 'building-b' && d.body === 'cargo' && d.side === 'top'));
-        if (active && !this.contactActive) this.count++;
+        if (!active && this.contactActive) this.episodes.end('route', now);
+        if (active && !this.contactActive && this.episodes.startsEpisode('route', now)) this.count++;
         this.contactActive = active;
         this.previous = { now, x: flight.x, y: flight.y };
     }

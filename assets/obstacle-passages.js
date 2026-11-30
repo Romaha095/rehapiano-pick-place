@@ -1,3 +1,4 @@
+import { CONTACT_EPISODE_GAP_MS } from './contact-episodes.js';
 import { OBSTACLES } from './building-collisions.js';
 import { emptyPassageContacts, mergePassageContacts, PassageContacts } from './passage-contacts.js';
 import { ropeDistanceSquared } from './rope-collisions.js';
@@ -5,7 +6,7 @@ import { ropeDistanceSquared } from './rope-collisions.js';
 /** Game-space observation and quality settings. */
 export const PASSAGE_RULES = Object.freeze({
     version: 3, approachDistance: 120, retreatDistance: 24,
-    contactPenalty: 0.10, contactSecondPenalty: 0.05, interruptedApproachPenalty: 0.15,
+    contactPenalty: 0.10, contactSecondPenalty: 0.05, contactEpisodeGapMs: CONTACT_EPISODE_GAP_MS, interruptedApproachPenalty: 0.15,
     minimumEvidence: 2, masteryThreshold: 85,
 });
 const epsilon = 1e-6;

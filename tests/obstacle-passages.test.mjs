@@ -198,15 +198,15 @@ test('a route group counts overlapping contacts once and preserves each obstacle
     const [record] = group.tracker.snapshot();
     const [cargo, rope] = record.collisions.details;
     assert.equal(record.completed_expected, true);
-    assert.equal(record.collisions.count, 2);
+    assert.equal(record.collisions.count, 1);
     assert.equal(record.collisions.contact_ms, 300);
     assert.equal(cargo.command_ms.into, 100);
-    assert.equal(rope.count, 2);
+    assert.equal(rope.count, 1);
     assert.equal(rope.contact_ms, 300);
     assert.equal(rope.command_ms.into, 100);
     assert.equal(rope.command_ms.away, 100);
     assert.equal(rope.command_ms.neutral, 100);
-    assert.ok(Math.abs(record.Q - 100 * Math.exp(-0.20 - 0.05 * 0.3)) < 1e-9);
+    assert.ok(Math.abs(record.Q - 100 * Math.exp(-0.10 - 0.05 * 0.3)) < 1e-9);
 });
 
 test('contact evidence for one face counts overlapping bodies as a single episode', () => {
@@ -218,7 +218,7 @@ test('contact evidence for one face counts overlapping bodies as a single episod
     r.move(100, 0, [cargoContact]);
     r.move(150);
     const [record] = r.tracker.snapshot();
-    assert.deepEqual(record.collisions.faces, [{ obstacle_id: 'test', side: 'left', count: 2, contact_ms: 300 }]);
+    assert.deepEqual(record.collisions.faces, [{ obstacle_id: 'test', side: 'left', count: 1, contact_ms: 300 }]);
     assert.equal(record.collisions.details.length, 2);
 });
 

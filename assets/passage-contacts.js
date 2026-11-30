@@ -1,3 +1,4 @@
+import { ContactEpisodes } from './contact-episodes.js';
 import { accumulateContactTime, contactCommandTimes } from './building-collisions.js';
 
 export function emptyPassageContacts() {
@@ -47,12 +48,14 @@ export class PassageContacts {
         this.faces = new Map();
         this.activeFaces = new Set();
         this.nextFaces = new Set();
+        this.episodes = new ContactEpisodes();
     }
 
     observe(now, collisions, contacting) {
         const dt = now - this.lastTime;
         if (this.active) this.contact_ms += dt;
-        if (contacting && !this.active) this.count++;
+        if (!contacting && this.active) this.episodes.end('global', now);
+        if (contacting && !this.active && this.episodes.startsEpisode('global', now)) this.count++;
         for (const detail of this.activeDetails.values()) accumulateContactTime(detail, this.command, dt);
         for (const key of this.activeFaces) this.faces.get(key).contact_ms += dt;
         if (contacting) {
@@ -67,7 +70,7 @@ export class PassageContacts {
                         face = { obstacle_id: contact.obstacle_id, side: contact.side, count: 0, contact_ms: 0 };
                         this.faces.set(faceKey, face);
                     }
-                    if (!this.activeFaces.has(faceKey)) face.count++;
+                    if (!this.activeFaces.has(faceKey) && this.episodes.startsEpisode(`face:${faceKey}`, now)) face.count++;
                     this.nextFaces.add(faceKey);
                 }
                 let detail = this.details.get(key);
@@ -76,9 +79,11 @@ export class PassageContacts {
                     detail = { obstacle_id, body, side, count: 0, contact_ms: 0, command_ms: contactCommandTimes() };
                     this.details.set(key, detail);
                 }
-                if (!this.activeDetails.has(key)) detail.count++;
+                if (!this.activeDetails.has(key) && this.episodes.startsEpisode(`detail:${key}`, now)) detail.count++;
                 this.nextDetails.set(key, detail);
             }
+            for (const key of this.activeDetails.keys()) if (!this.nextDetails.has(key)) this.episodes.end(`detail:${key}`, now);
+            for (const key of this.activeFaces) if (!this.nextFaces.has(key)) this.episodes.end(`face:${key}`, now);
             const previous = this.activeDetails;
             this.activeDetails = this.nextDetails;
             this.nextDetails = previous;
@@ -86,6 +91,8 @@ export class PassageContacts {
             this.activeFaces = this.nextFaces;
             this.nextFaces = previousFaces;
         } else {
+            for (const key of this.activeDetails.keys()) this.episodes.end(`detail:${key}`, now);
+            for (const key of this.activeFaces) this.episodes.end(`face:${key}`, now);
             this.activeDetails.clear();
             this.activeFaces.clear();
         }

@@ -1,3 +1,4 @@
+import { ContactEpisodes } from './contact-episodes.js';
 import { BASELINE_COURSE } from './course-geometry.js';
 import { ropeContacts, ropeSectorBlocked, sweepRope } from './rope-collisions.js';
 
@@ -209,15 +210,17 @@ export class CollisionTracker {
         this.command = { x: 0, y: 0 };
         this.transitions = [];
         this.obstacleRecords = new Map();
+        this.episodes = new ContactEpisodes();
     }
 
     observe(now, contacts, details = [], command = { x: 0, y: 0 }) {
         const dt = Math.max(0, now - this.lastTime);
         for (const id of this.contacts) this.obstacleRecords.get(id).contact_ms += dt;
         const nextIds = new Set(contacts);
+        for (const id of this.contacts) if (!nextIds.has(id)) this.episodes.end(`obstacle:${id}`, now);
         for (const id of nextIds) {
             if (!this.obstacleRecords.has(id)) this.obstacleRecords.set(id, { obstacle_id: id, count: 0, contact_ms: 0 });
-            if (!this.contacts.includes(id)) this.obstacleRecords.get(id).count++;
+            if (!this.contacts.includes(id) && this.episodes.startsEpisode(`obstacle:${id}`, now)) this.obstacleRecords.get(id).count++;
         }
         for (const record of this.activeDetails.values()) {
             accumulateContactTime(record, this.command, dt);
@@ -234,7 +237,7 @@ export class CollisionTracker {
                 this.detailRecords.set(key, record);
             }
             if (!this.activeDetails.has(key)) {
-                record.count++;
+                if (this.episodes.startsEpisode(`detail:${key}`, now)) record.count++;
                 this.transitions.push({ ...detail, state: 'contact_start', contact_at_ms: now, command: { ...command } });
             }
             record.last_contact_at_ms = now;
@@ -242,6 +245,7 @@ export class CollisionTracker {
         }
         for (const [key, record] of this.activeDetails) if (!next.has(key)) {
             record.last_contact_at_ms = now;
+            this.episodes.end(`detail:${key}`, now);
             this.transitions.push({ obstacle_id: record.obstacle_id, body: record.body, side: record.side,
                 state: 'contact_end', contact_at_ms: now, count: record.count, contact_ms: record.contact_ms,
                 command: { ...command } });
@@ -251,7 +255,8 @@ export class CollisionTracker {
         const wasActive = this.contacts.length > 0;
         if (wasActive) this.contactMs += Math.max(0, now - this.lastTime);
         this.lastTime = now;
-        if (contacts.length && !wasActive) this.count++;
+        if (wasActive && !nextIds.size) this.episodes.end('global', now);
+        if (nextIds.size && !wasActive && this.episodes.startsEpisode('global', now)) this.count++;
         this.contacts = nextIds.size === contacts.length ? contacts : [...nextIds];
         return wasActive !== (contacts.length > 0);
     }

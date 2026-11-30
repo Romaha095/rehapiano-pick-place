@@ -78,7 +78,7 @@ test('C counts episodes and union duration, including after first B while path/E
     q.observe(2100, { x: 1100, y: 0 }, true, []);
     assert.equal(q.pathLength, path);
     assert.equal(q.contactMs, 2000);
-    q.observe(2200, { x: 1100, y: 0 }, true, [contact()]);
+    q.observe(2350, { x: 1100, y: 0 }, true, [contact()]);
     assert.equal(q.count, 2);
     near(q.scores().C, 100 * Math.exp(-0.30));
     assert.equal(q.snapshot().path_duration_ms, 1100);
@@ -151,4 +151,17 @@ test('valid roof-adjacent pickup gets a short physical departure into padded spa
         for (let i = (plan.departure_segments || 1) + 1; i < plan.path.length; i++) assert.ok(referenceSegmentFree(plan.path[i - 1], plan.path[i], padded, bounds));
     }
     assert.equal(field.from({ x: 0, y: -6.4 }), null, 'an actually penetrating start must not be disguised as safe');
+});
+
+test('route contact episodes merge brief gaps without adding gap time to the score', () => {
+    const q = quality();
+    q.observe(100, { x: 100, y: 0 }, false, [contact()]);
+    q.observe(200, { x: 100, y: 0 }, false, []);
+    q.observe(300, { x: 100, y: 0 }, false, [contact()]);
+    q.observe(400, { x: 100, y: 0 }, false, []);
+    assert.equal(q.count, 1);
+    assert.equal(q.contactMs, 200);
+    near(q.scores().C, 100 * Math.exp(-0.10 - 0.05 * 0.2));
+    q.observe(650, { x: 100, y: 0 }, false, [contact()]);
+    assert.equal(q.count, 2);
 });

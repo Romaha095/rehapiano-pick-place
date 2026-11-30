@@ -149,7 +149,8 @@ scene:
     swing: constrain_angle_preserve_rope_length
     maximum_step_ms: 8.333333333333334
     destruction_or_forced_release: false
-    count: global_continuous_contact_episodes
+    count: global_contact_episodes_merging_gaps_under_250ms
+    contact_episode_gap_ms: 250
     duration: union_contact_time_monotonic_physics_intervals
     contact_tolerance_scene_units: 0.0001
     attempt_diagnostics: [count, contact_ms, by_obstacle, details]

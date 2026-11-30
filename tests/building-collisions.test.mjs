@@ -146,7 +146,7 @@ test('unloaded helicopter stops on visible ground, slides, takes off and counts 
     r.move(-1, 0, 20, 0);
     assert.ok(r.flight.x < x);
     assert.equal(r.attempt.collisions.count, 1);
-    r.move(0, -1, 200, 0);
+    r.move(0, -1, 400, 0);
     assert.deepEqual(r.attempt.collisions.contacts, []);
     r.move(0, 1, 500, 0);
     assert.equal(r.attempt.collisions.count, 2);
@@ -239,4 +239,26 @@ test('crane beam blocks high flight but permits descent underneath and identifie
     r.attempt.start(30000);
     assert.deepEqual(r.attempt.collisions.detailsSnapshot(), []);
     assert.ok(saved.details.length > 0);
+});
+
+test('brief contact gaps merge counts without extending contact duration or physical contact', () => {
+    const t = new CollisionTracker(0);
+    const hit = { obstacle_id: 'wall', body: 'cargo', side: 'left' };
+    t.observe(0, ['wall'], [hit]);
+    for (let n = 0; n < 10; n++) {
+        const end = n * 20 + 10;
+        t.observe(end, [], []);
+        assert.deepEqual(t.contacts, []);
+        t.observe(end + 10, ['wall'], [hit]);
+    }
+    t.observe(210, [], []);
+    assert.equal(t.count, 1);
+    assert.equal(t.contactMs, 110);
+    assert.equal(t.obstacleSnapshot()[0].count, 1);
+    assert.equal(t.detailsSnapshot()[0].count, 1);
+    assert.equal(t.detailsSnapshot()[0].contact_ms, 110);
+    t.observe(460, ['wall'], [hit]);
+    assert.equal(t.count, 2);
+    assert.equal(t.obstacleSnapshot()[0].count, 2);
+    assert.equal(t.detailsSnapshot()[0].count, 2);
 });
