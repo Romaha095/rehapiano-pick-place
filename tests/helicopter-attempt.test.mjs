@@ -262,3 +262,57 @@ test('every sampled permitted pickup position produces nonpenetrating cargo and 
     }
     assert.ok(checked > 100);
 });
+
+test('active collision in B blocks delivery preparation until contact clears', () => {
+    const { flight, attempt } = setup();
+    pickup(attempt);
+    enterZone(flight, attempt);
+    attempt.collisions.observe(1100, ['building-b']);
+    attempt.update(1100, 50, true);
+    attempt.update(3500, 0, true);
+    attempt.update(4000, 0, true);
+    assert.equal(attempt.active, true);
+    assert.equal(attempt.physics.mode, 'attached');
+    assert.equal(attempt.windowStartedAt, null);
+    assert.equal(attempt.metrics.windowStart, null);
+    attempt.collisions.observe(4100, []);
+    attempt.update(4100, 50, true);
+    attempt.update(4600, 50, true);
+    assert.equal(attempt.windowStartedAt, 4600);
+});
+
+test('a collision after preparation blocks delivery and resets release confirmation', () => {
+    const { flight, attempt } = setup();
+    pickup(attempt);
+    enterZone(flight, attempt);
+    attempt.update(3500, 50, true);
+    assert.equal(attempt.windowComplete, true);
+    attempt.update(3600, 0, true);
+    attempt.collisions.observe(3700, ['building-b']);
+    attempt.update(3700, 0, true);
+    attempt.update(4100, 0, true);
+    assert.equal(attempt.active, true);
+    assert.equal(attempt.physics.mode, 'attached');
+    attempt.collisions.observe(4200, []);
+    attempt.update(4200, 0, true);
+    attempt.update(4399, 0, true);
+    assert.equal(attempt.active, true);
+    attempt.update(4400, 0, true);
+    assert.equal(attempt.result.status, 'success');
+});
+
+test('actual cargo contact with the delivery roof prevents activating delivery', () => {
+    const { flight, attempt } = setup();
+    pickup(attempt);
+    flight.x = 1402;
+    flight.y = 508 - 453 - 2 * COLLISION_RULES.cargoHalfSize - 0.01;
+    attempt.physics.attach(1000, flight.x - 47, flight.y + 337);
+    attempt.update(1000, 50, true);
+    flight.vy = 60;
+    attempt.resolveMotion(1000, 1020);
+    assert.ok(attempt.collisions.contacts.includes('building-b'));
+    attempt.update(1020, 50, true);
+    attempt.update(3000, 50, true);
+    assert.equal(attempt.windowStartedAt, null);
+    assert.equal(attempt.deliveryBlocked, true);
+});

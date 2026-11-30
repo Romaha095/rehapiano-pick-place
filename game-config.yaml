@@ -332,6 +332,7 @@ attempt:
   force_band_percent: [20, 80]
   pickup_force_strictly_above_percent: 30
   release_force_strictly_below_percent: 10
+  delivery_in_zone: preparation_and_release_blocked_during_collision_release_confirmation_restarts_after_contact_clears
   pickup_radius_scene_units: 24
   confirmation_ms: 200
   stabilization_ms: 2000

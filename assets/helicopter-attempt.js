@@ -99,6 +99,11 @@ export class HelicopterAttempt {
             this.cargo.y >= this.zone.y && this.cargo.y <= this.zone.y + this.zone.height;
     }
 
+    /** A contact in the delivery zone prevents detaching the carried cargo. */
+    get deliveryBlocked() {
+        return this.active && this.phase !== 'pickup' && this.inside() && this.collisions.contacts.length > 0;
+    }
+
     /** Resolve cargo activation against roof surfaces before starting measurements or a reference lookup. */
     prepareAttachment(now) {
         const flight = this.flight;
@@ -238,6 +243,10 @@ export class HelicopterAttempt {
             this.timeout(this.startedAt + this.timeoutMs);
             return;
         }
+        // Do not accumulate delivery preparation while a collision is active.
+        if (this.deliveryBlocked && this.metrics.windowStart === null && this.metrics.state) {
+            this.metrics.state.inside = false;
+        }
         this.metrics.advance(now);
         this.lastNow = now;
         this.force = force;
@@ -288,7 +297,8 @@ export class HelicopterAttempt {
             this.observeRoute(now, bodies, rope, this.filterPickupContacts(now, contactDetails(bodies, this.course.obstacles, rope)));
         }
         this.neutral = this.inside() ? zoneNeutral : neutral;
-        this.metrics.observe(now, { carrying: true, inBand: band === 'in', inside: this.inside(), neutral: this.neutral });
+        this.metrics.observe(now, { carrying: true, inBand: band === 'in',
+            inside: this.inside() && (this.metrics.windowStart !== null || !this.deliveryBlocked), neutral: this.neutral });
         this.syncWindow(true);
         if (this.windowStartedAt !== null && !this.windowComplete && now - this.windowStartedAt >= CARGO_RULES.stabilizationMs) {
             this.windowComplete = true;
@@ -296,7 +306,7 @@ export class HelicopterAttempt {
             this.event('game_state', 'phase_change', { phase: 'release' });
             this.event('visual_stimulus', 'progress_updated', { target: 'stabilization', progress: 1 });
         }
-        if (force >= CARGO_RULES.releaseThreshold) {
+        if (this.deliveryBlocked || force >= CARGO_RULES.releaseThreshold) {
             this.releaseSince = null;
             return;
         }
