@@ -1,48 +1,21 @@
-/** Shared scene rectangles: rendering, attached-body collisions and visual landing surfaces. */
-export const BUILDINGS = Object.freeze([
-    Object.freeze({ id: 'building-a', role: 'pickup', x: -170, y: 508, width: 250, height: 154 }),
-    Object.freeze({ id: 'building-middle', role: 'route_obstacle', x: 515, y: 340, width: 250, height: 322 }),
-    Object.freeze({ id: 'building-b', role: 'delivery', x: 1230, y: 508, width: 250, height: 154 }),
-]);
-export const GROUND = Object.freeze({ id: 'ground', role: 'boundary', x: -560, y: 662, width: 2400, height: 238 });
-export const CRANE_PARTS = Object.freeze([
-    Object.freeze({ id: 'crane-mast', role: 'support', x: 1730, y: -140, width: 40, height: 802 }),
-    Object.freeze({ id: 'crane-boom', role: 'support', x: 870, y: -60, width: 920, height: 30 }),
-    Object.freeze({ id: 'crane-beam', role: 'route_obstacle', x: 980, y: 140, width: 180, height: 40 }),
-]);
-/** The visible structures retain their original IDs; additional rectangles belong to their support. */
-export const SCENE_OBSTACLES = Object.freeze([...BUILDINGS, GROUND, ...CRANE_PARTS]);
-const decorativePart = (id, x, y, width, height) => Object.freeze({ id, role: 'decoration', x, y, width, height });
-export const DECOR_COLLIDERS = Object.freeze([
-    decorativePart('building-a', -158, 470, 54, 38),
-    decorativePart('building-middle', 530, 312, 145, 28),
-    decorativePart('building-middle', 681, 283, 84, 57),
-    decorativePart('building-middle', 620, 287, 57, 53),
-    decorativePart('building-middle', 505, 331, 33, 331),
-    decorativePart('crane-beam', 980, 170, 180, 54),
-    decorativePart('ground', 250, 416, 160, 246),
-    decorativePart('ground', 250, 416 - 30, 160, 30),
-    decorativePart('ground', 255, 376, 32, 48),
-    decorativePart('ground', 374, 376, 32, 48),
-    decorativePart('ground', -490, 577, 144, 85),
-    decorativePart('ground', 300, 577, 144, 85),
-    decorativePart('ground', 780, 577, 144, 85),
-    decorativePart('ground', -300, 634, 50, 28),
-    decorativePart('ground', 800, 595, 70, 66),
-    decorativePart('ground', 865, 625, 105, 38),
-    decorativePart('ground', 325, 625, 68, 37),
-    decorativePart('ground', 930, 625, 68, 37),
-    decorativePart('ground', 900, 628, 29, 34),
-    decorativePart('ground', 1154, 628, 29, 34),
-    decorativePart('ground', 1505, 634, 50, 28),
-]);
-export const OBSTACLES = Object.freeze([...SCENE_OBSTACLES, ...DECOR_COLLIDERS]);
+import { ContactEpisodes } from './contact-episodes.js';
+import { BASELINE_COURSE } from './course-geometry.js';
+import { ropeContacts, ropeSectorBlocked, sweepRope } from './rope-collisions.js';
+
+// Baseline exports keep standalone collision and planning callers compatible.
+export const SCENE_OBSTACLES = BASELINE_COURSE.structures;
+export const BUILDINGS = Object.freeze(SCENE_OBSTACLES.slice(0, 3));
+export const GROUND = SCENE_OBSTACLES[3];
+export const CRANE_PARTS = Object.freeze(SCENE_OBSTACLES.slice(4));
+export const DECOR_COLLIDERS = BASELINE_COURSE.decorationColliders;
+export const OBSTACLES = BASELINE_COURSE.obstacles;
 
 export const COLLISION_RULES = Object.freeze({
     stepMs: 1000 / 120,
     // Visible drone body and rotor housings, excluding transparent SVG margins.
     hull: Object.freeze({ left: -133, right: 39, top: 277.6, bottom: 337 }),
     cargoHalfSize: 31.2,
+    ropeCollision: true,
     pickupImmunityMs: 750,
 });
 const epsilon = 1e-7;
@@ -72,8 +45,8 @@ function sweep(box, building, dx, dy) {
     return { time: Math.max(0, enter), x: x[0] >= y[0] - epsilon, y: y[0] >= x[0] - epsilon };
 }
 
-/** Move the rigidly translated hull/cargo as one system, retaining unblocked tangential displacement. */
-export function slideBodies(bodies, dx, dy, buildings = OBSTACLES, contacts = null, details = null) {
+/** Move the hull and any attached cargo and rope together, retaining unblocked tangential motion. */
+export function slideBodies(bodies, dx, dy, buildings = OBSTACLES, contacts = null, details = null, rope = null) {
     let x = 0;
     let y = 0;
     // At most two independent normals are needed in this 2D rectangular scene.
@@ -83,23 +56,36 @@ export function slideBodies(bodies, dx, dy, buildings = OBSTACLES, contacts = nu
         let blockY = false;
         let hitBuildings = [];
         let hitDetails = [];
-        for (const [index, box] of bodies.entries()) for (const building of buildings) {
-            const moved = { left: box.left + x, right: box.right + x, top: box.top + y, bottom: box.bottom + y };
-            const hit = sweep(moved, building, dx, dy);
-            if (!hit || hit.time > first + epsilon) continue;
+        let cornerNormals = [];
+        const record = (hit, building, body) => {
+            if (!hit || hit.time > first + epsilon) return;
             if (hit.time < first - epsilon) {
-                first = hit.time;
                 blockX = false;
                 blockY = false;
                 hitBuildings = [];
                 hitDetails = [];
+                cornerNormals = [];
             }
+            first = Math.min(first, hit.time);
             blockX ||= hit.x;
             blockY ||= hit.y;
             hitBuildings.push(building.id);
-            const body = index === 0 ? 'helicopter' : 'cargo';
             if (hit.x) hitDetails.push({ obstacle_id: building.id, body, side: dx > 0 ? 'left' : 'right' });
             if (hit.y) hitDetails.push({ obstacle_id: building.id, body, side: dy > 0 ? 'top' : 'bottom' });
+            if (hit.cornerNormal) {
+                const normal = hit.cornerNormal;
+                cornerNormals.push(normal);
+                hitDetails.push({ obstacle_id: building.id, body, side: normal.x < 0 ? 'left' : 'right' },
+                    { obstacle_id: building.id, body, side: normal.y < 0 ? 'top' : 'bottom' });
+            }
+        };
+        for (const [index, box] of bodies.entries()) {
+            const moved = { left: box.left + x, right: box.right + x, top: box.top + y, bottom: box.bottom + y };
+            for (const building of buildings) record(sweep(moved, building, dx, dy), building, index === 0 ? 'helicopter' : 'cargo');
+        }
+        if (rope) {
+            const moved = { x: rope.x + x, y: rope.y + y, hookX: rope.hookX + x, hookY: rope.hookY + y };
+            for (const building of buildings) record(sweepRope(moved, building, dx, dy), building, 'rope');
         }
         if (contacts) for (const id of hitBuildings) contacts.add(id);
         if (details) details.push(...hitDetails);
@@ -107,6 +93,16 @@ export function slideBodies(bodies, dx, dy, buildings = OBSTACLES, contacts = nu
         y += dy * first;
         dx = blockX ? 0 : dx * (1 - first);
         dy = blockY ? 0 : dy * (1 - first);
+        for (const normal of cornerNormals) {
+            const inward = dx * normal.x + dy * normal.y;
+            if (inward >= -epsilon) continue;
+            // Preserve the tangential part without exceeding either bounds-clamped axis request.
+            const inwardX = Math.min(0, dx * normal.x);
+            const inwardY = Math.min(0, dy * normal.y);
+            const retained = 1 - inward / (inwardX + inwardY);
+            if (inwardX < 0) dx *= retained;
+            if (inwardY < 0) dy *= retained;
+        }
     }
     return { x, y };
 }
@@ -121,7 +117,7 @@ export function cargoBox(x, y) {
     return { left: x - half, right: x + half, top: y - half, bottom: y + half };
 }
 
-/** Contact includes rest/sliding, but ends as soon as the bodies separate. Rope is not a collider. */
+/** Rectangle contacts include rest/sliding and end when the bodies separate. */
 export function touchingBuildings(bodies, buildings = OBSTACLES) {
     const contactEpsilon = 1e-4;
     return buildings.filter((building) => bodies.some((box) =>
@@ -133,7 +129,7 @@ export function touchingBuildings(bodies, buildings = OBSTACLES) {
 }
 
 /** Attribute resting/swing contacts to the obstacle face and actual body, including corners. */
-export function contactDetails(bodies, obstacles = OBSTACLES) {
+export function contactDetails(bodies, obstacles = OBSTACLES, rope = null) {
     const details = [];
     const tolerance = 1e-4;
     for (const [index, box] of bodies.entries()) for (const obstacle of obstacles) {
@@ -144,6 +140,9 @@ export function contactDetails(bodies, obstacles = OBSTACLES) {
         for (const [side, distance] of Object.entries(faces)) if (Math.abs(distance) <= tolerance) {
             details.push({ obstacle_id: obstacle.id, body: index === 0 ? 'helicopter' : 'cargo', side });
         }
+    }
+    if (rope) for (const obstacle of obstacles) for (const side of ropeContacts(rope, obstacle, tolerance)) {
+        details.push({ obstacle_id: obstacle.id, body: 'rope', side });
     }
     return details;
 }
@@ -159,7 +158,8 @@ export function constrainSwing(physics, previous, target, ropeLength, buildings 
         const bottom = from * to < 0 ? boxAt(0).bottom : Math.max(a.bottom, b.bottom);
         const envelope = { left: Math.min(a.left, b.left), right: Math.max(a.right, b.right),
             top: Math.min(a.top, b.top), bottom };
-        return buildings.some((building) => overlaps(envelope, building));
+        return buildings.some((building) => overlaps(envelope, building) ||
+            ropeSectorBlocked(physics.anchorX, physics.anchorY, ropeLength, from, to, building));
     };
     const steps = Math.max(1, Math.ceil(Math.abs(target - previous) / 0.005));
     let angle = previous;
@@ -180,6 +180,24 @@ export function constrainSwing(physics, previous, target, ropeLength, buildings 
     return target;
 }
 
+/** Time in requested directions and relative to an obstacle face. */
+export function contactCommandTimes() {
+    return { left: 0, right: 0, up: 0, down: 0, neutral: 0, into: 0, away: 0, along: 0 };
+}
+
+/** Extend a contact record with its held command for one observed interval. */
+export function accumulateContactTime(record, command, duration) {
+    record.contact_ms += duration;
+    const { x, y } = command;
+    if (x < 0) record.command_ms.left += duration;
+    if (x > 0) record.command_ms.right += duration;
+    if (y < 0) record.command_ms.up += duration;
+    if (y > 0) record.command_ms.down += duration;
+    if (x === 0 && y === 0) record.command_ms.neutral += duration;
+    const normal = record.side === 'left' ? x : record.side === 'right' ? -x : record.side === 'top' ? y : -y;
+    record.command_ms[normal > 0 ? 'into' : normal < 0 ? 'away' : 'along'] += duration;
+}
+
 /** Global contact episodes and union duration, sampled at bounded physics steps, never per render frame. */
 export class CollisionTracker {
     constructor(now) {
@@ -192,26 +210,20 @@ export class CollisionTracker {
         this.command = { x: 0, y: 0 };
         this.transitions = [];
         this.obstacleRecords = new Map();
+        this.episodes = new ContactEpisodes();
     }
 
     observe(now, contacts, details = [], command = { x: 0, y: 0 }) {
         const dt = Math.max(0, now - this.lastTime);
         for (const id of this.contacts) this.obstacleRecords.get(id).contact_ms += dt;
-        for (const id of new Set(contacts)) {
+        const nextIds = new Set(contacts);
+        for (const id of this.contacts) if (!nextIds.has(id)) this.episodes.end(`obstacle:${id}`, now);
+        for (const id of nextIds) {
             if (!this.obstacleRecords.has(id)) this.obstacleRecords.set(id, { obstacle_id: id, count: 0, contact_ms: 0 });
-            if (!this.contacts.includes(id)) this.obstacleRecords.get(id).count++;
+            if (!this.contacts.includes(id) && this.episodes.startsEpisode(`obstacle:${id}`, now)) this.obstacleRecords.get(id).count++;
         }
         for (const record of this.activeDetails.values()) {
-            record.contact_ms += dt;
-            const c = this.command;
-            if (c.x < 0) record.command_ms.left += dt;
-            if (c.x > 0) record.command_ms.right += dt;
-            if (c.y < 0) record.command_ms.up += dt;
-            if (c.y > 0) record.command_ms.down += dt;
-            if (c.x === 0 && c.y === 0) record.command_ms.neutral += dt;
-            const normal = record.side === 'left' ? c.x : record.side === 'right' ? -c.x :
-                record.side === 'top' ? c.y : -c.y;
-            record.command_ms[normal > 0 ? 'into' : normal < 0 ? 'away' : 'along'] += dt;
+            accumulateContactTime(record, this.command, dt);
         }
         const next = new Map();
         this.transitions = [];
@@ -221,11 +233,11 @@ export class CollisionTracker {
             let record = this.detailRecords.get(key);
             if (!record) {
                 record = { ...detail, count: 0, contact_ms: 0, first_contact_at_ms: now, last_contact_at_ms: now,
-                    command_ms: { left: 0, right: 0, up: 0, down: 0, neutral: 0, into: 0, away: 0, along: 0 } };
+                    command_ms: contactCommandTimes() };
                 this.detailRecords.set(key, record);
             }
             if (!this.activeDetails.has(key)) {
-                record.count++;
+                if (this.episodes.startsEpisode(`detail:${key}`, now)) record.count++;
                 this.transitions.push({ ...detail, state: 'contact_start', contact_at_ms: now, command: { ...command } });
             }
             record.last_contact_at_ms = now;
@@ -233,6 +245,7 @@ export class CollisionTracker {
         }
         for (const [key, record] of this.activeDetails) if (!next.has(key)) {
             record.last_contact_at_ms = now;
+            this.episodes.end(`detail:${key}`, now);
             this.transitions.push({ obstacle_id: record.obstacle_id, body: record.body, side: record.side,
                 state: 'contact_end', contact_at_ms: now, count: record.count, contact_ms: record.contact_ms,
                 command: { ...command } });
@@ -242,8 +255,9 @@ export class CollisionTracker {
         const wasActive = this.contacts.length > 0;
         if (wasActive) this.contactMs += Math.max(0, now - this.lastTime);
         this.lastTime = now;
-        if (contacts.length && !wasActive) this.count++;
-        this.contacts = contacts;
+        if (wasActive && !nextIds.size) this.episodes.end('global', now);
+        if (nextIds.size && !wasActive && this.episodes.startsEpisode('global', now)) this.count++;
+        this.contacts = nextIds.size === contacts.length ? contacts : [...nextIds];
         return wasActive !== (contacts.length > 0);
     }
 

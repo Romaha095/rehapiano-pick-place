@@ -5,7 +5,7 @@ import { OBSTACLES, GROUND, COLLISION_RULES, CollisionTracker, cargoBox, hullBox
 test('decorative solids block movement and report the supporting object', () => {
     const checks = [
         { box: { left: 700, right: 720, top: 240, bottom: 260 }, dy: 70, parent: 'building-middle' },
-        { box: { left: 1030, right: 1050, top: 230, bottom: 250 }, dy: -90, parent: 'crane-beam' },
+        { box: { left: 1030, right: 1050, top: 250, bottom: 270 }, dy: -90, parent: 'crane-beam' },
         { box: { left: 300, right: 320, top: 340, bottom: 360 }, dy: 80, parent: 'ground' },
     ];
     for (const { box, dy, parent } of checks) {
@@ -118,7 +118,7 @@ test('pickup and delivery roofs remain usable; results freeze diagnostics and re
     r.move(0, 0, 300);
     r.move(1, 0, 3834);
     r.move(0, 0, 300);
-    r.move(0, 1, (-48 - r.flight.y) / 240 * 1000);
+    r.move(0, 1, (-28 - r.flight.y) / 240 * 1000);
     r.move(0, 0, 300);
     r.move(1, 0, 1950);
     r.move(0, 0, 4000);
@@ -146,7 +146,7 @@ test('unloaded helicopter stops on visible ground, slides, takes off and counts 
     r.move(-1, 0, 20, 0);
     assert.ok(r.flight.x < x);
     assert.equal(r.attempt.collisions.count, 1);
-    r.move(0, -1, 200, 0);
+    r.move(0, -1, 400, 0);
     assert.deepEqual(r.attempt.collisions.contacts, []);
     r.move(0, 1, 500, 0);
     assert.equal(r.attempt.collisions.count, 2);
@@ -220,12 +220,12 @@ test('crane beam blocks high flight but permits descent underneath and identifie
     assert.ok(r.attempt.collisions.detailsSnapshot().some((c) => c.obstacle_id === 'crane-beam' && c.side === 'left' && c.body === 'cargo'));
     r.move(-1, 0, 300); // Back away from the suspended module before descending.
     r.move(0, 0, 300);
-    r.move(0, 1, (-48 - r.flight.y) / 240 * 1000);
+    r.move(0, 1, (-28 - r.flight.y) / 240 * 1000);
     r.move(0, 0, 300);
     r.move(1, 0, 900);
     assert.ok(r.flight.x > 1080);
     r.move(0, -1, 500);
-    assert.ok(Math.abs(hullBox(r.flight.x, r.flight.y).top - 224) < 1e-6);
+    assert.ok(Math.abs(hullBox(r.flight.x, r.flight.y).top - 241.874) < 1e-6);
     assert.ok(r.attempt.collisions.detailsSnapshot().some((c) => c.obstacle_id === 'crane-beam' && c.side === 'bottom' && c.body === 'helicopter'));
     r.move(0, 1, 200);
     assert.ok(r.attempt.active);
@@ -239,4 +239,26 @@ test('crane beam blocks high flight but permits descent underneath and identifie
     r.attempt.start(30000);
     assert.deepEqual(r.attempt.collisions.detailsSnapshot(), []);
     assert.ok(saved.details.length > 0);
+});
+
+test('brief contact gaps merge counts without extending contact duration or physical contact', () => {
+    const t = new CollisionTracker(0);
+    const hit = { obstacle_id: 'wall', body: 'cargo', side: 'left' };
+    t.observe(0, ['wall'], [hit]);
+    for (let n = 0; n < 10; n++) {
+        const end = n * 20 + 10;
+        t.observe(end, [], []);
+        assert.deepEqual(t.contacts, []);
+        t.observe(end + 10, ['wall'], [hit]);
+    }
+    t.observe(210, [], []);
+    assert.equal(t.count, 1);
+    assert.equal(t.contactMs, 110);
+    assert.equal(t.obstacleSnapshot()[0].count, 1);
+    assert.equal(t.detailsSnapshot()[0].count, 1);
+    assert.equal(t.detailsSnapshot()[0].contact_ms, 110);
+    t.observe(460, ['wall'], [hit]);
+    assert.equal(t.count, 2);
+    assert.equal(t.obstacleSnapshot()[0].count, 2);
+    assert.equal(t.detailsSnapshot()[0].count, 2);
 });

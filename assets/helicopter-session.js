@@ -1,7 +1,14 @@
 import { calculateFit } from './attempt-metrics.js';
+import { summarizeSeriesPassages } from './obstacle-passages.js';
 
 export const SERIES_LENGTH = 3;
 export const POSITION_OFFSETS = Object.freeze([0, -40, 40]);
+
+/** Resolve the same ordered target centers for every series, including a resized zone. */
+export function positionSequenceForZone(zone) {
+    return { id: 'horizontal-v2', offsets: POSITION_OFFSETS,
+        zones: POSITION_OFFSETS.map((offset) => ({ ...zone, x: zone.x + offset })) };
+}
 
 /** Copy and recursively freeze record data, keeping live controllers out of history. */
 function snapshot(value) {
@@ -59,7 +66,9 @@ export class HelicopterSession {
     start(now, configuration) {
         if (this.active || !Number.isFinite(now)) return false;
         const zone = configuration.zone;
-        if (configuration.mode !== 'device' || !['left', 'right'].includes(configuration.hand) || !zone ||
+        const validInput = configuration.mode === 'device' ? ['left', 'right'].includes(configuration.hand) :
+            configuration.mode === 'simulation' && configuration.hand === null;
+        if (!validInput || !zone ||
             ![zone.x, zone.y, zone.width, zone.height].every(Number.isFinite) || zone.width <= 0 || zone.height <= 0) return false;
         this.series = null;
         this.current = snapshot({ session_id: this.nextSessionId++, status: 'active',
@@ -80,9 +89,8 @@ export class HelicopterSession {
         if (!zone || ![zone.x, zone.y, zone.width, zone.height].every(Number.isFinite) || zone.width <= 0 || zone.height <= 0) return false;
         this.series = snapshot({ series_id: this.current.series.length + 1, session_id: this.current.session_id,
             status: 'running', started_at_ms: now, ended_at_ms: null, configuration, attempt_limit: SERIES_LENGTH,
-            position_sequence: { id: 'horizontal-v2', offsets: POSITION_OFFSETS,
-                zones: POSITION_OFFSETS.map((offset) => ({ ...zone, x: zone.x + offset })) },
-            attempts: [], valid_attempts: [], invalid_attempts: [], interrupted_attempts: [], metrics: null });
+            position_sequence: positionSequenceForZone(zone),
+            attempts: [], valid_attempts: [], invalid_attempts: [], interrupted_attempts: [], metrics: null, passage_summary: null });
         this.updateCurrent({ series: [...this.current.series, this.series] });
         this.emit('phase_change', { phase: 'series_start', session_id: this.current.session_id,
             series_id: this.series.series_id, configuration: this.series.configuration,
@@ -117,6 +125,9 @@ export class HelicopterSession {
         const status = counted ? result.status : result.status === 'interrupted' ? 'interrupted' : 'invalid';
         const record = snapshot({ ...result, ...this.activeAttempt, ended_at_ms: validTime ? now : this.activeAttempt.started_at_ms,
             status, reason: !validTime ? 'invalid_time' : !counted && ['success', 'failure'].includes(result.status) ? 'invalid_metrics' : result.reason,
+            ...(!counted && Array.isArray(result.obstacle_passages) ? {
+                obstacle_passages: result.obstacle_passages.map((passage) => ({ ...passage, Q: null })),
+            } : {}),
             metrics: counted ? result.metrics : null, counted,
             frame_id: Number.isFinite(frameId) ? frameId : null });
         this.activeAttempt = null;
@@ -126,13 +137,15 @@ export class HelicopterSession {
         this.series = snapshot({ ...this.series, attempts: [...this.series.attempts, record],
             valid_attempts: valid, invalid_attempts: invalid, interrupted_attempts: interrupted,
             status: valid.length === SERIES_LENGTH ? 'complete' : 'running',
-            ended_at_ms: valid.length === SERIES_LENGTH ? now : null, metrics: calculateSeriesMetrics(valid) });
+            ended_at_ms: valid.length === SERIES_LENGTH ? now : null, metrics: calculateSeriesMetrics(valid),
+            passage_summary: summarizeSeriesPassages(valid, SERIES_LENGTH, this.series.configuration.obstacles) });
         this.updateCurrent({ attempts: [...this.current.attempts, record],
             invalid_attempts: [...this.current.invalid_attempts, ...(status === 'invalid' ? [record] : [])],
             interrupted_attempts: [...this.current.interrupted_attempts, ...(status === 'interrupted' ? [record] : [])],
             series: this.current.series.map((s) => s.series_id === this.series.series_id ? this.series : s) });
         if (this.series.status === 'complete') this.emit('phase_change', { phase: 'series_complete',
-            session_id: this.current.session_id, series_id: this.series.series_id, metrics: this.series.metrics });
+            session_id: this.current.session_id, series_id: this.series.series_id, metrics: this.series.metrics,
+            passage_summary: this.series.passage_summary }, record.frame_id);
         return true;
     }
 

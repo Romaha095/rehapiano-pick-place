@@ -16,10 +16,4 @@
   <path d="M911 127H953V169H911Z" fill="#a4adad" stroke="#78898d" stroke-width="2"/>
   <path d="M913 140H951M913 153H951" stroke="#7f8f92" stroke-width="2"/>
   <path d="M915 130H950" stroke="#d2d8d4" stroke-width="2"/>
-  <!-- Travelling trolley, centred over the lifted load. -->
-  <circle cx="186" cy="110" r="5" fill="#586b72"/>
-  <circle cx="214" cy="110" r="5" fill="#586b72"/>
-  <path d="M179 116H221V140H179Z" fill="#d9a745" stroke="#8f733e" stroke-width="2"/>
-  <path d="M184 126H216" stroke="#f7d486" stroke-width="3"/>
-  <circle cx="200" cy="133" r="4" fill="#60747b"/>
 </svg>

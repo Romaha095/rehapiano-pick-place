@@ -103,9 +103,11 @@ parameters:
 scene:
   logical_left: -560
   logical_top: -180
-  logical_width: 2400
+  logical_width: 2580
   logical_height: 1080
-  initial_positions: outer_buildings_and_attached_layout_shifted_outward_by_300
+  initial_positions: shared_structural_course_layout
+  delivery_building: {x: 1600, y: 508, width: 250, height: 154}
+  delivery_zone: {x: 1665, y: 408, width: 120, height: 120}
   initial_helicopter: over_cargo_A_unattached
   central_building: retained_solid_obstacle
   remaining_buildings: solid_obstacles
@@ -126,24 +128,29 @@ scene:
     post_release: visual_fall_and_landing_only
     in_flight_building_collisions: soft
   collisions:
-    geometry_module: assets/building-collisions.js
-    construction_decor: collides_as_supporting_building_ground_or_crane_beam
+    geometry_module: assets/course-geometry.js
+    collision_module: assets/building-collisions.js
+    course: EASY
+    construction_decor: collides_as_supporting_building_ground_or_scaffolding
     city_skyline: background_only
-    surfaces: [three_buildings, visible_ground, crane_mast, crane_boom, suspended_beam]
+    surfaces: active_course_collision_rectangles
     crane:
-      mast: {x: 1730, y: -140, width: 40, height: 802}
-      boom: {x: 870, y: -60, width: 920, height: 30}
-      beam: {x: 980, y: 140, width: 180, height: 40}
+      mast: {x: 1900, y: -140, width: 40, height: 802}
+      boom: {x: 155, y: -60, width: 1805, height: 30}
+      first_module: {id: crane-beam-1, x: 185, y: 18.126, width: 100, height: 71.874}
+      second_module: {id: crane-beam-2, x: 1010, y: 158.126, width: 130, height: 71.874}
       cables: decorative_non_colliding
+    hard_building: {id: building-over-2, x: 1375, y: 340, width: 100, height: 322}
     ground_y_scene_units: 662
     ground_spans_full_map_width: true
-    bodies: [helicopter_visible_bounds_without_padding, attached_cargo]
-    rope_collision: false
+    bodies: [helicopter_visible_bounds_without_padding, attached_cargo, attached_rope_segment]
+    rope_collision: true
     translation: swept_block_normal_allow_tangent_and_retreat
     swing: constrain_angle_preserve_rope_length
     maximum_step_ms: 8.333333333333334
     destruction_or_forced_release: false
-    count: global_continuous_contact_episodes
+    count: global_contact_episodes_merging_gaps_under_250ms
+    contact_episode_gap_ms: 250
     duration: union_contact_time_monotonic_physics_intervals
     contact_tolerance_scene_units: 0.0001
     attempt_diagnostics: [count, contact_ms, by_obstacle, details]
@@ -156,22 +163,51 @@ scene:
     scoring_effect: route_C_with_pickup_immunity_and_permitted_B_cargo_roof_exemptions
     reset: each_attempt
     modes: [device, simulation]
+  geometry_mutation:
+    genotype_version: 2
+    layout_version: 3
+    course_level: 0
+    development_request_start_level: MEDIUM
+    minimum_clearance_scene_units: 20
+    source: explicit_development_request
+    effective: next_series
+    genes:
+      firstModuleBottom: {start: 90, min: 70, max: 110, step: 10, harder: increase}
+      secondModuleBottom: {start: 230, min: 220, max: 240, step: 10, harder: increase}
+      secondModuleX: {start: 1010, min: 990, max: 1030, step: 10, harder: decrease}
+      buildingHeight: {start: 322, min: 302, max: 342, step: 10, harder: increase}
+      courseLevel: {start: 0, min: 0, max: 2, step: 1, harder: increase}
   passages:
     module: assets/obstacle-passages.js
-    version: 2
+    version: 3
     required_role: route_obstacle
-    tracked_obstacles: [building-middle, crane-beam]
-    collision_only_roles: [pickup, delivery, support, boundary]
+    tracked_obstacles: [crane-beam-1, building-middle]
+    expected_route_order: [below, above]
+    levels:
+      EASY: {level: 0, obstacles: [crane-beam-1, building-middle], expected_routes: [below, above]}
+      MEDIUM: {level: 1, obstacles: [crane-beam-1, building-middle, crane-beam-2], expected_routes: [below, above, below]}
+      HARD: {level: 2, obstacles: [crane-beam-1, building-middle, crane-beam-2, building-over-2], expected_routes: [below, above, below, above]}
+    collision_only_roles: [pickup, delivery, support, boundary, decoration]
     stop: first_carried_cargo_center_arrival_in_B_or_attempt_end
     start: confirmed_pickup
     approach_distance_scene_units: 120
+    reach_evidence: travel_toward_group_or_contact_during_a_blocked_approach
     retreat_distance_scene_units: 24
-    completion: entire_hull_and_cargo_clear_opposite_horizontal_side
+    completion: entire_hull_cargo_and_rope_clear_group_in_expected_direction_and_route
     route_types: [above, below, mixed]
     ground_tracked: false
     path_reference: helicopter_origin_actual_resolved_translation
     storage: per_obstacle_aggregates_and_last_episode
     result_field: obstacle_passages
+    series_result_field: passage_summary
+    local_quality:
+      unreached: null
+      reached_without_expected_completion: 0
+      contact_episode_penalty: 0.10
+      contact_second_penalty: 0.05
+      interrupted_approach_penalty: 0.15
+      minimum_reached_attempts: 2
+      mastery_minimum_q: 85
     scoring_effect: none
 
 metrics:
@@ -199,7 +235,7 @@ metrics:
     module: assets/route-quality.js
     C: "100 * exp(-0.10 * scored_contact_count - 0.05 * scored_contact_seconds)"
     E: "100 * min(1, 1.20 * reference_length / actual_length)"
-    R: "0.70 * C + 0.30 * E; zero until B reached"
+    R: "0.80 * C + 0.20 * E; zero until B reached"
     contact_interval: pickup_through_attempt_end
     path_interval: pickup_until_first_B_arrival
     permitted_contact: cargo_top_of_B_roof_while_center_inside_delivery_zone
@@ -223,21 +259,25 @@ metrics:
 simulation:
   purpose: separate_checking_mode
   force_unit: arbitrary_unit
-  controls_status: implemented_keyboard_lightweight
-  entry: main_page_button
+  controls_status: implemented_keyboard_series
+  entry: main_page_button_or_wasd_true
   movement: wasd_or_arrow_keys
   grip: hold_space_to_carry_release_to_drop
   maximum_speed_scene_units_per_second: 240
   diagonal_speed: capped_at_maximum
   held_force: 50
+  selected_grip: { decrease_key: Q, increase_key: E, step: 5, bounds: [15, 100], reset_each_attempt: true }
   released_force: 0
   force_target_band: [20, 80]
   attempt_rules: shared_pickup_release_stabilization_and_timeout
-  records: separate_page_memory_attempts_only
+  records: separate_page_memory_sessions_series_and_attempts
   sensor_frame_id: null
   selected_hand: null
-  series_and_adaptation: false
-  export: false
+  series_and_adaptation: true
+  valid_attempts_per_series: 3
+  adaptation_policies: [combined, route_only, force_zone]
+  manual_geometry: dev_course_gene_and_course_direction_on_first_next_series
+  export: helicopter-keyboard-sessions.json
   focus_loss: interrupt_clear_keys_explicit_restart
 
 device:
@@ -293,6 +333,7 @@ attempt:
   force_band_percent: [20, 80]
   pickup_force_strictly_above_percent: 30
   release_force_strictly_below_percent: 10
+  delivery_in_zone: preparation_and_release_blocked_during_collision_release_confirmation_restarts_after_contact_clears
   pickup_radius_scene_units: 24
   confirmation_ms: 200
   stabilization_ms: 2000
@@ -341,6 +382,10 @@ series:
 
 adaptation:
   status: implemented_with_agreed_device_game_bounds
+  active_device_policy: combined
+  force_zone_launch_parameter: "adaptation=force-zone"
+  route_only_launch_parameter: "adaptation=route-only"
+  # This block records the original force/zone policy and the bounds shared with combined adaptation.
   target_fit_interval: [70, 80]
   propose_easier_below: 70
   propose_harder_above: 85
@@ -384,6 +429,32 @@ adaptation:
   next_parent: winning_completed_series_without_replay
   followup_proposal: immediate_from_winner_after_evaluation
   calibration_change: blocked_while_proposal_pending
+  combined:
+    runtime_policy_module: assets/combined-adaptation.js
+    components: [route, force_band_width, delivery_zone_size]
+    minimum_repeated_attempts: 2
+    force_zone_ease_fit_below: 70
+    force_zone_ease:
+      force: score_below_70_after_confirmed_pickup
+      zone: w_below_70_with_more_than_30_percent_of_window_outside_and_more_outside_than_inside_tilted
+    easier_priority: repeated_obstacle_failures_before_b_then_affected_attempt_count
+    harder_proposal: { fit_above: 85, deliveries: 3, force_or_zone_quality_at_least: 85, quality_tie_range_exclusive: 10 }
+    harder_force_zone_acceptance: { minimum_fit: 70, minimum_deliveries: 2 }
+    easier_force_zone_acceptance: smaller_fit_distance_no_delivery_loss_and_target_improvement_in_two_or_more_paired_slots
+    route_acceptance: v3_route_rules
+    validation: direction_topology_and_timed_delivery_for_all_three_candidate_positions
+    rejected_step_scope: measured_parent_series
+  route_only:
+    runtime_policy_module: assets/route-adaptation.js
+    initial_level: EASY
+    parameters: [courseLevel, firstModuleBottom, secondModuleBottom, secondModuleX, buildingHeight]
+    harder_proposal: { fit_above: 85, r_at_least: 85, c_at_least: 85, deliveries: 3, completions_per_passage: 3 }
+    easier_proposal: { r_below: 70, minimum_reached_attempts: 2, minimum_error_attempts: 2, structural_fit_below: 70 }
+    mastery_q_at_least: 85
+    q_tie_range_exclusive: 10
+    harder_acceptance: { minimum_fit: 70, minimum_r: 70, minimum_deliveries: 2, minimum_completions_per_passage: 2 }
+    easier_acceptance: smaller_fit_distance_or_fit_at_least_70_for_local_exception_plus_improved_route_and_local_evidence
+    rejected_step_scope: measured_parent_series
 
 # No defaults until the corresponding stage is discussed.
 # Names are documentation keys, not new SDK input fields.

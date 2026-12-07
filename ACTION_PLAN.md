@@ -245,3 +245,58 @@ Final verification for series/session stage: **97 automated checks passed** (8 s
 - Runtime uses crypto.getRandomValues for the 32-bit initial seed on explicit session creation; setup/calibration does not consume a seed. Retries and next candidate series keep the generator. New session and Start after discarding an empty session each draw a fresh seed. Explicit seeds remain supported for deterministic replay/tests.
 - Persist adaptation_seed in session JSON before the first result, initial_seed in each adaptation record, and seed/state/decisions in history/events. Update assets/adaptation-settings.js, assets/evolution-strategy.js, assets/helicopter-input.js, specification/configuration and relevant tests.
 - Verification: 64 focused checks passed (12 adaptation, 49 input/flight, 3 UI). Mocked entropy verifies new-session seed draws, no reseed on retry/next series, seed=0 support, deterministic replay and JSON/history seed retention. Synthetic input only; no browser or physical-device validation.
+
+## Active tasks — route mutations V3
+
+### 1. Shared geometry and baseline
+
+- [x] Introduce immutable course configuration and a single geometry builder for active objects, collision groups and rendering; inject the same series snapshot into gameplay, planning, diagnostics and previews without mutating global `OBSTACLES`.
+- [x] Refactor helicopter/cargo collision checks, pickup correction, sweep/slide, swing constraints and cargo landing surfaces to use active geometry. Preserve existing gameplay and check the unmodified baseline first.
+- [x] Render crane boom, suspended modules, cables, hook, buildings, decorations and contact highlights from the active configuration; keep SVG, collision rectangles and reference planner synchronized.
+
+The baseline and the implementation passed all 15 Node test files. All 27 collision rectangles and 35 SVG bindings match the original runtime geometry and order. A synthetic device series with a moved beam verified the collision, reference planner, passage and landing inputs, and retry configuration. Browser and hardware checks are still pending.
+
+### 2. Fixed MEDIUM course and feasibility
+
+- [x] Build the initial `UNDER-1 → OVER-1 → UNDER-2` course using V3's proposed coordinates and existing construction artwork; give the two suspended modules and scaffolding stable independent IDs.
+- [x] Implement rope/obstacle collision and motion blocking while preserving fixed rope length and avoiding penetration or teleportation; validate helicopter, swinging cargo and rope together.
+- [x] Validate the full scene and all three B positions: static geometry, swing envelope, passage margins, scene bounds, pickup/departure, destination and transitions. Treat V3 dimensions and margins as provisional until checked.
+- [x] Check that the intended ordered passages are feasible and examine possible bypasses within the stated planning model; use the existing reference planner and add topology checks. Test candidate paths using actual game physics and admissible commands, including the existing timeout. Record the scope and limits of each check.
+- [x] Verify blocked penetration, sliding, rope/cargo/hull contacts, high-speed motion, roof exceptions and visual/physics alignment with focused synthetic tests; inspect browser presentation where available.
+
+MEDIUM uses the proposed V3 coordinates. With the full-swing envelope and 4 units of margin per side, the three vertical clearances are 40.2, 70.8 and 22.2 scene units. The last figure uses the B roof as the conservative lower limit. The horizontal transition reserves are 40 and 65 units. Continuous vertical cuts in the static reference model each admit only the intended side. Removing the boom in the topology test opens an upper bypass at the second module. The proof covers first left-to-right crossings in the reference model and checks the compact physical stack against the boom gaps.
+
+Six synthetic deliveries at the keyboard and device speed caps reached all three B positions without contact in 10.95–12.03 seconds against the 45-second limit, including pickup, stabilization and release. The tests exercised fixed-length rope translation and swing, sliding and retreat, roof exceptions, and passage order. All 17 Node test files passed. The Chrome map preview showed both modules, the boom and scaffolding at the configured coordinates. Physical-device testing remains pending.
+
+### 3. Route and local passage measurements
+
+- [x] Preserve current FIT and R/C/E formulas and invalid/interrupted semantics; calculate the reference from actual pickup for the active geometry, ensure its cache is geometry-aware, and keep expensive planning outside sensor callbacks.
+- [x] Extend existing passage/collision tracking for active obstacle groups and stable IDs; distinguish above, below and mixed traversal by the whole carried system and capture approaches, retries, abandoned/unfinished and completed expected passages.
+- [x] Define and test exactly when an obstacle is considered reached, including failure before a passage, so insufficient observations and repeated difficulty at the first obstacle are distinguishable.
+- [x] Record per-passage union contact episodes/duration and body/side/command, diagnostic path/time/clearance, and reached/completed counts; keep unreached Q null and incomplete reached Q zero as specified in V3. Do not count duplicate or overlapping contacts twice.
+- [x] Implement V3's proposed local Q and aggregation, with its evidence thresholds, as a separate adaptation diagnostic; do not add it to FIT. Verify approach abandonment, reverse travel, mixed routes, retries, timeout and missing or invalid input.
+
+`obstacle_passages` includes every active group. Reach requires movement toward the group within 120 scene units or a qualifying blocked contact there after pickup. Local contacts stop at the first B observation. `passage_summary` aggregates Q, completion and repeated evidence after three valid attempts. Route planning uses the geometry-keyed cache and the actual pickup position. Q remains a diagnostic outside FIT.
+
+All 17 Node test files passed. Focused checks cover simultaneous grouped contacts and commands, rope clearance, wrong-side and reverse motion, retry, the first-B cutoff and global C, and versioned series evidence. Synthetic MEDIUM trials distinguish first-passage timeouts from unreached later passages, retain local observations on excluded trials without scoring them, and verify frame correlation and JSON export. YAML and SK/EN parity passed. Physical-device verification remains pending.
+
+### 4. One-gene geometry candidates
+
+- [x] Implement immutable genotype, V3's initial values, candidate mutations, bounds, direction checks and feasibility rejection. A candidate changes exactly one active gene and preserves all other series settings.
+- [x] Enable and verify genes sequentially: first module bottom, second module bottom, second module X, then building height with its roof decorations. Check that each direction actually changes the intended clearance and does not damage other passages.
+- [x] Check every enabled value, boundary, step, permitted combination and all three B positions; reject infeasible, bypass-producing or wrongly ordered candidates with a recorded reason. Explicitly resolve the second module's initial upper bound before enabling two-way mutation.
+- [x] Reuse the same candidate configuration and position sequence for all three valid attempts; retries repeat the same slot and geometry. Apply changes only on Next series.
+
+MEDIUM uses the V3 option of starting the second module at bottom 230, with bounds 220–240. Bottom 250 reduces the conservative reserve above the B roof to 12.2 units. All four genes use 10-unit grid steps. A development request through `course_gene` and `course_direction` applies one checked step on the first Next series and records the result or rejection reason. The parent and candidate share force, zone and position order. Ending an unfinished comparison restores the parent course.
+
+All 375 combinations passed clearance, topology and timed delivery checks. The game physics completed 2,250 synthetic deliveries covering all three B positions at both speed caps. The validator uses a slower final approach to clear the last module before the first B observation. Tests cover both mutation directions, bounds and rejected cases, visual alignment and retry and cancellation with synthetic left- and right-hand input. All 18 Node test files passed. The starting layout was inspected in Chrome. Physical-device verification remains pending.
+
+### 5. Structural levels
+
+- [x] After MEDIUM and individual genes are verified, build and validate nested EASY `UNDER → OVER` and HARD `UNDER → OVER → UNDER → OVER` templates. Find and check the second building's placement; disable HARD with a recorded reason if it cannot be made feasible.
+- [x] Add `courseLevel` only after verifying transitions 0↔1↔2, bounds, all active gene combinations, required topology and all three target positions. Add/remove the corresponding visuals and colliders together and retain inactive gene values.
+- [x] Verify each structural change adds/removes the intended functional obstacle and transition, preserves common geometry, produces no forbidden bypass and recalculates reference paths; do not infer difficulty solely from object count or path length.
+
+The shared layout extends the right boundary from x=1840 to x=2020. The delivery roof moved to x=1600, base B to x=1665 and the crane mast to x=1900 for all three levels. HARD adds a 100 × 322 second building at (1375,340), with at least 35 units of extra horizontal transition clearance after the second module. The layout keeps all three B positions beyond the final obstacle with the full permitted swing. A horizontal module mutation in HARD is rejected because its two transition clearances change in opposite directions. Values inherited from MEDIUM remain valid when switching levels.
+
+All four adjacent transitions passed geometry, topology and reference-path checks. The full matrix covered 775 active combinations and 4,650 contact-free synthetic flights to the three B positions at both speed caps. All 18 Node test files passed. Tests covered separate SVG and collision removal, retained genes, retries and cancellation with both synthetic hands, and omitted passage records on easier levels. Chrome preview confirmed the shared layout. SK/EN parity and YAML passed. Physical-device verification remains pending.

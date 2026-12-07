@@ -36,8 +36,9 @@ test('all supported force bands select the agreed cargo artwork', () => {
 test('renderer follows applied attempt rules across new series and rollback', () => {
     const elements = new Map();
     const root = { getElementById(id) {
-        if (!elements.has(id)) elements.set(id, { dataset: {}, style: {}, attributes: {},
-            setAttribute(key, value) { this.attributes[key] = value; } });
+        if (!elements.has(id)) elements.set(id, { dataset: {}, style: { setProperty(key, value) { this[key] = value; }, removeProperty(key) { delete this[key]; } }, attributes: {},
+            setAttribute(key, value) { this.attributes[key] = value; },
+            removeAttribute(key) { delete this.attributes[key]; } });
         return elements.get(id);
     }, querySelectorAll() { return []; } };
     const renderer = new HelicopterRenderer(root);

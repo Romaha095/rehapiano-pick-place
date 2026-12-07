@@ -15,7 +15,7 @@ class Element {
         }
         this.hidden = 'hidden' in attributes;
         this.disabled = 'disabled' in attributes;
-        this.style = {};
+        this.style = { setProperty(key, value) { this[key] = value; }, removeProperty(key) { delete this[key]; } };
         this.textContent = '';
         this.handlers = {};
         this.classList = { toggle() {} };
@@ -31,10 +31,11 @@ class Element {
         this.dispatch('click');
     }
     setAttribute(key, value) { this.attributes[key] = value; }
+    removeAttribute(key) { delete this.attributes[key]; }
     focus() {}
 }
 
-test('real UI flow calibrates, opens flight, changes SVG transform and stops on focus loss', async (t) => {
+async function checkFlightUI(t, combined, keyboardDev = false) {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     const elements = [...html.matchAll(/<([a-z][a-z0-9-]*)\b([^>]*)>/gi)].map((match) => {
         const attrs = {};
@@ -57,7 +58,9 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
         body: new Element('body'),
     });
     const win = new Element('window');
-    Object.assign(win, { location: { search: '?lang=en&preview=true' }, matchMedia: () => ({ matches: false }), scrollTo() {} });
+    const search = keyboardDev ? '?lang=en&wasd=true&dev=true&course_gene=courseLevel&course_direction=harder'
+        : combined ? '?lang=en&preview=true' : '?lang=en&preview=true&adaptation=force-zone';
+    Object.assign(win, { location: { search }, matchMedia: () => ({ matches: false }), scrollTo() {} });
     let now = 100;
     let socket;
     let render;
@@ -88,22 +91,93 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
             else delete globalThis[key];
         }
     });
-    await import('../assets/helicopter-ui.js');
+    await import(keyboardDev ? '../assets/helicopter-ui.js?keyboard-dev' : combined ? '../assets/helicopter-ui.js?combined' : '../assets/helicopter-ui.js');
     await new Promise(setImmediate);
     assert.equal(doc.querySelector('main').attributes['aria-busy'], 'false');
     assert.equal(get('flight-screen').hidden, false);
     assert.equal(get('calibration-screen').hidden, true);
+    const simulate = (ms) => {
+        for (let elapsed = 0; elapsed < ms; elapsed += 20) {
+            now += 20;
+            for (const tick of intervals) tick();
+            render();
+        }
+    };
+    if (keyboardDev) {
+        assert.equal(socket, undefined);
+        assert.equal(get('simulation-controls').hidden, false);
+        assert.equal(get('simulation-route-level').textContent, 'Route: Medium');
+        for (let slot = 0; slot < 3; slot++) {
+            if (slot) get('simulation-restart').click();
+            simulate(45100);
+        }
+        assert.equal(get('simulation-next-series').hidden, false);
+        assert.equal(get('simulation-next-series').disabled, true);
+        assert.equal(get('building-over-2').attributes.display, 'none');
+        simulate(1100);
+        assert.equal(get('building-over-2').attributes.display, 'inline');
+        assert.equal(get('building-over-2').attributes['data-course-change'], 'true');
+        assert.equal(get('simulation-next-series').disabled, true);
+        simulate(2100);
+        assert.equal(get('simulation-next-series').disabled, false);
+        assert.equal(get('simulation-route-level').textContent, 'Route: Medium');
+        get('simulation-next-series').click();
+        render();
+        assert.equal(get('simulation-route-level').textContent, 'Route: Hard');
+        assert.equal(get('building-over-2').attributes.display, 'inline');
+        assert.equal(get('simulation-adaptation-status').textContent, 'Requested route change applied.');
+        get('simulation-end-session').click();
+        render();
+        assert.equal(get('simulation-route-level').textContent, 'Route: Medium');
+        assert.equal(get('building-over-2').attributes.display, 'none');
+        win.dispatch('pagehide');
+        assert.equal(intervals.size, 0);
+        return;
+    }
     assert.equal(get('flight-status').textContent, 'Map preview');
     assert.equal(get('start-flight').hidden, true);
     assert.equal(get('stop-flight').hidden, true);
     assert.equal(socket, undefined);
     assert.equal(get('collision-glow').attributes['data-active'], 'false');
+    assert.equal(get('crane-boom').attributes.width, '1805');
+    assert.equal(get('crane-beam-1').attributes.x, '185');
+    assert.equal(get('crane-beam-2').attributes.x, '1010');
+    assert.match(get('crane-cables-1').attributes.d, /^M232 -30V/);
+    assert.equal(get('crane-hook-2').attributes.y, '68.126');
+    assert.equal(get('scaffold-top').attributes.x, '250');
+    assert.equal(get('scaffold-top').attributes['data-collision-owner'], 'scaffolding');
+    const levels = queryAll('[data-preview-level]');
+    const previewControls = get('preview-course-controls');
+    assert.equal(previewControls.hidden, false);
+    assert.equal(previewControls.attributes['aria-label'], 'Route difficulty');
+    assert.deepEqual(levels.map((level) => level.textContent), ['Easy', 'Medium', 'Hard']);
+    assert.deepEqual(levels.map((level) => level.attributes['aria-pressed']), ['false', 'true', 'false']);
+    const secondModule = ['crane-beam-2', 'crane-cables-2', 'crane-hook-2', 'crane-trolley-2'];
+    levels[0].click();
+    render();
+    assert.ok(secondModule.every((id) => get(id).attributes.display === 'none'));
+    assert.equal(get('building-over-2').attributes.display, 'none');
+    assert.equal(get('crane-beam-1').attributes.display, 'inline');
+    levels[2].click();
+    render();
+    assert.ok(secondModule.every((id) => get(id).attributes.display === 'inline'));
+    assert.equal(get('building-over-2').attributes.display, 'inline');
+    assert.equal(get('building-over-2').attributes.x, '1375');
+    assert.deepEqual(levels.map((level) => level.attributes['aria-pressed']), ['false', 'false', 'true']);
+    levels[1].click();
+    render();
+    assert.equal(get('building-over-2').attributes.display, 'none');
+    assert.ok(secondModule.every((id) => get(id).attributes.display === 'inline'));
+    levels[2].click();
     get('back-calibration').click();
     assert.equal(get('flight-screen').hidden, true);
     assert.equal(get('calibration-screen').hidden, false);
+    assert.equal(previewControls.hidden, true);
     get('preview-map').click();
+    render();
     assert.equal(get('flight-screen').hidden, false);
     assert.equal(get('flight-status').textContent, 'Map preview');
+    assert.equal(get('building-over-2').attributes.display, 'inline');
     assert.equal(socket, undefined);
     get('back-calibration').click();
     assert.equal(queryAll('[data-mode="force"]').some((element) => element.dataset.action === 'hold'), false);
@@ -112,18 +186,16 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('calibration-screen').hidden, true);
     assert.equal(get('simulation-controls').hidden, false);
     assert.equal(get('device-flight-controls').hidden, true);
+    assert.equal(previewControls.hidden, true);
+    render();
+    assert.equal(get('simulation-route-level').textContent, 'Route: Easy');
+    assert.equal(get('crane-beam-2').attributes.display, 'none');
+    assert.equal(get('building-over-2').attributes.display, 'none');
     assert.match(get('flight-status').textContent, /Hold Space/);
     const key = (code, pressed = true) => {
         let prevented = false;
         win.dispatch(pressed ? 'keydown' : 'keyup', { code, preventDefault() { prevented = true; } });
         return prevented;
-    };
-    const simulate = (ms) => {
-        for (let elapsed = 0; elapsed < ms; elapsed += 20) {
-            now += 20;
-            for (const tick of intervals) tick();
-            render();
-        }
     };
     assert.equal(key('Space'), true);
     simulate(240);
@@ -133,14 +205,14 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     key('KeyD', false);
     assert.equal(get('collision-status').attributes['data-active'], 'true');
     assert.match(get('collision-status').textContent, /Contact.*collisions: 1/);
-    assert.equal(get('ground').attributes['data-collision'], 'true');
+    assert.equal(get('scaffold-top').attributes['data-collision'], 'true');
     assert.equal(get('collision-glow').attributes['data-active'], 'true');
     get('collision-details').open = true;
     get('passage-details').open = true;
     simulate(120);
     assert.equal(get('collision-details').hidden, false);
-    assert.match(get('collision-detail-lines').textContent, /Ground.*left face/);
-    assert.ok(queryAll('[data-collision-owner="ground"]').every((element) => element.attributes['data-collision'] === 'true'));
+    assert.match(get('collision-detail-lines').textContent, /Scaffolding.*left face/);
+    assert.ok(queryAll('[data-collision-owner="scaffolding"]').every((element) => element.attributes['data-collision'] === 'true'));
     key('KeyA');
     simulate(300);
     key('KeyA', false);
@@ -153,35 +225,27 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     key('KeyS');
     simulate(2000);
     key('KeyS', false);
-    assert.equal(get('ground').attributes['data-collision'], 'true');
+    assert.equal(get('scaffold-top').attributes['data-collision'], 'true');
     assert.equal(get('collision-glow').attributes['data-active'], 'true');
     assert.match(get('collision-status').textContent, /Contact.*collisions: 1/);
     key('KeyW');
     simulate(300);
     key('KeyW', false);
-    assert.equal(get('ground').attributes['data-collision'], 'false');
+    assert.equal(get('scaffold-top').attributes['data-collision'], 'false');
     assert.equal(get('collision-glow').attributes['data-active'], 'false');
     get('simulation-restart').click();
     key('Space');
     simulate(240);
-    key('KeyW');
-    simulate(1060);
-    key('KeyW', false);
-    simulate(300);
-    key('KeyD');
-    simulate(3840);
-    key('KeyD', false);
-    simulate(300);
-    key('KeyS');
-    simulate(920);
-    key('KeyS', false);
-    simulate(300);
-    key('KeyD');
-    simulate(1940);
-    key('KeyD', false);
+    for (const [code, duration] of [['KeyW', 600], ['KeyD', 1840], ['KeyW', 440],
+        ['KeyD', 2040], ['KeyS', 1000], ['KeyD', 3500]]) {
+        key(code);
+        simulate(duration);
+        key(code, false);
+    }
     simulate(4000);
     assert.match(get('flight-status').textContent, /Release Space inside B/);
-    assert.equal(get('session-progress').hidden, true);
+    assert.equal(get('session-progress').hidden, false);
+    assert.match(get('session-progress').textContent, /Series 1 · valid attempts: 0 \/ 3/);
     assert.equal(get('adaptation-status').hidden, true);
     key('Space', false);
     simulate(400);
@@ -189,9 +253,10 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('passage-details').hidden, false);
     assert.equal(get('fit-formula').hidden, false);
     assert.match(get('fit-formula').textContent, /FIT = 0.80 × \(G \+ W \+ R\) \/ 3 \+ 0.20S/);
-    assert.match(get('fit-formula').textContent, /R = 0.70C \+ 0.30E/);
+    assert.match(get('fit-formula').textContent, /R = 0.80C \+ 0.20E/);
     assert.match(get('passage-lines').textContent, /Middle building: above, completed/);
-    assert.match(get('passage-lines').textContent, /Suspended beam: below, completed/);
+    assert.match(get('passage-lines').textContent, /First suspended module: below, completed/);
+    assert.doesNotMatch(get('passage-lines').textContent, /Second suspended module/);
     assert.doesNotMatch(get('passage-lines').textContent, /Building B|Crane boom|Crane mast/);
     assert.match(get('passage-lines').textContent, /No contacts/);
     const stableTextIds = ['fit-formula', 'passage-lines', 'collision-detail-lines', 'attempt-metrics', 'force-value'];
@@ -218,6 +283,33 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     simulate(100);
     assert.match(get('flight-status').textContent, /Simulation stopped/);
     assert.equal(get('simulation-stop').disabled, true);
+    if (combined) {
+        for (let slot = 0; slot < 2; slot++) {
+            get('simulation-restart').click();
+            for (let press = 0; press < 7; press++) { key('KeyE'); key('KeyE', false); }
+            key('Space');
+            simulate(45100);
+        }
+        assert.match(get('session-progress').textContent, /Series 1 · valid attempts: 3 \/ 3/);
+        assert.match(get('simulation-adaptation-status').textContent, /Candidate.*Grip band 20–80 → 15–85 game units/);
+        get('simulation-save-results').click();
+        const exported = JSON.parse(await savedProfile.text());
+        assert.equal(exported.sessions[0].mode, 'simulation');
+        assert.equal(exported.sessions[0].series[0].metrics.successful_deliveries, 1);
+        assert.equal(get('simulation-next-series').disabled, true);
+        simulate(1300);
+        assert.equal(get('force-band').attributes['data-force-change'], 'true');
+        assert.ok(parseFloat(get('force-band').style.left) < 20);
+        assert.ok(parseFloat(get('force-band').style.left) > 15);
+        simulate(2100);
+        assert.equal(get('force-band-label').textContent, 'Target: 15–85 game units');
+        assert.equal(get('force-band').attributes['data-force-change'], undefined);
+        get('simulation-next-series').click();
+        assert.match(get('session-progress').textContent, /Series 2 · valid attempts: 0 \/ 3/);
+        assert.equal(get('force-band-label').textContent, 'Target: 15–85 game units');
+        get('simulation-end-session').click();
+        assert.equal(get('force-band-label').textContent, 'Target: 20–80 game units');
+    }
     get('simulation-back').click();
     assert.equal(get('calibration-screen').hidden, false);
     assert.equal(get('device-flight-controls').hidden, false);
@@ -230,8 +322,8 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     now += 100;
     for (const tick of intervals) tick();
 
-    function send(axis = 'X', angle = 0, adc = 1000, runScheduler = true) {
-        now += 10;
+    function send(axis = 'X', angle = 0, adc = 1000, runScheduler = true, intervalMs = 10) {
+        now += intervalMs;
         const imu = { quatW: Math.cos(angle / 2), quatX: 0, quatY: 0, quatZ: 0 };
         imu[`quat${axis}`] = Math.sin(angle / 2);
         socket.onmessage({ data: JSON.stringify({ kind: 'sample', hand: 'left', port: 'left',
@@ -291,13 +383,17 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('neutral-indicator').attributes['data-neutral'], 'false');
     assert.match(get('neutral-status').textContent, /Beyond the chart/);
     // Complete a real UI/input delivery, including the fixed window and filtered release.
-    for (let i = 0; i < 120; i++) send('X', 0.3, 1100);
-    let frames = 0;
-    const flightX = () => Number(get('aircraft').attributes.transform.match(/^translate\(([^ ]+)/)[1]);
-    while (flightX() < 920 && frames++ < 700) send('Y', 0.3, 1100);
-    assert.ok(frames < 700);
-    for (let i = 0; i < 108; i++) send('X', -0.3, 1100);
-    while (flightX() < 1402 && frames++ < 700) send('Y', 0.3, 1100);
+    const position = () => get('aircraft').attributes.transform.match(/^translate\(([^ ]+) ([^)]+)/).slice(1).map(Number);
+    const moveUntil = (axis, angle, reached) => {
+        for (let i = 0; i < 400 && !reached(position()); i++) send(axis, angle, 1100);
+        assert.ok(reached(position()), `Flight blocked at ${position()}`);
+    };
+    moveUntil('X', 0.3, ([, y]) => y <= -160);
+    moveUntil('Y', 0.3, ([x]) => x >= 442);
+    moveUntil('X', 0.3, ([, y]) => y <= -265);
+    moveUntil('Y', 0.3, ([x]) => x >= 932);
+    moveUntil('X', -0.3, ([, y]) => y >= -26);
+    moveUntil('Y', 0.3, ([x]) => x >= 1772);
     for (let i = 0; i < 10; i++) send('Y', 0.3, 1100);
     assert.match(get('flight-status').textContent, /Centre your hand and hold briefly/);
     assert.equal(get('stabilization-window').hidden, true);
@@ -368,6 +464,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     const completeHistory = JSON.parse(await savedProfile.text());
     assert.equal(completeHistory.version, 2);
     assert.ok(completeHistory.sessions[0].series[0].valid_attempts[0].route_quality.reference_length > 0);
+    assert.equal(completeHistory.sessions[0].series[0].configuration.course_config.genotype.courseLevel, 0);
     assert.ok(Number.isFinite(completeHistory.sessions[0].series[0].metrics.R));
     assert.equal(completeHistory.sessions[0].adaptation_seed, 1);
     assert.equal(completeHistory.sessions[0].adaptation_history[0].initial_seed, 1);
@@ -375,15 +472,42 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(completeHistory.sessions[0].series[0].interrupted_attempts.length, 1);
     assert.equal(completeHistory.sessions[0].series[0].metrics.S, 100 / 3);
     const zones = completeHistory.sessions[0].series[0].valid_attempts.map((a) => a.zone.x);
-    assert.deepEqual(zones, [1295, 1255, 1335]);
+    assert.deepEqual(zones, [1665, 1625, 1705]);
+    if (combined) {
+        assert.equal(completeHistory.sessions[0].adaptation_history[0].mode, 'combined');
+        assert.equal(completeHistory.sessions[0].adaptation_history[0].decision, 'keep');
+        assert.match(get('adaptation-status').textContent, /The series did not show enough evidence/);
+        get('next-series').click();
+        assert.equal(get('force-band-label').textContent, 'Target: 20–80%');
+        assert.match(get('session-progress').textContent, /Series 2 · valid attempts: 0 \/ 3/);
+        for (let slot = 0; slot < 3; slot++) {
+            if (slot) get('restart-attempt').click();
+            for (let frame = 0; frame < 455; frame++) send('X', 0, 1400, true, 100);
+        }
+        assert.match(get('adaptation-status').textContent, /Candidate.*Easier.*Force band 20–80% → 15–85%/);
+        assert.equal(get('force-band-label').textContent, 'Target: 20–80%');
+        for (let frame = 0; frame < 35; frame++) send('X', 0, 1400, true, 100);
+        get('next-series').click();
+        assert.equal(get('force-band-label').textContent, 'Target: 15–85%');
+        assert.match(get('session-progress').textContent, /Series 3 · valid attempts: 0 \/ 3/);
+        get('end-session').click();
+        get('save-results').click();
+        const ended = JSON.parse(await savedProfile.text()).sessions[0];
+        assert.equal(ended.adaptation_history.at(-1).decision, 'cancel');
+        assert.equal(ended.adaptation_history.at(-1).parent.configuration.rules.forceMin, 20);
+        win.dispatch('pagehide');
+        assert.equal(intervals.size, 0);
+        return;
+    }
     assert.match(get('adaptation-status').textContent, /Candidate.*Easier.*Force band 20–80% → 15–85%/);
+    for (let frame = 0; frame < 35; frame++) send('X', 0, 1400, true, 100);
     get('next-series').click();
     assert.equal(get('force-band-label').textContent, 'Target: 15–85%');
     assert.equal(get('force-band').style.left, '15%');
     assert.equal(get('force-band').style.width, '70%');
     for (let i = 0; i < 10; i++) send('X', 0, 1000);
     assert.match(get('session-progress').textContent, /Series 2 · valid attempts: 0 \/ 3/);
-    assert.equal(get('delivery-zone').attributes.x, '1295');
+    assert.equal(get('delivery-zone').attributes.x, '1665');
     get('end-session').click();
     assert.match(get('flight-status').textContent, /Session ended/);
     assert.match(get('series-results').textContent, /Delivered: 1 \/ 3/);
@@ -403,6 +527,7 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
             if (slot) get('restart-attempt').click();
             for (let frame = 0; frame < 4510; frame++) send('X', 0, 1000);
         }
+        for (let frame = 0; frame < 35; frame++) send('X', 0, 1000, true, 100);
         if (series === 0) get('next-series').click();
     }
     assert.match(get('adaptation-status').textContent, /Candidate rejected; parent retained:.*Candidate for the next three-attempt series:/);
@@ -414,7 +539,15 @@ test('real UI flow calibrates, opens flight, changes SVG transform and stops on 
     assert.equal(get('calibration-screen').hidden, false);
     win.dispatch('pagehide');
     assert.equal(intervals.size, 0);
-});
+}
+
+test('real UI flow calibrates, opens flight, changes SVG transform and stops on focus loss', (t) => checkFlightUI(t, false));
+
+test('default device UI retains difficulty without evidence and applies a measured combined force proposal on Next series',
+    (t) => checkFlightUI(t, true));
+
+test('the direct WASD DEV URL applies HARD on Next series and restores MEDIUM on cancellation',
+    (t) => checkFlightUI(t, true, true));
 
 test('SK/EN metric and timeout copy retains matching interpolation parameters', () => {
     const read = (lang) => JSON.parse(readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), 'utf8'));
@@ -423,8 +556,9 @@ test('SK/EN metric and timeout copy retains matching interpolation parameters', 
     for (const key of ['cargo.metrics', 'cargo.metrics_unavailable', 'cargo.time_remaining', 'cargo.result.timeout', 'cargo.window', 'cargo.w_breakdown',
         'cargo.neutral_title', 'cargo.neutral_help', 'cargo.neutral_inside', 'cargo.neutral_outside', 'cargo.neutral_offscale',
         'cargo.neutral_zone_limits', 'cargo.neutral_flight_limits', 'cargo.await_neutral',
-        ...Object.keys(en).filter((key) => key.startsWith('cargo.coach.') || key.startsWith('series.') || key.startsWith('simulation.') || (key.startsWith('collision.') || key.startsWith('passage.'))),
-        'flight.blocker.series_configuration']) {
+        ...Object.keys(en).filter((key) => ['cargo.coach.', 'series.', 'simulation.', 'collision.', 'passage.', 'adaptation.']
+            .some((prefix) => key.startsWith(prefix))),
+        'flight.blocker.series_configuration', 'flight.preview_course_level']) {
         assert.ok(en[key] && sk[key]);
         assert.deepEqual(en[key].match(/\{\w+\}/g), sk[key].match(/\{\w+\}/g));
     }
